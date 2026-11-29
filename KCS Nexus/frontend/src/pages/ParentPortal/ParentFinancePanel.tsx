@@ -1,155 +1,48 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { AlertTriangle, ExternalLink, RefreshCw, ShieldCheck } from 'lucide-react'
+import { AlertTriangle, ArrowUpRight, Banknote, CalendarClock, CheckCircle2, Clock3, ExternalLink, RefreshCw, Search, ShieldCheck, Users, Wallet } from 'lucide-react'
 import { financeAPI } from '@/services/api'
+import { useUIStore } from '@/store/uiStore'
+import './parentFinance.css'
 
-type Snapshot = {
-  source?: string
-  synchronizedAt?: string
-  portalUrl?: string
-  academicYear?: { name?: string }
-  profile?: Record<string, any>
-  students?: Array<Record<string, any>>
-  installments?: Array<Record<string, any>>
-  paymentHistory?: Array<Record<string, any>>
-}
-
-const card = 'rounded-2xl border border-sky-100 bg-white p-5 shadow-sm dark:border-kcs-blue-800 dark:bg-kcs-blue-900/50'
-const money = (value?: number) => new Intl.NumberFormat('fr-CD', { style: 'currency', currency: 'USD' }).format(Number(value ?? 0))
-const dateText = (value?: string | null) => value ? new Intl.DateTimeFormat('fr-CD', { dateStyle: 'medium' }).format(new Date(value)) : '—'
-const badge = (status?: string, overdue?: boolean) => overdue || ['OVERDUE', 'FAILED'].includes(String(status))
-  ? 'bg-red-100 text-red-700'
-  : ['PAID', 'COMPLETED'].includes(String(status)) ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'
-
+type Snapshot = { source?: string; synchronizedAt?: string; portalUrl?: string; academicYear?: { name?: string }; profile?: Record<string, any>; students?: Array<Record<string, any>>; installments?: Array<Record<string, any>>; paymentHistory?: Array<Record<string, any>> }
+type View = 'children' | 'schedule' | 'history'
 export default function ParentFinancePanel() {
-  const [data, setData] = useState<Snapshot | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
-  const load = useCallback(async () => {
-    setLoading(true)
-    setError('')
-    try {
-      const response = await financeAPI.getParentProfile()
-      setData(response.data?.data ?? null)
-    } catch (reason: any) {
-      setData(null)
-      setError(reason?.response?.data?.message ?? 'Les informations financières EduPay sont temporairement indisponibles.')
-    } finally {
-      setLoading(false)
-    }
-  }, [])
+  const language = useUIStore(s => s.language), en = language === 'en', tr = (fr: string, english: string) => en ? english : fr
+  const [data, setData] = useState<Snapshot | null>(null), [loading, setLoading] = useState(true), [error, setError] = useState('')
+  const [view, setView] = useState<View>('children'), [query, setQuery] = useState(''), [statusFilter, setStatusFilter] = useState('all'), [limit, setLimit] = useState(12)
+  const money = (v?: number) => new Intl.NumberFormat(en ? 'en-US' : 'fr-CD', { style: 'currency', currency: 'USD' }).format(Number(v ?? 0))
+  const date = (v?: string | null) => { const d = v ? new Date(v) : null; return d && Number.isFinite(d.getTime()) ? new Intl.DateTimeFormat(en ? 'en-GB' : 'fr-CD', { dateStyle: 'medium' }).format(d) : '—' }
+  const load = useCallback(async () => { setLoading(true); setError(''); try { const r = await financeAPI.getParentProfile(); setData(r.data?.data ?? null) } catch (e: any) { setData(null); setError(e?.response?.data?.message ?? (language === 'en' ? 'EduPay financial information is temporarily unavailable.' : 'Les informations financières EduPay sont temporairement indisponibles.')) } finally { setLoading(false) } }, [language])
   useEffect(() => { void load() }, [load])
-  const installments = useMemo(
-    () => [...(data?.installments ?? [])].sort((a, b) => String(a.dueDate).localeCompare(String(b.dueDate))),
-    [data?.installments],
-  )
+  const installments = useMemo(() => [...(data?.installments ?? [])].sort((a,b) => String(a.dueDate).localeCompare(String(b.dueDate))), [data?.installments])
+  const tone = (s?: string, overdue?: boolean) => overdue || ['OVERDUE','FAILED','REJECTED','CANCELLED'].includes(String(s).toUpperCase()) ? 'danger' : ['PAID','COMPLETED','SUCCESS','SUCCESSFUL'].includes(String(s).toUpperCase()) ? 'success' : 'warning'
+  const label = (s?: string, overdue?: boolean) => overdue ? tr('En retard','Overdue') : ({ PAID:tr('Payé','Paid'), COMPLETED:tr('Confirmé','Completed'), PENDING:tr('En attente','Pending'), PARTIAL:tr('Partiel','Partial'), PARTIALLY_PAID:tr('Partiellement payé','Partially paid'), OVERDUE:tr('En retard','Overdue'), FAILED:tr('Échoué','Failed'), REJECTED:tr('Refusé','Rejected'), CANCELLED:tr('Annulé','Cancelled'), UNPAID:tr('À payer','Unpaid') } as Record<string,string>)[String(s).toUpperCase()] || s || tr('À vérifier','To review')
   const portalUrl = data?.portalUrl ?? 'https://edupay.kinshasachristianschool.org/'
-
-  if (loading) {
-    return <div className={card}><RefreshCw className='mr-2 inline animate-spin' size={18}/>Synchronisation sécurisée avec EduPay…</div>
-  }
-  if (error || !data) {
-    return <div className={card}>
-      <AlertTriangle className='text-amber-500'/>
-      <h2 className='mt-3 text-xl font-bold dark:text-white'>Compte financier à vérifier</h2>
-      <p className='mt-2 text-sm text-gray-600 dark:text-gray-300'>{error}</p>
-      <p className='mt-2 text-xs text-gray-500'>Nexus ne montre aucune donnée sans correspondance familiale unique et vérifiée.</p>
-      <div className='mt-5 flex gap-3'>
-        <button onClick={() => void load()} className='rounded-xl bg-kcs-blue-700 px-4 py-2 text-sm font-semibold text-white'>Réessayer</button>
-        <a href={portalUrl} target='_blank' rel='noreferrer' className='rounded-xl border px-4 py-2 text-sm font-semibold text-kcs-blue-700'>Ouvrir EduPay</a>
-      </div>
-    </div>
-  }
-
-  const profile = data.profile ?? {}
-  return <div className='space-y-6'>
-    <div className={card + ' bg-gradient-to-br from-white via-sky-50 to-blue-100 dark:from-kcs-blue-900 dark:to-kcs-blue-800'}>
-      <div className='flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between'>
-        <div>
-          <p className='flex items-center gap-2 text-xs font-bold uppercase text-kcs-blue-600 dark:text-sky-300'><ShieldCheck size={17}/>Source officielle : {data.source ?? 'EduPay'} · {data.academicYear?.name}</p>
-          <h2 className='mt-2 text-2xl font-bold text-kcs-blue-950 dark:text-white'>Situation financière détaillée</h2>
-          <p className='mt-2 text-sm text-gray-600 dark:text-gray-300'>Lecture seule synchronisée depuis EduPay · actualisé le {dateText(data.synchronizedAt)}</p>
-        </div>
-        <div className='flex gap-3'>
-          <button onClick={() => void load()} className='rounded-xl border bg-white px-4 py-2 text-sm font-semibold text-kcs-blue-700'><RefreshCw className='mr-1 inline' size={15}/>Actualiser</button>
-          <a href={portalUrl} target='_blank' rel='noreferrer' className='rounded-xl bg-kcs-blue-700 px-4 py-2 text-sm font-semibold text-white'>Accéder à EduPay <ExternalLink className='ml-1 inline' size={14}/></a>
-        </div>
-      </div>
-    </div>
-    <div className='grid gap-4 sm:grid-cols-2 xl:grid-cols-4'>
-      {[
-        ['Total attendu', profile.expectedNetRevenue],
-        ['Total payé', profile.totalPaid],
-        ['Solde restant', profile.totalDebt],
-        ['Réductions', profile.totalReduction],
-      ].map(([label, value]) => <div key={String(label)} className={card}>
-        <p className='text-xs font-bold uppercase text-gray-400'>{label}</p>
-        <p className='mt-2 text-2xl font-bold text-kcs-blue-950 dark:text-white'>{money(Number(value))}</p>
-      </div>)}
-    </div>
-
-    <div className={card}>
-      <div className='flex items-end justify-between gap-4'>
-        <div>
-          <h2 className='font-bold dark:text-white'>Progression du plan</h2>
-          <p className='text-sm text-gray-500'>{profile.activeTuitionPlan || 'Plan non défini'} · {profile.overdueInstallments ?? 0} échéance(s) en retard</p>
-        </div>
-        <strong className='text-2xl text-kcs-blue-700 dark:text-sky-300'>{Number(profile.completionRate ?? 0).toFixed(1)}%</strong>
-      </div>
-      <div className='mt-4 h-3 overflow-hidden rounded-full bg-sky-100 dark:bg-kcs-blue-950'>
-        <div className='h-full bg-gradient-to-r from-kcs-blue-600 to-emerald-500' style={{ width: Math.min(100, Math.max(0, Number(profile.completionRate ?? 0))) + '%' }}/>
-      </div>
-      <div className='mt-3 flex flex-wrap gap-5 text-xs text-gray-500'>
-        <span>Paiements en attente : <strong>{money(profile.pendingPaymentsTotal)}</strong></span>
-        <span>Dette reportée : <strong>{money(profile.carriedOverDebt)}</strong></span>
-        <span>Dernier paiement : <strong>{dateText(profile.lastPaymentAt)}</strong></span>
-      </div>
-    </div>
-
-    <section>
-      <h2 className='mb-4 text-xl font-bold dark:text-white'>Détail par enfant</h2>
-      <div className='grid gap-4 lg:grid-cols-2'>
-        {(data.students ?? []).map((student) => <div key={student.id} className={card}>
-          <div className='flex justify-between gap-4'>
-            <div><h3 className='font-bold dark:text-white'>{student.fullName}</h3><p className='text-sm text-gray-500'>{student.className || 'Classe non renseignée'} · {student.paymentOptionLabel || student.planName || 'Plan à définir'}</p></div>
-            <strong className='text-kcs-blue-700 dark:text-sky-300'>{Number(student.completionRate ?? 0).toFixed(1)}%</strong>
-          </div>
-          <div className='mt-4 grid grid-cols-2 gap-3 text-sm'>
-            {[['Attendu', student.expectedTotal], ['Payé', student.paid], ['Solde', student.balance], ['Réduction', student.reductionTotal]].map(([label, value]) => <div key={String(label)} className='rounded-xl bg-sky-50 p-3 dark:bg-kcs-blue-800/30'><span className='text-gray-500'>{label}</span><strong className='mt-1 block dark:text-white'>{money(Number(value))}</strong></div>)}
-          </div>
-        </div>)}
-      </div>
-    </section>
-    <div className={card}>
-      <h2 className='mb-4 text-xl font-bold dark:text-white'>Échéancier officiel</h2>
-      {installments.length === 0 ? <p className='text-sm text-gray-500'>Aucune échéance générée.</p> : <div className='overflow-x-auto'>
-        <table className='min-w-[700px] w-full text-sm'>
-          <thead><tr className='border-b text-left text-xs uppercase text-gray-400'><th className='pb-3'>Élève / échéance</th><th>Date</th><th className='text-right'>À payer</th><th className='text-right'>Payé</th><th className='text-right'>Solde</th><th className='text-right'>Statut</th></tr></thead>
-          <tbody>{installments.map((item) => <tr key={item.id} className='border-b border-sky-50 dark:border-kcs-blue-800'>
-            <td className='py-3'><strong className='block dark:text-white'>{item.studentName || 'Famille'}</strong><span className='text-xs text-gray-500'>{item.label}</span></td>
-            <td>{dateText(item.dueDate)}</td>
-            <td className='text-right'>{money(item.amountDue)}</td>
-            <td className='text-right'>{money(item.amountPaid)}</td>
-            <td className='text-right font-bold'>{money(item.balance)}</td>
-            <td className='text-right'><span className={'rounded-full px-2 py-1 text-xs font-bold ' + badge(item.status, item.isOverdue)}>{item.status}</span></td>
-          </tr>)}</tbody>
-        </table>
-      </div>}
-    </div>
-    <div className={card}>
-      <h2 className='mb-4 text-xl font-bold dark:text-white'>Historique des paiements et reçus</h2>
-      {(data.paymentHistory ?? []).length === 0 ? <p className='text-sm text-gray-500'>Aucun paiement enregistré.</p> : <div className='space-y-3'>
-        {(data.paymentHistory ?? []).slice(0, 20).map((payment) => <div key={payment.id} className='flex flex-col justify-between gap-3 rounded-xl bg-sky-50 p-4 dark:bg-kcs-blue-800/30 sm:flex-row sm:items-center'>
-          <div>
-            <p className='font-bold dark:text-white'>{payment.transactionNumber || 'Transaction EduPay'}</p>
-            <p className='text-xs text-gray-500'>{dateText(payment.createdAt)} · {payment.method || 'Méthode non renseignée'} · reçu {payment.receiptNumber || 'en attente'}</p>
-            <p className='mt-1 text-xs text-gray-500'>{(payment.students ?? []).map((student: any) => student.fullName).join(', ') || payment.reason || 'Compte familial'}</p>
-          </div>
-          <div className='sm:text-right'>
-            <strong className='block text-lg text-emerald-700 dark:text-emerald-300'>{money(payment.amount)}</strong>
-            <span className={'text-xs font-bold ' + badge(payment.status)}>{payment.status}</span>
-          </div>
-        </div>)}
-      </div>}
-    </div>
-  </div>
+  const matches = (v: string) => v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().includes(query.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim())
+  const visibleInstallments = installments.filter(i => matches([i.studentName,i.label].filter(Boolean).join(' ')) && (statusFilter === 'all' || tone(i.status,i.isOverdue) === statusFilter))
+  const payments = (data?.paymentHistory ?? []).filter(p => matches([p.transactionNumber,p.receiptNumber,p.reason,...(p.students ?? []).map((s:any) => s.fullName)].filter(Boolean).join(' ')))
+  const children = (data?.students ?? []).filter(s => matches(s.fullName || ''))
+  const changeView = (v: View) => { setView(v); setQuery(''); setStatusFilter('all'); setLimit(12) }
+  if (loading) return <section className="parent-finance-panel"><div className="pf-state" role="status"><RefreshCw className="animate-spin"/><h2>{tr('Synchronisation sécurisée avec EduPay…','Securely synchronizing with EduPay…')}</h2><p>{tr('Vérification du compte familial et des montants officiels.','Verifying your family account and official amounts.')}</p></div></section>
+  if (error || !data) return <section className="parent-finance-panel"><div className="pf-state"><AlertTriangle/><h2>{tr('Compte financier à vérifier','Financial account to review')}</h2><p role="alert">{error}</p><small>{tr('Nexus ne montre aucune donnée sans correspondance familiale unique et vérifiée.','Nexus displays information only after a unique, verified family match.')}</small><div className="pf-actions"><button onClick={() => void load()}>{tr('Réessayer','Retry')}</button><a href={portalUrl} target="_blank" rel="noreferrer">{tr('Ouvrir EduPay','Open EduPay')}<ExternalLink size={15}/></a></div></div></section>
+  const profile = data.profile ?? {}, progress = Number(profile.completionRate ?? 0), overdue = Number(profile.overdueInstallments ?? 0)
+  const metrics = [
+    { title:tr('Total attendu','Total expected'), value:profile.expectedNetRevenue, tone:'info', icon:Wallet, detail:tr('Montant net officiel','Official net amount') },
+    { title:tr('Total payé','Total paid'), value:profile.totalPaid, tone:'success', icon:CheckCircle2, detail:tr('Paiements comptabilisés','Recorded payments') },
+    { title:tr('Solde restant','Remaining balance'), value:profile.totalDebt, tone:Number(profile.totalDebt ?? 0)>0?'danger':'success', icon:Banknote, detail:Number(profile.totalDebt ?? 0)>0?tr('Montant restant à régler','Amount still to settle'):tr('Aucun solde restant','No remaining balance') },
+    { title:tr('Réductions','Reductions'), value:profile.totalReduction, tone:'warning', icon:ArrowUpRight, detail:tr('Réductions enregistrées','Recorded reductions') },
+  ]
+  return <section className="parent-finance-panel" aria-label={tr('Situation financière familiale','Family financial situation')}>
+    <header className="pf-hero"><div><p className="pf-eyebrow"><ShieldCheck size={15}/>{tr('Source officielle','Official source')} · {data.source ?? 'EduPay'}{data.academicYear?.name ? ' · '+data.academicYear.name : ''}</p><h2>{tr('Situation financière détaillée','Detailed financial situation')}</h2><p>{tr('Une vue claire de vos paiements, échéances et justificatifs.','A clear view of your payments, due dates and records.')}</p><span className="pf-sync">{tr('Lecture seule · Actualisé le','Read only · Updated on')} {date(data.synchronizedAt)}</span></div><div className="pf-actions"><button onClick={() => void load()} aria-label={tr('Actualiser la situation financière','Refresh financial situation')}><RefreshCw size={16}/>{tr('Actualiser','Refresh')}</button><a className="pf-primary" href={portalUrl} target="_blank" rel="noreferrer">EduPay<ExternalLink size={15}/></a></div></header>
+    <div className="pf-metrics">{metrics.map(m => <article key={m.title} className={'pf-metric pf-'+m.tone}><div className="pf-metric-top"><span>{m.title}</span><m.icon size={19}/></div><strong>{money(m.value)}</strong><small>{m.detail}</small></article>)}</div>
+    <article className="pf-progress"><div className="pf-progress-main"><div><p className="pf-eyebrow">{tr('Progression du plan','Plan progress')}</p><h3>{profile.activeTuitionPlan || tr('Plan non défini','Plan not set')}</h3></div><strong>{progress.toFixed(1)}<span>%</span></strong></div><div className="pf-track" role="progressbar" aria-label={tr('Progression du plan','Plan progress')} aria-valuenow={Math.min(100,Math.max(0,progress))} aria-valuemin={0} aria-valuemax={100}><span style={{width:Math.min(100,Math.max(0,progress))+'%'}}/></div><div className="pf-progress-facts"><span className={overdue>0?'pf-fact-warning':'pf-fact-success'}><CalendarClock size={15}/>{overdue} {tr('échéance(s) en retard','overdue installment(s)')}</span><span><Clock3 size={15}/>{tr('En attente','Pending')}: <b>{money(profile.pendingPaymentsTotal)}</b></span><span>{tr('Dette reportée','Carried-over debt')}: <b>{money(profile.carriedOverDebt)}</b></span><span>{tr('Dernier paiement','Last payment')}: <b>{date(profile.lastPaymentAt)}</b></span></div></article>
+    <div className="pf-workspace"><div className="pf-tabs" role="tablist" aria-label={tr('Détails financiers','Financial details')}>{([['children',tr('Par enfant','By child'),Users,data.students?.length ?? 0],['schedule',tr('Échéancier','Installments'),CalendarClock,installments.length],['history',tr('Paiements et reçus','Payments & receipts'),Banknote,data.paymentHistory?.length ?? 0]] as const).map(([id,title,Icon,count]) => <button key={id} id={'pf-tab-'+id} type="button" role="tab" aria-selected={view===id} aria-controls={'pf-panel-'+id} onClick={() => changeView(id)} className={view===id?'is-active':''}><Icon size={17}/><span>{title}</span><b>{count}</b></button>)}</div>
+    <div className="pf-tools"><label className="pf-search"><Search size={17}/><input aria-label={view==='children'?tr('Rechercher un enfant','Search a child'):view==='schedule'?tr('Rechercher une échéance ou un enfant','Search an installment or child'):tr('Rechercher un paiement ou un reçu','Search a payment or receipt')} value={query} onChange={e => {setQuery(e.target.value);setLimit(12)}} placeholder={view==='history'?tr('Référence, reçu, enfant…','Reference, receipt, child…'):tr('Nom de l’enfant ou échéance…','Child name or installment…')}/></label>{view==='schedule'&&<select aria-label={tr('Filtrer les échéances par statut','Filter installments by status')} value={statusFilter} onChange={e=>{setStatusFilter(e.target.value);setLimit(12)}}><option value="all">{tr('Tous les statuts','All statuses')}</option><option value="success">{tr('Payées','Paid')}</option><option value="warning">{tr('En attente ou partielles','Pending or partial')}</option><option value="danger">{tr('En retard ou échouées','Overdue or failed')}</option></select>}</div>
+    <div className="pf-panel" id={'pf-panel-'+view} role="tabpanel" aria-labelledby={'pf-tab-'+view}>
+    {view==='children'&&<div className="pf-children">{children.length===0?<p className="pf-empty">{tr('Aucun enfant correspondant.','No matching child.')}</p>:children.map(s=><article className="pf-child" key={s.id}><div className="pf-child-title"><div className="pf-avatar"><Users size={21}/></div><div><h3>{s.fullName}</h3><p>{s.className || tr('Classe non renseignée','Class not provided')} · {s.paymentOptionLabel || s.planName || tr('Plan à définir','Plan to define')}</p></div><span className={'pf-pill pf-'+(Number(s.balance??0)>0?'warning':'success')}>{Number(s.completionRate??0).toFixed(1)}%</span></div><div className="pf-child-amounts">{[[tr('Attendu','Expected'),s.expectedTotal,'info'],[tr('Payé','Paid'),s.paid,'success'],[tr('Solde','Balance'),s.balance,Number(s.balance??0)>0?'danger':'success'],[tr('Réduction','Reduction'),s.reductionTotal,'warning']].map(([title,value,color])=><div className={'pf-'+color} key={String(title)}><span>{title}</span><strong>{money(Number(value))}</strong></div>)}</div></article>)}</div>}
+    {view==='schedule'&&(visibleInstallments.length===0?<p className="pf-empty">{tr('Aucune échéance correspondant aux filtres.','No installments match these filters.')}</p>:<div className="pf-installments">{visibleInstallments.slice(0,limit).map(i=><article key={i.id} className="pf-installment"><div className={'pf-installment-mark pf-'+tone(i.status,i.isOverdue)}><CalendarClock size={19}/></div><div className="pf-installment-title"><h3>{i.studentName || tr('Famille','Family')}</h3><p>{i.label}</p><small>{tr('Échéance','Due')} · {date(i.dueDate)}</small></div><div className="pf-installment-amounts"><span>{tr('À payer','Due')}<b>{money(i.amountDue)}</b></span><span className="pf-success">{tr('Payé','Paid')}<b>{money(i.amountPaid)}</b></span><span className={Number(i.balance??0)>0?'pf-danger':'pf-success'}>{tr('Solde','Balance')}<b>{money(i.balance)}</b></span></div><span className={'pf-pill pf-'+tone(i.status,i.isOverdue)}>{label(i.status,i.isOverdue)}</span></article>)}</div>)}
+    {view==='history'&&(payments.length===0?<p className="pf-empty">{tr('Aucun paiement correspondant.','No matching payments.')}</p>:<div className="pf-history">{payments.slice(0,limit).map(p=><article key={p.id} className="pf-payment"><div className="pf-payment-icon"><Banknote size={21}/></div><div className="pf-payment-title"><h3>{p.transactionNumber || tr('Transaction EduPay','EduPay transaction')}</h3><p>{date(p.createdAt)} · {p.method || tr('Méthode non renseignée','Method not provided')}</p><small>{(p.students??[]).map((s:any)=>s.fullName).join(', ') || p.reason || tr('Compte familial','Family account')}</small><span className="pf-receipt">{tr('Reçu','Receipt')} · {p.receiptNumber || tr('En attente','Pending')}</span></div><div className="pf-payment-total"><strong>{money(p.amount)}</strong><span className={'pf-pill pf-'+tone(p.status)}>{label(p.status)}</span></div></article>)}</div>)}
+    {view!=='children'&&(view==='schedule'?visibleInstallments.length:payments.length)>limit&&<button className="pf-more" onClick={()=>setLimit(n=>n+12)}>{tr('Afficher davantage','Show more')} · {Math.min(limit,view==='schedule'?visibleInstallments.length:payments.length)}/{view==='schedule'?visibleInstallments.length:payments.length}</button>}
+    </div></div><p className="pf-footnote"><ShieldCheck size={15}/>{tr('Les montants proviennent d’EduPay. Pour une correction ou un justificatif, contactez le service financier de l’école.','Amounts come from EduPay. For a correction or supporting document, contact the school finance office.')}</p>
+  </section>
 }
