@@ -1159,10 +1159,10 @@ const AdvancedGradebook = ({ courses, students, selectedCourseId, onSelectCourse
         </details>
       )}
       <div className={`grid gap-4 transition-all ${configurationGridClass}`}>
-        <div data-gradebook-section="task" className={`nexus-workspace-card rounded-2xl border border-gray-100 bg-white transition-all dark:border-kcs-blue-800 dark:bg-kcs-blue-900/50 ${taskPanelOpen ? 'p-5' : 'p-3'}`}>
+        <div data-teacher-panel="assessment" data-gradebook-section="task" className={`nexus-workspace-card rounded-2xl border border-gray-100 bg-white transition-all dark:border-kcs-blue-800 dark:bg-kcs-blue-900/50 ${taskPanelOpen ? 'p-5' : 'p-3'}`}>
           <div className="flex items-center justify-between gap-3">
             <div>
-              <h4 className="font-bold text-kcs-blue-900 dark:text-white">Create an assessment task</h4>
+              <h4 className="nxt-panel-title"><span><FileText size={20} aria-hidden="true"/></span>Create an assessment task</h4>
               {taskPanelOpen && <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">Add one real Gradebook column. The task type automatically selects its weighting category.</p>}
             </div>
 
@@ -1215,10 +1215,10 @@ const AdvancedGradebook = ({ courses, students, selectedCourseId, onSelectCourse
           </div>}
         </div>
 
-        <div data-gradebook-section="weight" className={`nexus-workspace-card rounded-2xl border border-gray-100 bg-white transition-all dark:border-kcs-blue-800 dark:bg-kcs-blue-900/50 ${weightPanelOpen ? 'p-5' : 'p-3'}`}>
+        <div data-teacher-panel="weighting" data-gradebook-section="weight" className={`nexus-workspace-card rounded-2xl border border-gray-100 bg-white transition-all dark:border-kcs-blue-800 dark:bg-kcs-blue-900/50 ${weightPanelOpen ? 'p-5' : 'p-3'}`}>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div>
-              <h4 className="font-bold text-kcs-blue-900 dark:text-white">Category weighting</h4>
+              <h4 className="nxt-panel-title"><span><BarChart3 size={20} aria-hidden="true"/></span>Category weighting</h4>
               {weightPanelOpen && <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">These percentages calculate every learner's final course grade and feed the official report card.</p>}
             </div>
             <div className="flex items-center gap-2">
@@ -1234,7 +1234,7 @@ const AdvancedGradebook = ({ courses, students, selectedCourseId, onSelectCourse
               const categoryAverage = categoryValues.length ? Math.round(categoryValues.reduce((sum, value) => sum + value, 0) / categoryValues.length) : 0
               const taskCount = visibleAssignments.filter((assignment) => assignment.category === category.id).length
               return (
-                <div key={category.id} className="rounded-xl bg-gray-50 p-3 dark:bg-kcs-blue-800/30">
+                <div key={category.id} data-weight-category={category.id} className="nxt-weight-category">
                   <div className="flex items-center justify-between gap-3">
                     <div><p className="font-semibold text-kcs-blue-900 dark:text-white">{category.name}</p><p className="text-[11px] text-gray-500">{taskCount} task(s) in this session</p></div>
                     <span className="text-xs font-bold text-kcs-blue-700 dark:text-kcs-blue-200">{categoryAverage}% average</span>

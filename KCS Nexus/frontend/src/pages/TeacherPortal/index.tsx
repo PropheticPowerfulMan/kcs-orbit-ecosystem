@@ -2772,19 +2772,18 @@ const TeacherDashboardHome = () => {
             <p className="mt-3 max-w-3xl text-sm leading-relaxed text-gray-600 dark:text-gray-300">
               KCS Nexus connects every teacher action to student, parent, staff, and Super Admin dashboards while surfacing predictive academic risk and next-best actions.
             </p>
-            <div className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-              {quickActions.map((action) => {
+            <nav data-teacher-quick-actions aria-label={dashboardTr('Raccourcis pédagogiques','Teaching shortcuts')}>
+              {quickActions.map((action, index) => {
                 const Icon = action.icon
                 return (
-                  <Link key={action.to} to={action.to} className="flex items-center gap-3 rounded-xl border border-gray-100 bg-gray-50 p-3 text-sm font-semibold text-kcs-blue-900 transition-colors hover:border-kcs-blue-200 hover:bg-kcs-blue-50 dark:border-kcs-blue-800 dark:bg-kcs-blue-900/40 dark:text-white dark:hover:bg-kcs-blue-800">
-                    <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-white text-kcs-blue-700 shadow-sm dark:bg-kcs-blue-950 dark:text-kcs-blue-200">
-                      <Icon size={17} />
-                    </span>
-                    {action.label}
+                  <Link key={action.to} to={action.to} className="nxt-quick-action">
+                    <span className="nxt-quick-icon"><Icon size={20} aria-hidden="true" /></span>
+                    <span className="nxt-quick-copy"><b>{action.label}</b><small>{[dashboardTr('Présences de ma classe','Class attendance'),dashboardTr('Notes et évaluations','Scores and assessments'),dashboardTr('Travaux et suivi','Tasks and follow-up'),dashboardTr('Communication ciblée','Targeted communication')][index]}</small></span>
+                    <ChevronRight className="nxt-quick-arrow" size={16} aria-hidden="true"/>
                   </Link>
                 )
               })}
-            </div>
+            </nav>
           </div>
 
           <div className="rounded-2xl border border-kcs-blue-100 bg-kcs-blue-50 p-5 dark:border-kcs-blue-800 dark:bg-kcs-blue-900/40">

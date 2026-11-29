@@ -348,7 +348,7 @@ export default function CourseSyllabi() {
                     </div>
                   </fieldset>
                 )}
-                <fieldset className="md:col-span-2 rounded-2xl border border-kcs-blue-200 p-4 dark:border-kcs-blue-700">
+                <fieldset data-syllabus-recipients className="md:col-span-2 rounded-2xl border border-kcs-blue-200 p-4 dark:border-kcs-blue-700">
                   <legend className="px-2 text-sm font-black text-kcs-blue-950 dark:text-white">{tr('Autres destinataires de l’écosystème (facultatif)', 'Other ecosystem recipients (optional)')}</legend>
                   <p className="mb-3 text-xs text-slate-500">{tr('Partagez aussi ce document avec le SuperAdministrateur, le Principal, d’autres enseignants, des parents ou toute autre identité autorisée.', 'Also share this document with Super Administration, the Principal, other teachers, parents, or any other authorised identity.')}</p>
                   <div className="grid gap-2 sm:grid-cols-[1fr_190px]">
@@ -372,7 +372,7 @@ export default function CourseSyllabi() {
                   </div>
                   <div className="mt-2 grid max-h-64 gap-2 overflow-y-auto sm:grid-cols-2">
                     {filteredEcosystemRecipients.map((recipient) => (
-                      <label key={recipient.id} className="flex cursor-pointer gap-2 rounded-xl bg-sky-50 p-3 text-sm dark:bg-kcs-blue-800/40 dark:text-white">
+                      <label key={recipient.id} data-syllabus-recipient data-selected={sharedUserIds.includes(recipient.id)} className="nxt-recipient">
                         <input type="checkbox" className="mt-1" checked={sharedUserIds.includes(recipient.id)} onChange={() => {if(!sharedUserIds.includes(recipient.id)&&targetMode==='all')setTargetMode('selected');setSharedUserIds((current) => (current.includes(recipient.id) ? current.filter((id) => id !== recipient.id) : [...current, recipient.id]));}} />
                         <span>
                           <b className="block">{recipient.name}</b>

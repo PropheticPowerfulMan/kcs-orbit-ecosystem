@@ -3,7 +3,7 @@
     "id": "I",
     "page": {
       "en": 2,
-      "fr": 3
+      "fr": 4
     },
     "title": {
       "en": "Our mission and values",
@@ -18,8 +18,8 @@
   {
     "id": "II",
     "page": {
-      "en": 2,
-      "fr": 3
+      "en": 3,
+      "fr": 5
     },
     "title": {
       "en": "Our beliefs",
@@ -34,8 +34,8 @@
   {
     "id": "III",
     "page": {
-      "en": 4,
-      "fr": 5
+      "en": 5,
+      "fr": 7
     },
     "title": {
       "en": "Learning expectations",
@@ -50,8 +50,8 @@
   {
     "id": "IV",
     "page": {
-      "en": 5,
-      "fr": 6
+      "en": 7,
+      "fr": 9
     },
     "title": {
       "en": "Admissions",
@@ -66,8 +66,8 @@
   {
     "id": "V",
     "page": {
-      "en": 5,
-      "fr": 6
+      "en": 8,
+      "fr": 10
     },
     "title": {
       "en": "Fees and financial procedures",
@@ -82,8 +82,8 @@
   {
     "id": "VI",
     "page": {
-      "en": 6,
-      "fr": 7
+      "en": 9,
+      "fr": 11
     },
     "title": {
       "en": "Academics and assessment",
@@ -98,8 +98,8 @@
   {
     "id": "VII",
     "page": {
-      "en": 9,
-      "fr": 10
+      "en": 12,
+      "fr": 14
     },
     "title": {
       "en": "Attendance and punctuality",
@@ -114,8 +114,8 @@
   {
     "id": "VIII",
     "page": {
-      "en": 11,
-      "fr": 11
+      "en": 14,
+      "fr": 16
     },
     "title": {
       "en": "Withdrawal from school",
@@ -130,8 +130,8 @@
   {
     "id": "IX",
     "page": {
-      "en": 11,
-      "fr": 12
+      "en": 15,
+      "fr": 17
     },
     "title": {
       "en": "Uniform and dress code",
@@ -146,8 +146,8 @@
   {
     "id": "X",
     "page": {
-      "en": 13,
-      "fr": 14
+      "en": 17,
+      "fr": 19
     },
     "title": {
       "en": "School life and family communication",
@@ -162,8 +162,8 @@
   {
     "id": "XI",
     "page": {
-      "en": 14,
-      "fr": 15
+      "en": 18,
+      "fr": 21
     },
     "title": {
       "en": "Conduct, health and daily procedures",
@@ -178,8 +178,8 @@
   {
     "id": "XII",
     "page": {
-      "en": 17,
-      "fr": 18
+      "en": 22,
+      "fr": 25
     },
     "title": {
       "en": "Safety, emergencies and visitors",
