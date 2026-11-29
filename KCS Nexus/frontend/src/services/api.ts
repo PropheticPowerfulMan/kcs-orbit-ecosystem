@@ -233,7 +233,7 @@ export const authAPI = {
   googleAuth: (token: string) =>
     api.post('/auth/google', { token }),
   forgotPassword: (email: string, channel: 'email' | 'sms' = 'email') =>
-    api.post('/auth/forgot-password', { email, channel }),
+    api.post('/auth/forgot-password', { email, channel }, {headers:{'Accept-Language': useUIStore.getState().language}}),
   resetPassword: (token: string, password: string) =>
     api.post('/auth/reset-password', { token, password }),
   changePassword: (currentPassword: string, newPassword: string) =>

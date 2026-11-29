@@ -27,3 +27,13 @@ test('includes responsive and accessible email fallbacks', () => {
   assert.match(html, /alt="Logo Kinshasa Christian School"/)
   assert.match(html, /display:none;max-height:0/)
 })
+
+test('uses the public school crest and a visible pre-faded watermark without changing the message',()=>{
+ const body='Bonjour Mme Élodie,\nVotre document est joint.'
+ const html=kcsBrandedEmailHtml('À votre attention',body,undefined,'fr')
+ assert.equal(KCS_EMAIL_BRAND_LINKS.logo,'https://kinshasachristianschool.org/images/kcs.jpg')
+ assert.match(html,/background="https:\/\/kinshasachristianschool.org\/images\/kcs-email-watermark.png"/)
+ assert.doesNotMatch(html,/kcs-logo.png|linear-gradient\(rgba/)
+ assert.match(html,/Bonjour Mme Élodie/)
+ assert.match(html,/Votre document est joint/)
+})

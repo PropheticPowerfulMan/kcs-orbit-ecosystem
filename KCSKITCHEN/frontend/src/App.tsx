@@ -343,10 +343,11 @@ function Notice({ type, message, onClose }: { type: 'success' | 'error'; message
 
 function Login({ onLogin }: { onLogin: (user: User) => void }) {
   const { lang, setLang, t } = useLanguage()
+  const [recovery,setRecovery]=useState(false),[recoveryToken,setRecoveryToken]=useState(()=>new URLSearchParams(window.location.hash.slice(1)).get('kitchenReset')||''),[recoveryPassword,setRecoveryPassword]=useState(''),[recoveryConfirm,setRecoveryConfirm]=useState(''),[recoveryNotice,setRecoveryNotice]=useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [showPassword, setShowPassword] = useState(false)
-  const [accessMode, setAccessMode] = useState<'CUSTOMER' | 'CASHIER' | 'ADMIN'>('CUSTOMER')
+  const [accessMode, setAccessMode] = useState<'CUSTOMER' | 'CASHIER' | 'ADMIN'>(()=>{const mode=new URLSearchParams(window.location.hash.slice(1)).get('mode');return mode==='ADMIN'||mode==='CASHIER'?mode:'CUSTOMER'})
   const [credentials, setCredentials] = useState({ identifier: '', password: '' })
   const [twoFactorCode,setTwoFactorCode]=useState('')
 
@@ -372,6 +373,21 @@ function Login({ onLogin }: { onLogin: (user: User) => void }) {
     } catch (err) { setError((err as Error).message) } finally { setLoading(false) }
   }
 
+  async function recover(){
+    if(loading)return
+    setLoading(true);setError('');setRecoveryNotice('')
+    try{
+      if(recoveryToken){
+        if(recoveryPassword!==recoveryConfirm)throw new Error(lang==='fr'?'Les mots de passe ne correspondent pas.':'Passwords do not match.')
+        await api('/auth/reset-password',{method:'POST',body:JSON.stringify({token:recoveryToken,password:recoveryPassword})})
+        setRecoveryToken('');setRecovery(false);setRecoveryPassword('');setRecoveryConfirm('');window.history.replaceState({},document.title,window.location.pathname)
+        setRecoveryNotice(lang==='fr'?'Mot de passe Kitchen réinitialisé. Connectez-vous.':'Kitchen password reset. Please sign in.')
+      }else{
+        await api('/auth/forgot-password',{method:'POST',body:JSON.stringify({identifier:credentials.identifier.trim(),accessMode})})
+        setRecoveryNotice(lang==='fr'?'Si ce compte Kitchen local existe, un lien sécurisé sera envoyé à son e-mail enregistré.':'If this local Kitchen account exists, a secure link will be sent to its registered email.')
+      }
+    }catch(error){setError((error as Error).message)}finally{setLoading(false)}
+  }
   return <main className="login-page">
     <div className="login-toolbar" role="group" aria-label={lang === 'fr' ? 'Options de connexion' : 'Sign-in options'}>
       <button type="button" className="language-fab" onClick={() => setLang(lang === 'fr' ? 'en' : 'fr')}><Languages size={18} /> {lang.toUpperCase()}</button>
@@ -387,11 +403,11 @@ function Login({ onLogin }: { onLogin: (user: User) => void }) {
     <section className="login-card">
       <div><span className="eyebrow">{t.secureAccess}</span><h2>{t.signIn}</h2><p>{t.powered}</p></div>
       <div className="kitchen-login-modes" role="tablist" aria-label={lang === 'fr' ? 'Type d’accès Kitchen' : 'Kitchen access type'}>
-        <button type="button" role="tab" aria-selected={accessMode === 'CUSTOMER'} className={accessMode === 'CUSTOMER' ? 'active' : ''} onClick={() => setAccessMode('CUSTOMER')}><Users />{lang === 'fr' ? 'Consommateur' : 'Consumer'}</button>
-        <button type="button" role="tab" aria-selected={accessMode === 'CASHIER'} className={accessMode === 'CASHIER' ? 'active' : ''} onClick={() => setAccessMode('CASHIER')}><ShoppingCart />{lang === 'fr' ? 'Caissier' : 'Cashier'}</button>
-        <button type="button" role="tab" aria-selected={accessMode === 'ADMIN'} className={accessMode === 'ADMIN' ? 'active' : ''} onClick={() => setAccessMode('ADMIN')}><ShieldCheck />{lang === 'fr' ? 'Administration' : 'Administration'}</button>
+        <button type="button" role="tab" aria-selected={accessMode === 'CUSTOMER'} className={accessMode === 'CUSTOMER' ? 'active' : ''} disabled={Boolean(recoveryToken)} onClick={() => {setAccessMode('CUSTOMER');setRecovery(false);setError('');setRecoveryNotice('')}}><Users />{lang === 'fr' ? 'Consommateur' : 'Consumer'}</button>
+        <button type="button" role="tab" aria-selected={accessMode === 'CASHIER'} className={accessMode === 'CASHIER' ? 'active' : ''} disabled={Boolean(recoveryToken)} onClick={() => {setAccessMode('CASHIER');setRecovery(false);setError('');setRecoveryNotice('')}}><ShoppingCart />{lang === 'fr' ? 'Caissier' : 'Cashier'}</button>
+        <button type="button" role="tab" aria-selected={accessMode === 'ADMIN'} className={accessMode === 'ADMIN' ? 'active' : ''} disabled={Boolean(recoveryToken)} onClick={() => {setAccessMode('ADMIN');setRecovery(false);setError('');setRecoveryNotice('')}}><ShieldCheck />{lang === 'fr' ? 'Administration' : 'Administration'}</button>
       </div>
-      <form onSubmit={submit} autoComplete="on">
+      {!recovery&&!recoveryToken&&<form onSubmit={submit} autoComplete="on">
         <label>{t.identifier}<input
           name="username"
           value={credentials.identifier}
@@ -411,7 +427,10 @@ function Login({ onLogin }: { onLogin: (user: User) => void }) {
         /><button type="button" onClick={() => setShowPassword(value => !value)} aria-label={showPassword ? (lang === 'fr' ? 'Masquer le mot de passe' : 'Hide password') : (lang === 'fr' ? 'Afficher le mot de passe' : 'Show password')}>{showPassword ? <EyeOff /> : <Eye />}</button></span></label>
         <details><summary>{lang==='fr'?'Code d’authentification (si activé)':'Authentication code (if enabled)'}</summary><input aria-label={lang==='fr'?'Code d’authentification':'Authentication code'} value={twoFactorCode} onChange={e=>setTwoFactorCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" maxLength={6}/></details>{accessMode==='CUSTOMER'&&<a className="application-access-link" href="https://kinshasachristianschool.org/application-access?app=KCS_KITCHEN" target="_blank" rel="noopener"><ShieldCheck size={19} aria-hidden="true"/><span><strong>{lang==='fr'?'Mon accès personnel Kitchen':'My personal Kitchen access'}</strong><small>{lang==='fr'?'Changer ou récupérer mon mot de passe Kitchen uniquement':'Change or recover my Kitchen password only'}</small></span><span aria-hidden="true">↗</span></a>}{error && <div className="form-error">{error}</div>}
         <button className="primary large" disabled={loading}>{loading ? '…' : t.enter}</button>
-      </form>
+      </form>}
+      {accessMode!=='CUSTOMER'&&!recoveryToken&&<button type="button" className="application-access-link" onClick={()=>{setRecovery(v=>!v);setError('');setRecoveryNotice('')}}>{recovery?(lang==='fr'?'Retour à la connexion':'Back to sign in'):(lang==='fr'?'Mot de passe Kitchen oublié ?':'Forgot Kitchen password?')}</button>}
+      {(recovery||recoveryToken)&&<section className="kitchen-recovery" aria-label={lang==='fr'?'Récupération Kitchen':'Kitchen recovery'}><h3>{lang==='fr'?'Récupération sécurisée Kitchen':'Secure Kitchen recovery'}</h3><p>{lang==='fr'?'Ce changement concerne uniquement votre compte Kitchen local.':'This change applies only to your local Kitchen account.'}</p>{recoveryToken?<><label>{lang==='fr'?'Nouveau mot de passe':'New password'}<input type="password" value={recoveryPassword} onChange={e=>setRecoveryPassword(e.target.value)} autoComplete="new-password"/></label><label>{lang==='fr'?'Confirmer le mot de passe':'Confirm password'}<input type="password" value={recoveryConfirm} onChange={e=>setRecoveryConfirm(e.target.value)} autoComplete="new-password"/></label><small>{lang==='fr'?'14 caractères minimum : majuscule, minuscule, chiffre et symbole.':'At least 14 characters: uppercase, lowercase, number and symbol.'}</small></>:<label>{lang==='fr'?'E-mail enregistré du compte Kitchen':'Registered Kitchen account email'}<input type="email" value={credentials.identifier} onChange={e=>setCredentials(v=>({...v,identifier:e.target.value}))} autoComplete="email"/></label>}<button type="button" className="primary large" disabled={loading||(Boolean(recoveryToken)&&(recoveryPassword.length<14||recoveryPassword!==recoveryConfirm))} onClick={()=>void recover()}>{loading?'…':recoveryToken?(lang==='fr'?'Réinitialiser le mot de passe':'Reset password'):(lang==='fr'?'Recevoir mon lien sécurisé':'Send my secure link')}</button>{error&&<p role="alert" className="form-error">{error}</p>}</section>}
+      {recoveryNotice&&<p role="status" className="kitchen-recovery-notice">{recoveryNotice}</p>}
       <small>🔒 {t.identityProof}</small>
     </section>
     <p className="manager-hint">{t.managerHint}</p>

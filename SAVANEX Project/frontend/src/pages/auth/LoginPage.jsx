@@ -24,8 +24,9 @@ const LoginPage = () => {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const uid = params.get('uid');
-    const token = params.get('resetToken');
+    const hash = new URLSearchParams(window.location.hash.slice(1));
+    const uid = hash.get('uid') || params.get('uid');
+    const token = hash.get('resetToken') || params.get('resetToken');
     if (uid && token) {
       setResetForm((prev) => ({ ...prev, uid, token }));
       setResetOpen(true);
@@ -60,7 +61,7 @@ const LoginPage = () => {
         window.history.replaceState({}, document.title, window.location.pathname);
       } else {
         await authService.forgotPassword(resetForm.email || form.username, resetChannel);
-        setResetMessage(`Si ce compte existe, un nouveau mot de passe temporaire a été envoyé par ${resetChannel === 'sms' ? 'SMS' : 'e-mail'}.`);
+        setResetMessage(`Si ce compte existe, un lien de récupération sécurisé a été envoyé par ${resetChannel === 'sms' ? 'SMS' : 'e-mail'}.`);
       }
     } catch (err) {
       setResetError(err?.response?.data?.detail || 'Recuperation temporairement indisponible.');

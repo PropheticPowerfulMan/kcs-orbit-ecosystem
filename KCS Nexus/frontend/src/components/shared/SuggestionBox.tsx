@@ -1,8 +1,10 @@
+import './suggestionBox.css'
+import * as Dialog from '@radix-ui/react-dialog'
 import {uiLocale} from '@/utils/uiLocale'
 import { showOfficialDocument } from '@/utils/officialDocumentPreview'
 import DateSelect from '@/components/shared/DateSelect'
-import { useEffect, useMemo, useState } from 'react'
-import { CheckCircle2, Clock3, Eye, LockKeyhole, MessageSquareText, Printer, Search, Send, ShieldCheck, X } from 'lucide-react'
+import { useEffect, useMemo, useState, useRef } from 'react'
+import { CheckCircle2, Clock3, Eye, LockKeyhole, MessageSquareText, Printer, Search, Send, ShieldCheck, X, HeartHandshake, GraduationCap, Wallet, Sparkles, Loader2, ChevronRight } from 'lucide-react'
 import { useAuthStore } from '@/store/authStore'
 import { useUIStore } from '@/store/uiStore'
 import { getAssetUrl } from '@/utils/assets'
@@ -19,6 +21,21 @@ const escapeHtml = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, (
 export default function SuggestionBox() {
   const { user } = useAuthStore()
   const language = useUIStore((state) => state.language)
+  const tr = (fr: string, en: string) => language === 'fr' ? fr : en
+  const submitting = useRef(false)
+  const [visibleCount,setVisibleCount] = useState(12)
+  const [statusBusy,setStatusBusy] = useState(false)
+  const [loading,setLoading] = useState(false)
+  const topics = [
+    {id:'wellbeing',icon:HeartHandshake,label:tr('Bien-être','Wellbeing')},
+    {id:'discipline',icon:ShieldCheck,label:tr('Vie scolaire','School life')},
+    {id:'teaching',icon:GraduationCap,label:tr('Apprentissage','Learning')},
+    {id:'finance',icon:Wallet,label:tr('Finances','Finance')},
+    {id:'safety',icon:LockKeyhole,label:tr('Sécurité','Safety')},
+    {id:'other',icon:Sparkles,label:tr('Autre idée','Another idea')},
+  ]
+  const topicLabel = (id: string) => topics.find(t=>t.id===id)?.label || id
+  const statusLabel = (status?: SuggestionStatus) => status === 'Resolved' ? tr('Résolue','Resolved') : status === 'Under review' ? tr('En cours d’examen','Under review') : tr('Nouvelle','New')
   const [category, setCategory] = useState('wellbeing')
   const [message, setMessage] = useState('')
   const [sent, setSent] = useState(false)
@@ -38,6 +55,7 @@ export default function SuggestionBox() {
   useEffect(() => {
     if (!isAdmin) return
     let active = true
+    setLoading(true)
     suggestionsAPI.getAll().then((response) => {
       if (!active) return
       const data = (response.data?.data ?? []).map((record: any) => ({
@@ -56,8 +74,9 @@ export default function SuggestionBox() {
       }))
       setRecords(data)
     }).catch((error) => {
-      if (active) setRequestError(error?.response?.data?.message || 'The confidential registry could not be loaded.')
+      if (active) setRequestError(error?.response?.data?.message || tr('Le registre confidentiel est momentanément indisponible.','The confidential registry is temporarily unavailable.'))
     })
+    .finally(()=>{if(active)setLoading(false)})
     return () => { active = false }
   }, [isAdmin])
 
@@ -82,7 +101,8 @@ export default function SuggestionBox() {
   }
 
   const submit = async () => {
-    if (!message.trim() || !user || isSubmitting) return
+    if (message.trim().length < 5 || message.trim().length > 5000 || !user || submitting.current) return
+    submitting.current = true
     setIsSubmitting(true)
     setRequestError('')
     setSent(false)
@@ -91,109 +111,41 @@ export default function SuggestionBox() {
       setMessage('')
       setSent(true)
     } catch (error: any) {
-      setRequestError(error?.response?.data?.message || 'The confidential suggestion could not be submitted.')
+      setRequestError(error?.response?.data?.message || tr('Envoi non confirmé. Votre texte est conservé ; réessayez.','Sending was not confirmed. Your text is preserved; please retry.'))
     } finally {
+      submitting.current = false
       setIsSubmitting(false)
     }
   }
 
   const updateStatus = async (id: string, status: SuggestionStatus) => {
+    if(statusBusy)return
+    setStatusBusy(true)
     setRequestError('')
     try {
       await suggestionsAPI.updateStatus(id, status)
       const next = records.map((record) => record.id === id ? { ...record, status } : record)
       setRecords(next); setSelected((record) => record?.id === id ? { ...record, status } : record)
     } catch (error: any) {
-      setRequestError(error?.response?.data?.message || 'The suggestion status could not be updated.')
-    }
+      setRequestError(error?.response?.data?.message || tr('Le statut n’a pas pu être mis à jour.','The suggestion status could not be updated.'))
+    } finally { setStatusBusy(false) }
   }
 
-  if (isAdmin) return (
-    <section className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm dark:border-kcs-blue-800 dark:bg-kcs-blue-900/50">
-      <div className="bg-gradient-to-r from-kcs-blue-950 to-kcs-blue-800 p-5 text-white">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between"><div><p className="flex items-center gap-2 text-xs font-black uppercase tracking-[0.16em] text-kcs-gold-300"><MessageSquareText size={16}/> Suggestion box</p><p className="mt-2 text-sm text-kcs-blue-100">The normal view stays anonymous, while the super admin receives the confidential registry.</p></div><span className="flex w-fit items-center gap-2 rounded-xl border border-cyan-300/20 bg-cyan-300/10 px-3 py-2 text-xs font-bold text-cyan-100"><LockKeyhole size={15}/> Private seal</span></div>
-      </div>
-      <div className="p-5">
-        {requestError && <p className="mb-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-900/20 dark:text-red-300">{requestError}</p>}
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div><p className="flex items-center gap-2 font-bold text-kcs-blue-900 dark:text-white"><ShieldCheck size={18} className="text-kcs-gold-600"/> Super admin suggestion registry</p></div><button type="button" onClick={printOfficialRegistry} className="inline-flex items-center justify-center gap-2 rounded-xl bg-kcs-blue-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-kcs-blue-800"><Printer size={16}/> Imprimer / PDF</button></div>
-        <label className="mt-4 flex items-center gap-2 rounded-xl border border-gray-200 px-3 py-2.5 dark:border-kcs-blue-700"><Search size={16} className="text-gray-400"/><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Recherche fine: ID, texte, rôle, identité, email, date..." className="w-full bg-transparent text-sm outline-none dark:text-white"/></label>
-        <div className="mt-3 grid gap-3 md:grid-cols-3 xl:grid-cols-5"><select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} className="rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm dark:border-kcs-blue-700 dark:bg-kcs-blue-950 dark:text-white"><option value="All">Toutes catégories</option>{categories.map((item) => <option key={item} value={item}>{item}</option>)}</select><select value={authorFilter} onChange={(e) => setAuthorFilter(e.target.value)} className="rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm dark:border-kcs-blue-700 dark:bg-kcs-blue-950 dark:text-white"><option value="All">Tous parents/auteurs</option>{authors.map((author) => <option key={author.userId} value={author.userId}>{author.fullName}</option>)}</select><select value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)} className="rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm dark:border-kcs-blue-700 dark:bg-kcs-blue-950 dark:text-white"><option value="All">Tous rôles</option><option value="student">Élèves</option><option value="parent">Parents</option><option value="teacher">Enseignants</option><option value="staff">Administration</option></select><DateSelect aria-label="Date de début"  value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm dark:border-kcs-blue-700 dark:bg-kcs-blue-950 dark:text-white"/><DateSelect aria-label="Date de fin"  value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm dark:border-kcs-blue-700 dark:bg-kcs-blue-950 dark:text-white"/></div>
-        <div className="mt-3 flex flex-col gap-2 text-sm sm:flex-row sm:items-center sm:justify-between"><p className="font-semibold text-kcs-blue-700 dark:text-kcs-blue-300">{filtered.length} suggestion(s) affichée(s) sur {records.length}.</p><button type="button" onClick={resetFilters} className="w-fit text-sm font-bold text-kcs-gold-600 hover:underline">Réinitialiser les filtres</button></div>
-        <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">{[['Total', records.length], ['Filtrées', filtered.length], ['Catégories', new Set(filtered.map((record) => record.category)).size], ['Rôles', new Set(filtered.map((record) => record.anonymousRole)).size]].map(([label, value]) => <div key={String(label)} className="rounded-xl bg-gray-50 p-4 dark:bg-kcs-blue-800/30"><p className="text-xs font-semibold uppercase tracking-wide text-gray-400">{label}</p><p className="mt-1 font-display text-2xl font-bold text-kcs-blue-900 dark:text-white">{value}</p></div>)}</div>
-        <div className="mt-4 space-y-2">{filtered.length ? filtered.map((record) => <button type="button" key={record.id} onClick={() => { setSelected(record); setIdentityVisible(false) }} className="grid w-full gap-2 rounded-xl border border-gray-100 bg-gray-50 p-4 text-left transition hover:border-kcs-blue-300 hover:bg-kcs-blue-50 dark:border-kcs-blue-800 dark:bg-kcs-blue-800/30 dark:hover:bg-kcs-blue-800 sm:grid-cols-[170px_1fr_130px]"><div><p className="text-xs font-bold text-kcs-gold-600">{record.id}</p><p className="mt-1 text-xs capitalize text-gray-400">{record.anonymousRole} · {record.category}</p></div><p className="line-clamp-2 text-sm text-kcs-blue-900 dark:text-white">{record.message}</p><span className="flex items-center gap-1 text-xs font-bold text-kcs-blue-600 dark:text-kcs-blue-300"><Clock3 size={14}/>{record.status ?? 'New'}</span></button>) : <p className="rounded-xl border border-dashed border-gray-200 p-6 text-center text-sm text-gray-500 dark:border-kcs-blue-700">No suggestion matches these search criteria.</p>}</div>
-      </div>
-      {selected && <div className="fixed inset-0 z-50 flex items-center justify-center bg-kcs-blue-950/65 p-4" role="dialog" aria-modal="true"><div className="w-full max-w-2xl rounded-3xl bg-white p-6 shadow-2xl dark:bg-kcs-blue-900"><div className="flex items-start justify-between gap-4"><div><p className="text-xs font-bold uppercase tracking-wide text-kcs-gold-600">{selected.id} · {selected.category}</p><h3 className="mt-1 text-xl font-bold text-kcs-blue-900 dark:text-white">Anonymous {selected.anonymousRole} suggestion</h3></div><button type="button" onClick={() => setSelected(null)} className="rounded-full p-2 text-gray-500 hover:bg-gray-100 dark:hover:bg-kcs-blue-800"><X size={18}/></button></div><p className="mt-5 rounded-xl bg-gray-50 p-4 text-sm leading-relaxed text-gray-700 dark:bg-kcs-blue-800/30 dark:text-gray-200">{selected.message}</p><p className="mt-3 text-xs text-gray-400">Received {new Date(selected.createdAt).toLocaleString(uiLocale())} · Status: {selected.status ?? 'New'}</p>{identityVisible && <p className="mt-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-900/20 dark:text-red-300">Confidential identity: {selected.privateIdentity.fullName} · {selected.privateIdentity.email} · {selected.privateIdentity.role} · {selected.privateIdentity.userId}</p>}<div className="mt-5 flex flex-wrap justify-end gap-2"><button type="button" onClick={() => setIdentityVisible((value) => !value)} className="inline-flex items-center gap-2 rounded-xl border border-gray-200 px-4 py-2.5 text-sm font-semibold text-kcs-blue-700 dark:border-kcs-blue-700 dark:text-kcs-blue-200"><Eye size={16}/> {identityVisible ? 'Hide identity' : 'Reveal identity'}</button><button type="button" onClick={() => updateStatus(selected.id, 'Under review')} className="rounded-xl bg-kcs-blue-700 px-4 py-2.5 text-sm font-semibold text-white">Mark under review</button><button type="button" onClick={() => updateStatus(selected.id, 'Resolved')} className="inline-flex items-center gap-2 rounded-xl bg-green-600 px-4 py-2.5 text-sm font-semibold text-white"><CheckCircle2 size={16}/> Resolve</button></div></div></div>}
-    </section>
-  )
+  const heading = <header className="nxs-sbox-banner"><div className="nxs-sbox-emblem"><MessageSquareText size={25}/></div><div><span className="nxs-sbox-eyebrow">{tr('VOTRE VOIX COMPTE','YOUR VOICE MATTERS')}</span><h2>{isAdmin ? tr('Écouter. Comprendre. Améliorer.','Listen. Understand. Improve.') : tr('Une idée peut tout changer.','One idea can make a difference.')}</h2><p>{isAdmin ? tr('Un espace de suivi attentif des suggestions de notre communauté.','A thoughtful space to follow up on our community’s suggestions.') : tr('Partagez ce qui fonctionne, ce qui vous préoccupe ou ce qui pourrait rendre KCS encore meilleure.','Share what works, what concerns you, or what could make KCS even better.')}</p></div><span className="nxs-sbox-seal"><LockKeyhole size={14}/>{tr('Espace confidentiel','Confidential space')}</span></header>
+  if (isAdmin) return <section className="nxs-sbox" data-suggestion-box>
+    {heading}<div className="nxs-sbox-content"><div className="nxs-sbox-toolbar"><div><h3>{tr('Registre des suggestions','Suggestion registry')}</h3><p>{tr('Les identités sont réservées au suivi par l’administration autorisée.','Identities are reserved for follow-up by authorized administrators.')}</p></div><button type="button" onClick={printOfficialRegistry} className="nxs-sbox-secondary"><Printer size={16}/>{tr('Imprimer / PDF','Print / PDF')}</button></div>
+    <div className="nxs-sbox-counts">{[[tr('Suggestions reçues','Received'),records.length],[tr('Dans cette sélection','In this selection'),filtered.length],[tr('À examiner','To review'),records.filter(r=>!r.status||r.status==='New').length],[tr('Résolues','Resolved'),records.filter(r=>r.status==='Resolved').length]].map(([label,value])=><div key={String(label)}><span>{label}</span><strong>{value}</strong></div>)}</div>
+    <label className="nxs-sbox-search"><Search size={17}/><span className="sr-only">{tr('Rechercher les suggestions','Search suggestions')}</span><input value={query} onChange={e=>{setQuery(e.target.value);setVisibleCount(12)}} placeholder={tr('Rechercher un mot, une identité, une référence…','Search a word, an identity, a reference…')}/></label>
+    <details className="nxs-sbox-filters"><summary>{tr('Affiner la sélection','Refine selection')}<span>{filtered.length} / {records.length}</span></summary><div className="nxs-sbox-filter-grid">
+    <label>{tr('Catégorie','Category')}<select value={categoryFilter} onChange={e=>setCategoryFilter(e.target.value)}><option value="All">{tr('Toutes les catégories','All categories')}</option>{categories.map(c=><option key={c} value={c}>{topicLabel(c)}</option>)}</select></label>
+    <label>{tr('Auteur','Author')}<select value={authorFilter} onChange={e=>setAuthorFilter(e.target.value)}><option value="All">{tr('Tous les auteurs','All authors')}</option>{authors.map(c=><option key={c.userId} value={c.userId}>{c.fullName}</option>)}</select></label>
+    <label>{tr('Rôle','Role')}<select value={roleFilter} onChange={e=>setRoleFilter(e.target.value)}><option value="All">{tr('Tous les rôles','All roles')}</option>{[['student',tr('Élèves','Students')],['parent',tr('Parents','Parents')],['teacher',tr('Enseignants','Teachers')],['staff',tr('Personnel','Staff')],['admin',tr('Administration','Administration')]].map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
+    <label>{tr('Du','From')}<DateSelect aria-label={tr('Date de début','Start date')} value={dateFrom} onChange={e=>setDateFrom(e.target.value)}/></label><label>{tr('Au','To')}<DateSelect aria-label={tr('Date de fin','End date')} value={dateTo} onChange={e=>setDateTo(e.target.value)}/></label></div><button type="button" className="nxs-sbox-text-button" onClick={resetFilters}>{tr('Effacer les filtres','Clear filters')}</button></details>
+    {requestError&&<p className="nxs-sbox-error" role="alert">{requestError}</p>}
+    <div className="nxs-sbox-records" aria-busy={loading}>{loading?<p className="nxs-sbox-empty"><Loader2 size={18} className="animate-spin"/>{tr('Chargement sécurisé…','Loading securely…')}</p>:filtered.length?filtered.slice(0,visibleCount).map(record=><button type="button" className="nxs-sbox-record" key={record.id} onClick={()=>{setSelected(record);setIdentityVisible(false)}}><span className="nxs-sbox-record-icon"><MessageSquareText size={19}/></span><span className="nxs-sbox-record-copy"><small>{topicLabel(record.category)} · {new Date(record.createdAt).toLocaleDateString(language==='fr'?'fr-FR':'en-GB')}</small><span>{record.message}</span></span><span className="nxs-sbox-status" data-status={record.status||'New'}>{statusLabel(record.status)}</span><ChevronRight size={16}/></button>):<p className="nxs-sbox-empty">{tr('Aucune suggestion dans cette sélection.','No suggestions in this selection.')}</p>}</div>
+    {visibleCount<filtered.length&&<button type="button" className="nxs-sbox-secondary" onClick={()=>setVisibleCount(n=>n+12)}>{tr('Afficher davantage','Show more')}</button>}</div>
+    <Dialog.Root open={Boolean(selected)} onOpenChange={open=>{if(!open)setSelected(null)}}><Dialog.Portal><Dialog.Overlay className="nxs-sbox-overlay"/><Dialog.Content className="nxs-sbox-dialog" aria-describedby="suggestion-detail-description">{selected&&<><div className="nxs-sbox-dialog-top"><span className="nxs-sbox-eyebrow">{topicLabel(selected.category)}</span><Dialog.Close className="nxs-sbox-icon-button" aria-label={tr('Fermer','Close')}><X size={19}/></Dialog.Close></div><Dialog.Title>{tr('Une voix de notre communauté','A voice from our community')}</Dialog.Title><Dialog.Description id="suggestion-detail-description">{tr('Reçue le','Received on')} {new Date(selected.createdAt).toLocaleString(language==='fr'?'fr-FR':'en-GB')} · {statusLabel(selected.status)}</Dialog.Description><p className="nxs-sbox-full-message">{selected.message}</p><small className="nxs-sbox-reference">{tr('Référence','Reference')}: {selected.id}</small>{identityVisible&&<div className="nxs-sbox-private"><strong>{tr('Identité confidentielle','Confidential identity')}</strong><span>{selected.privateIdentity.fullName}</span><span>{selected.privateIdentity.email}</span><small>{selected.privateIdentity.role} · {selected.privateIdentity.userId}</small></div>}{requestError&&<p className="nxs-sbox-error" role="alert">{requestError}</p>}<div className="nxs-sbox-dialog-actions"><button type="button" className="nxs-sbox-secondary" onClick={()=>setIdentityVisible(v=>!v)}><Eye size={16}/>{identityVisible?tr('Masquer l’identité','Hide identity'):tr('Voir l’identité','View identity')}</button><button type="button" className="nxs-sbox-secondary" disabled={statusBusy} onClick={()=>void updateStatus(selected.id,'Under review')}><Clock3 size={16}/>{tr('Examiner','Review')}</button><button type="button" className="nxs-sbox-send" disabled={statusBusy} onClick={()=>void updateStatus(selected.id,'Resolved')}><CheckCircle2 size={16}/>{tr('Résoudre','Resolve')}</button></div></>}</Dialog.Content></Dialog.Portal></Dialog.Root>
+  </section>
 
-  return (
-    <section data-suggestion-box className="rounded-2xl border border-white/12 !bg-[#062d50] p-5 !text-white shadow-[0_24px_70px_rgba(0,27,54,0.28)]">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="flex items-center gap-2 text-sm font-black uppercase tracking-[0.16em] !text-[#ffe29a]">
-            <MessageSquareText size={16} /> {language === 'fr' ? 'Boîte à suggestions confidentielle' : 'Confidential Suggestion Box'}
-          </p>
-          <div className="mt-2 space-y-1 text-xs leading-relaxed !text-[#f0f8ff] sm:text-sm">
-            <p className="font-semibold !text-[#ffe4a3]">
-              {language === 'fr'
-                ? '• Le message est strictement confidentiel.'
-                : '• This message is strictly confidential.'}
-            </p>
-            <p>
-              {language === 'fr'
-                ? '• L\'auteur n\'est jamais révélé à l\'enseignant ni aux autres utilisateurs.'
-                : '• The author\'s identity is never revealed to the Teacher or other users.'}
-            </p>
-            <p className="text-kcs-blue-200/80">
-              {null}
-            </p>
-          </div>
-        </div>
-        <div className="flex flex-col items-end gap-1">
-          <span className="flex items-center gap-1.5 rounded-lg border border-cyan-400/30 bg-cyan-500/10 px-2.5 py-1 text-xs font-bold !text-[#dff8ff]">
-            <LockKeyhole size={14} /> {language === 'fr' ? 'Anonymat garanti' : 'Anonymity protected'}
-          </span>
-        </div>
-      </div>
-      <div className="mt-4 grid items-end gap-2.5 lg:grid-cols-[minmax(145px,180px)_minmax(0,1fr)_auto]">
-        <select
-          value={category}
-          onChange={(e) => setCategory(e.target.value)}
-          aria-label={language === 'fr' ? 'Catégorie de suggestion' : 'Suggestion category'}
-          className="h-11 rounded-xl border border-white/20 bg-[#0a3b63] px-3 text-sm font-semibold text-white outline-none focus:ring-2 focus:ring-kcs-gold-400"
-        >
-          <option value="wellbeing">Wellbeing</option>
-          <option value="discipline">Discipline</option>
-          <option value="teaching">Teaching</option>
-          <option value="finance">Finance</option>
-          <option value="safety">Safety</option>
-          <option value="other">Other</option>
-        </select>
-        <textarea
-          value={message}
-          onChange={(e) => setMessage(e.target.value)}
-          rows={2}
-          className="suggestion-message-input min-h-16 max-h-32 resize-y rounded-xl border border-white/20 bg-[#0a3b63] px-3 py-2.5 text-sm !text-white outline-none placeholder:!text-[#d8effb] focus:ring-2 focus:ring-kcs-gold-400"
-          placeholder={language === 'fr' ? 'Écrivez votre suggestion confidentielle...' : 'Write your confidential suggestion...'}
-        />
-        <button
-          type="button"
-          onClick={submit}
-          disabled={isSubmitting || !message.trim()}
-          className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-kcs-gold-400 px-4 py-2.5 text-sm font-black text-kcs-blue-950 transition hover:bg-kcs-gold-300"
-        >
-          <Send size={16} /> {isSubmitting ? (language === 'fr' ? 'Envoi...' : 'Sending...') : (language === 'fr' ? 'Envoyer' : 'Send')}
-        </button>
-      </div>
-      {requestError && <p className="mt-3 rounded-xl border border-red-400/30 bg-red-500/10 px-4 py-2.5 text-sm text-red-200">{requestError}</p>}
-      {sent && (
-        <div className="mt-3 flex items-center gap-2 rounded-xl bg-emerald-500/20 px-4 py-2.5 text-sm font-semibold text-emerald-200 border border-emerald-500/30">
-          <CheckCircle2 size={16} className="text-emerald-400" />
-          {language === 'fr'
-            ? 'Votre suggestion confidentielle a été transmise de manière sécurisée.'
-            : 'Your confidential suggestion was securely delivered to the confidential registry.'}
-        </div>
-      )}
-    </section>
-  )
+  return <section className="nxs-sbox" data-suggestion-box>{heading}<div className="nxs-sbox-content nxs-sbox-compose"><div className="nxs-sbox-main"><h3>{tr('Boîte à suggestions confidentielle','Confidential Suggestion Box')}</h3><p className="nxs-sbox-invitation">{tr('Quel sujet souhaitez-vous aborder ?','What would you like to talk about?')}</p><div className="nxs-sbox-topics" role="group" aria-label={tr('Catégorie de suggestion','Suggestion category')}>{topics.map(({id,icon:Icon,label})=><button key={id} type="button" aria-pressed={category===id} onClick={()=>{setCategory(id);setSent(false)}}><Icon size={17}/>{label}</button>)}</div><label className="nxs-sbox-message-label" htmlFor="confidential-suggestion-message">{tr('Votre point de vue','Your perspective')}</label><textarea id="confidential-suggestion-message" value={message} onChange={e=>{setMessage(e.target.value);setSent(false)}} rows={4} maxLength={5000} placeholder={tr('Décrivez votre idée ou votre préoccupation. Qu’aimeriez-vous voir évoluer ?','Describe your idea or concern. What would you like to see improve?')} aria-describedby="suggestion-writing-help"/><div className="nxs-sbox-compose-bottom"><small id="suggestion-writing-help">{tr('5 caractères minimum','At least 5 characters')} · {message.length.toLocaleString()} / 5,000</small><button type="button" className="nxs-sbox-send" onClick={()=>void submit()} disabled={isSubmitting||message.trim().length<5} aria-busy={isSubmitting}>{isSubmitting?<Loader2 size={17} className="animate-spin"/>:<Send size={17}/>} {isSubmitting?tr('Transmission…','Sending…'):tr('Partager ma suggestion','Share my suggestion')}</button></div>{requestError&&<p className="nxs-sbox-error" role="alert">{requestError}</p>}{sent&&<div className="nxs-sbox-success" role="status"><CheckCircle2 size={21}/><div><strong>{tr('Merci de faire entendre votre voix.','Thank you for sharing your voice.')}</strong><span>{tr('Votre suggestion a bien été enregistrée dans le registre confidentiel.','Your suggestion has been saved in the confidential registry.')}</span></div></div>}</div><aside className="nxs-sbox-trust"><div className="nxs-sbox-trust-icon"><ShieldCheck size={25}/></div><h4>{tr('S’exprimer en confiance','Speak with confidence')}</h4><p>{tr('Votre message est traité confidentiellement par l’administration scolaire autorisée.','Your message is handled confidentially by authorized school administrators.')}</p><p>{tr('Il n’est pas publié auprès des autres utilisateurs. Les administrateurs autorisés peuvent consulter votre identité pour le suivi.','It is not published to other users. Authorized administrators can access your identity for follow-up.')}</p><span><HeartHandshake size={17}/>{tr('Respect · Écoute · Amélioration','Respect · Listening · Improvement')}</span></aside></div></section>
 }

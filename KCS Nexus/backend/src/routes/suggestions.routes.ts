@@ -1,3 +1,4 @@
+import { databaseActorId } from '../utils/databaseActor.js'
 import { Router } from 'express'
 import { z } from 'zod'
 import { prisma } from '../config/prisma.js'
@@ -17,7 +18,7 @@ suggestionsRouter.post('/', asyncHandler(async (req: AuthenticatedRequest, res) 
   const data = createSuggestionSchema.parse(req.body)
   const role = req.user!.role.toUpperCase() as 'ADMIN' | 'STAFF' | 'TEACHER' | 'STUDENT' | 'PARENT'
   const record = await prisma.suggestion.create({
-    data: { ...data, authorId: req.user!.sub, anonymousRole: role },
+    data: { ...data, authorId: await databaseActorId(req.user!.sub), anonymousRole: role },
     select: { id: true, category: true, message: true, status: true, createdAt: true },
   })
   return success(res, record, 'Confidential suggestion submitted', 201)
@@ -37,7 +38,11 @@ suggestionsRouter.patch('/:id/status', requireRoles('admin'), asyncHandler(async
   const { status } = z.object({ status: z.enum(['New', 'Under review', 'Resolved']) }).parse(req.body)
   const existing = await prisma.suggestion.findUnique({ where: { id } })
   if (!existing) throw new ApiError(404, 'Suggestion not found')
-  const record = await prisma.suggestion.update({ where: { id }, data: { status } })
-  await prisma.auditLog.create({ data: { actorId: req.user!.sub, action: 'SUGGESTION_STATUS_UPDATED', targetType: 'Suggestion', targetId: id, metadata: { status } } })
+  const actorId = await databaseActorId(req.user!.sub)
+  const record = await prisma.$transaction(async (tx) => {
+    const saved = await tx.suggestion.update({ where: { id }, data: { status } })
+    await tx.auditLog.create({ data: { actorId, action: 'SUGGESTION_STATUS_UPDATED', targetType: 'Suggestion', targetId: id, metadata: { status } } })
+    return saved
+  })
   return success(res, record, 'Suggestion status updated')
 }))
