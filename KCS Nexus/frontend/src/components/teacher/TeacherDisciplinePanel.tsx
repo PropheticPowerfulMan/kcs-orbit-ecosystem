@@ -211,7 +211,7 @@ export default function TeacherDisciplinePanel({ students }: TeacherDisciplinePa
         </div>
       </section>
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div data-nx-indicators="accent" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {[
           [Users, 'Official reports', counts.total],
           [Clock3, 'Open follow-ups', counts.open],

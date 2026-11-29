@@ -1,3 +1,5 @@
+import {indicatorTone} from '@/components/shared/SummaryIndicators'
+import {academicPerformance} from '@/utils/academicPerformance'
 import {uiLocale} from '@/utils/uiLocale'
 import {preserveReadOnlyGradebook} from '@/utils/gradebookSaveScope'
 import {initialGradebookPanel,gradebookPanelKey} from '@/utils/mobileWorkspace'
@@ -1117,7 +1119,7 @@ const AdvancedGradebook = ({ courses, students, selectedCourseId, onSelectCourse
           </div>}
         </div>
 
-        {commandCenterOpen && <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 xl:grid-cols-2">
+        {commandCenterOpen && <div data-nx-indicators="accent" className="grid grid-cols-2 gap-3 lg:grid-cols-4 xl:grid-cols-2">
           {[
             { label: 'Class average', value: `${Math.round(classAverage)}%`, icon: TrendingUp, tone: 'bg-green-50 text-green-700 dark:bg-green-900/20 dark:text-green-300' },
             { label: 'At risk', value: String(atRiskCount), icon: AlertTriangle, tone: 'bg-red-50 text-red-700 dark:bg-red-900/20 dark:text-red-300' },
@@ -1126,7 +1128,7 @@ const AdvancedGradebook = ({ courses, students, selectedCourseId, onSelectCourse
           ].map((item) => {
             const Icon = item.icon
             return (
-              <div key={item.label} className="nexus-workspace-card rounded-2xl border border-gray-100 bg-white p-4 dark:border-kcs-blue-800 dark:bg-kcs-blue-900/50">
+              <div key={item.label} data-nx-tone={indicatorTone(item.tone,item.value)} data-nx-band={item.label==='Class average'?(studentAnalytics.some(row=>row.average!==null)?academicPerformance(Math.round(classAverage))?.key:'pending'):undefined} className="nexus-workspace-card rounded-2xl border border-gray-100 bg-white p-4 dark:border-kcs-blue-800 dark:bg-kcs-blue-900/50">
                 <div className={`mb-3 flex h-10 w-10 items-center justify-center rounded-xl ${item.tone}`}><Icon size={18} /></div>
                 <div className="font-display text-2xl font-bold text-kcs-blue-900 dark:text-white">{item.value}</div>
                 <p className="text-xs font-semibold text-gray-500 dark:text-gray-400">{item.label}</p>

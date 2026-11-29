@@ -54,7 +54,7 @@ export default function ForumInsightsPanel({ kind }: { kind: Kind }) {
       {report && (
         <>
           <p className="rounded-xl bg-kcs-blue-50 p-4 text-gray-700 dark:bg-kcs-blue-950 dark:text-gray-200">{report.summary}</p>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div data-nx-indicators="accent" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             {cards.map(([label, value]) => (
               <div key={String(label)} className="rounded-xl border border-cyan-100 bg-cyan-50 p-4 dark:border-kcs-blue-700 dark:bg-kcs-blue-800">
                 <b className="block text-2xl text-kcs-blue-950 dark:text-white">{value ?? 0}</b>

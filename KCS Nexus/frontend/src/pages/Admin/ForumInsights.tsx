@@ -43,7 +43,7 @@ const ForumInsightsPage = () => {
             <p className="max-w-4xl text-kcs-blue-100">{report.summary}</p>
           </section>
 
-          <div className="grid gap-4 md:grid-cols-4">
+          <div data-nx-indicators="accent" className="grid gap-4 md:grid-cols-4">
             {[
               { label: 'Forum posts', value: report.metrics.totalPosts, icon: ClipboardList },
               { label: 'Comments', value: report.metrics.totalComments, icon: MessageSquareWarning },

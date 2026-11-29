@@ -94,7 +94,7 @@ export default function ParentForumPage() {
             <div className="max-w-2xl"><p className="flex items-center gap-2 text-xs font-black uppercase tracking-[0.18em] text-cyan-300"><ShieldCheck size={16}/>{user?.role === 'admin' ? tr('Vue de modération Superadmin','Superadmin moderation view') : tr('Communauté familiale vérifiée','Verified family community')}</p><h1 className="mt-2 font-display text-3xl font-black sm:text-4xl">{tr('Forum des parents','Parent Forum')}</h1><p className="mt-2 text-sm leading-6 text-kcs-blue-100">{tr('Un espace moderne, respectueux et sécurisé pour partager les idées, suivre les réponses et renforcer le lien école-famille.','A modern, respectful, and secure space to share ideas, follow responses, and strengthen the school-family partnership.')}</p></div>
             <button onClick={() => void load()} disabled={loading} className="inline-flex min-h-12 items-center justify-center gap-2 self-start rounded-2xl bg-white px-5 py-3 text-sm font-black text-kcs-blue-950 shadow-lg transition hover:-translate-y-0.5 hover:bg-cyan-50 disabled:cursor-wait disabled:opacity-70"><RefreshCw size={17} className={loading?'animate-spin':''}/>{tr('Actualiser le fil','Refresh feed')}</button>
           </div>
-          <div className="forum-metrics relative mt-6 grid grid-cols-3 gap-2 sm:max-w-xl sm:gap-3">
+          <div data-nx-indicators="accent" className="forum-metrics relative mt-6 grid grid-cols-3 gap-2 sm:max-w-xl sm:gap-3">
             <ForumMetric value={posts.length} label={tr('Discussions','Discussions')} />
             <ForumMetric value={totalComments} label={tr('Réponses','Replies')} />
             <ForumMetric value={urgentCount} label={tr('À surveiller','Needs review')} />

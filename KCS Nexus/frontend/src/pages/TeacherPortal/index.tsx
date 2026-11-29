@@ -1,3 +1,4 @@
+import SummaryIndicators,{indicatorTone} from '@/components/shared/SummaryIndicators'
 import {uiLocale} from '@/utils/uiLocale'
 import TeacherPerformancePanel,{CourseCredits} from '@/components/teacher/TeacherPerformancePanel'
 import TeacherAssistantPanel,{TeacherAssistantDialog}from '@/components/teacher/TeacherAssistantPanel'
@@ -1656,7 +1657,7 @@ const TeacherSectionView = ({ segment }: { segment: string }) => {
                   ))}
                 </div>
               </div>
-              <div className="mt-5 grid gap-3 pb-5 sm:grid-cols-2 xl:grid-cols-4">
+              <div data-nx-indicators="accent" className="mt-5 grid gap-3 pb-5 sm:grid-cols-2 xl:grid-cols-4">
                 {[
                   { label: 'Subjects', value: periodCourses.length, sub: tr('espace actif', 'active workspace') },
                   { label: 'Enrollment', value: totalEnrollment, sub: tr('places inscrites', 'student seats') },
@@ -2059,7 +2060,7 @@ const TeacherSectionView = ({ segment }: { segment: string }) => {
               })}
             </div>
           </div>
-          <div className="grid gap-4 md:grid-cols-3">
+          <div data-nx-indicators="accent" className="grid gap-4 md:grid-cols-3">
             {attendanceAnalytics.map((item) => (
               <div key={item.scope} className="rounded-2xl border border-gray-100 bg-white p-5 dark:border-kcs-blue-800 dark:bg-kcs-blue-900/50">
                 <p className="text-sm font-semibold text-kcs-blue-900 dark:text-white">{item.scope}</p>
@@ -2532,7 +2533,7 @@ const TeacherSectionView = ({ segment }: { segment: string }) => {
           </div>
           </div>
           </div></details>
-          {selectedAiStudent && <div className="fixed inset-0 z-50 flex items-center justify-center bg-kcs-blue-950/65 p-4"><div className="w-full max-w-2xl rounded-3xl bg-white p-6 shadow-2xl dark:bg-kcs-blue-900"><div className="flex justify-between gap-3"><div><p className="text-xs font-bold uppercase text-kcs-gold-600">AI learner report</p><h3 className="mt-1 text-xl font-bold text-kcs-blue-900 dark:text-white" data-no-translate>{selectedAiStudent.name}</h3></div><button onClick={() => setSelectedAiStudent(null)}><X size={18}/></button></div><div className="mt-5 grid gap-3 sm:grid-cols-3">{[['Average', `${selectedAiStudent.average ?? 'N/A'}%`], ['Attendance', `${selectedAiStudent.attendance ?? 'N/A'}%`], ['Risk', selectedAiStudent.risk ?? 'Not classified']].map(([label, value]) => <div key={label} className="rounded-xl bg-gray-50 p-4 dark:bg-kcs-blue-800/30"><p className="text-xs text-gray-400">{label}</p><p className="mt-1 font-bold text-kcs-blue-900 dark:text-white">{value}</p></div>)}</div><div className="mt-4 rounded-xl bg-kcs-blue-50 p-4 dark:bg-kcs-blue-800/30"><p className="font-semibold text-kcs-blue-900 dark:text-white">AI analysis</p><p className="mt-2 text-sm text-gray-600 dark:text-gray-300">{selectedAiStudent.aiInsight || `${selectedAiStudent.name} requires continued monitoring based on academic performance and attendance trends.`}</p><p className="mt-3 text-sm font-semibold text-kcs-blue-700 dark:text-kcs-blue-300">Recommendation: reinforce {selectedAiStudent.weaknesses?.join(', ') || 'the lowest-performing competencies'}, maintain family follow-up, and review progress within two weeks.</p></div><button type="button" onClick={()=>exportLearnerFollowup(selectedAiStudent,[user?.lastName,user?.middleName,user?.firstName].filter(Boolean).join(' '),language)} className={`${compactButton} mt-5`}><Download size={16}/> Print / Download official PDF</button></div></div>}
+          {selectedAiStudent && <div className="fixed inset-0 z-50 flex items-center justify-center bg-kcs-blue-950/65 p-4"><div className="w-full max-w-2xl rounded-3xl bg-white p-6 shadow-2xl dark:bg-kcs-blue-900"><div className="flex justify-between gap-3"><div><p className="text-xs font-bold uppercase text-kcs-gold-600">AI learner report</p><h3 className="mt-1 text-xl font-bold text-kcs-blue-900 dark:text-white" data-no-translate>{selectedAiStudent.name}</h3></div><button onClick={() => setSelectedAiStudent(null)}><X size={18}/></button></div><div data-nx-indicators="accent" className="mt-5 grid gap-3 sm:grid-cols-3">{[['Average', `${selectedAiStudent.average ?? 'N/A'}%`], ['Attendance', `${selectedAiStudent.attendance ?? 'N/A'}%`], ['Risk', selectedAiStudent.risk ?? 'Not classified']].map(([label, value]) => <div key={label} className="rounded-xl bg-gray-50 p-4 dark:bg-kcs-blue-800/30"><p className="text-xs text-gray-400">{label}</p><p className="mt-1 font-bold text-kcs-blue-900 dark:text-white">{value}</p></div>)}</div><div className="mt-4 rounded-xl bg-kcs-blue-50 p-4 dark:bg-kcs-blue-800/30"><p className="font-semibold text-kcs-blue-900 dark:text-white">AI analysis</p><p className="mt-2 text-sm text-gray-600 dark:text-gray-300">{selectedAiStudent.aiInsight || `${selectedAiStudent.name} requires continued monitoring based on academic performance and attendance trends.`}</p><p className="mt-3 text-sm font-semibold text-kcs-blue-700 dark:text-kcs-blue-300">Recommendation: reinforce {selectedAiStudent.weaknesses?.join(', ') || 'the lowest-performing competencies'}, maintain family follow-up, and review progress within two weeks.</p></div><button type="button" onClick={()=>exportLearnerFollowup(selectedAiStudent,[user?.lastName,user?.middleName,user?.firstName].filter(Boolean).join(' '),language)} className={`${compactButton} mt-5`}><Download size={16}/> Print / Download official PDF</button></div></div>}
         </div>
       )}
 
@@ -2759,27 +2760,7 @@ const TeacherDashboardHome = () => {
   }, [location.search])
 
   return (<div data-teacher-home data-academic-home="teacher"><AcademicHomeWelcome role="teacher"/><DashboardPanels id="teacher-dashboard" value={dashboardTab} onChange={setDashboardTab} label={dashboardLanguage==='fr'?'Rubriques du tableau de bord':'Dashboard sections'} items={[
-{key:'overview',label:dashboardLanguage==='fr'?'Vue d’ensemble':'Overview',content:<>      <div data-dashboard-stats className="teacher-home-metrics grid grid-cols-2 gap-4 lg:grid-cols-4">
-        {metricCards.map((item, index) => {
-          const Icon = item.icon
-          return (
-            <motion.div
-              key={item.label}
-              initial={{ opacity: 0, y: 18 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: index * 0.04 }}
-              className="rounded-2xl border border-gray-100 bg-white p-5 dark:border-kcs-blue-800 dark:bg-kcs-blue-900/50"
-            >
-              <div className={`mb-3 flex h-10 w-10 items-center justify-center rounded-xl ${item.tone}`}>
-                <Icon size={18} />
-              </div>
-              <p className="font-display text-2xl font-bold text-kcs-blue-900 dark:text-white">{item.value}</p>
-              <p className="text-xs font-medium text-gray-600 dark:text-gray-300">{item.label}</p>
-              <p className="mt-1 text-xs text-gray-400 dark:text-gray-500">{item.sub}</p>
-            </motion.div>
-          )
-        })}
-      </div>
+{key:'overview',label:dashboardLanguage==='fr'?'Vue d’ensemble':'Overview',content:<>      <SummaryIndicators items={metricCards.map(item=>({label:item.label,value:item.value,icon:item.icon,detail:item.sub,tone:indicatorTone(item.tone,item.value),...(item.label==='Class Average'?{performance:assignedGrades.length?classAverage:null}:{})}))}/>
 
       <section className="teacher-home-intro overflow-hidden rounded-2xl border border-kcs-blue-100 bg-white shadow-sm dark:border-kcs-blue-800 dark:bg-kcs-blue-950">
         <div className="grid gap-6 p-6 xl:grid-cols-[1.35fr_0.65fr]">

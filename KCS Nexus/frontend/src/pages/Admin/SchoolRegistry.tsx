@@ -215,7 +215,7 @@ const SchoolRegistryPage = () => {
                 <div className="flex items-center gap-2"><AlertCircle size={16} /> {error}</div>
               </div>
             ) : null}
-            <div className="grid grid-cols-3 gap-4">
+            <div data-nx-indicators="accent" className="grid grid-cols-3 gap-4">
               {[
                 { label: 'Students', value: families.reduce((sum, item) => sum + item.children.length, 0), icon: BookOpen },
                 { label: 'Parent links', value: families.reduce((sum, item) => sum + item.parents.length, 0), icon: Users },
