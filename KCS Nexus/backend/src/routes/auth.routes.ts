@@ -5,7 +5,7 @@ import { getOrbitSharedDirectory } from '../services/orbitSharedDirectory.js'
 import {isMediaAccount} from '../utils/mediaAccount.js'
 import { assertAccountAccess, inactiveStudentStatus } from '../services/accountAccess.service.js'
 import { Router } from 'express'
-import type { User as PrismaUser } from '@prisma/client'
+import { Prisma, type User as PrismaUser } from '@prisma/client'
 import bcrypt from 'bcryptjs'
 import crypto from 'node:crypto'
 import jwt, { type SignOptions } from 'jsonwebtoken'
@@ -77,29 +77,17 @@ function hashResetToken(token: string) {
 
 function buildPasswordResetUrl(token: string) {
   const baseUrl = env.FRONTEND_URL.replace(/\/$/, '')
-  return `${baseUrl}/login?resetToken=${encodeURIComponent(token)}`
+  return `${baseUrl}/login#resetToken=${encodeURIComponent(token)}`
 }
 
-function buildPasswordResetEmail(firstName: string, resetUrl: string) {
-  const text = [
-    `Hello ${firstName},`,
-    '',
-    'A password reset was requested for your KCS Nexus account.',
-    `Use this secure link within ${RESET_TOKEN_TTL_MINUTES} minutes: ${resetUrl}`,
-    '',
-    'If you did not request this, ignore this message and contact the school administration.',
+function buildPasswordResetEmail(firstName: string, resetUrl: string, fr: boolean) {
+  const text = [fr ? `Bonjour ${firstName},` : `Hello ${firstName},`, '',
+    fr ? 'Une réinitialisation du mot de passe de votre compte KCS Nexus a été demandée.' : 'A password reset was requested for your KCS Nexus account.',
+    fr ? `Utilisez ce lien sécurisé dans les ${RESET_TOKEN_TTL_MINUTES} minutes : ${resetUrl}` : `Use this secure link within ${RESET_TOKEN_TTL_MINUTES} minutes: ${resetUrl}`, '',
+    fr ? 'Sans demande de votre part, ignorez ce message. Votre mot de passe reste inchangé.' : 'If you did not request this, ignore this message. Your password remains unchanged.'
   ].join('\n')
-
-  const html = `
-    <div style="font-family:Arial,sans-serif;line-height:1.5;color:#0f172a">
-      <p>Hello ${firstName},</p>
-      <p>A password reset was requested for your KCS Nexus account.</p>
-      <p><a href="${resetUrl}" style="display:inline-block;background:#1d4ed8;color:#fff;padding:12px 18px;border-radius:10px;text-decoration:none;font-weight:700">Reset password</a></p>
-      <p>This link expires in ${RESET_TOKEN_TTL_MINUTES} minutes.</p>
-      <p>If you did not request this, ignore this message and contact the school administration.</p>
-    </div>
-  `
-
+  const escape = (v: string) => v.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c] || c))
+  const html = text.split('\n').map(line => line.includes(resetUrl) ? `<p><a href="${escape(resetUrl)}" style="display:inline-block;padding:12px 18px;border-radius:10px;background:#193447;color:#fff;text-decoration:none;font-weight:700">${fr ? 'Choisir mon nouveau mot de passe' : 'Choose my new password'}</a></p>` : `<p>${escape(line)}</p>`).join('')
   return { text, html }
 }
 
@@ -820,80 +808,63 @@ authRouter.post('/refresh', asyncHandler(async (req, res) => {
 }))
 
 authRouter.post('/forgot-password', asyncHandler(async (req, res) => {
-  const schema = z.object({ email: z.string().email(), channel: z.enum(['email', 'sms']).default('email') })
-  const { email, channel } = schema.parse(req.body)
-  const normalizedEmail = email.trim().toLowerCase()
-  const user = await prisma.user.findUnique({ where: { email: normalizedEmail } })
-  const recoverySources = user?.permissions
-    .filter((permission) => permission.startsWith('ecosystem:'))
-    .map((permission) => permission.slice('ecosystem:'.length)) ?? []
-
-  // Recovery belongs to Nexus only; never forward it to another application.
-
-  if (user?.passwordHash && !isConfiguredSuperAdminUser(user.id)) {
-    const rawToken = crypto.randomBytes(RESET_TOKEN_BYTES).toString('base64url')
-    const tokenHash = hashResetToken(rawToken)
-    const expiresAt = new Date(Date.now() + RESET_TOKEN_TTL_MINUTES * 60_000)
-    const resetUrl = buildPasswordResetUrl(rawToken)
-    const resetMessage = buildPasswordResetEmail(user.firstName, resetUrl)
-
-    const created = await prisma.$transaction(async (transaction) => {
-      await transaction.passwordResetToken.updateMany({ where: { userId: user.id, usedAt: null }, data: { usedAt: new Date() } })
-      return transaction.passwordResetToken.create({ data: { userId: user.id, tokenHash, expiresAt } })
-    })
-
-    const result = channel === 'sms'
-      ? await sendSchoolSms(user.phone, `KCS Nexus: secure password reset link (valid ${RESET_TOKEN_TTL_MINUTES} minutes): ${resetUrl}`)
-      : await sendSchoolMail({ to: user.email, subject: 'Secure KCS Nexus password reset', text: resetMessage.text, html: resetMessage.html })
-
-    if (result.sent) {
-      await prisma.auditLog.create({ data: { actorId: user.id, action: 'auth.password_reset_link_issued', targetType: 'User', targetId: user.id, metadata: { email: normalizedEmail, channel, expiresAt: expiresAt.toISOString() } } })
-    } else {
-      await prisma.passwordResetToken.delete({ where: { id: created.id } }).catch(() => undefined)
-      console.warn(`[auth] Password reset link delivery failed via ${channel}.`)
+  const { email, channel } = z.object({ email: z.string().trim().min(1).max(254), channel: z.enum(['email', 'sms']).default('email') }).parse(req.body)
+  const fr = String(req.headers['accept-language'] || '').toLowerCase().startsWith('fr')
+  const user = await prisma.user.findFirst({ where: { OR: [{ email: { equals: email, mode: 'insensitive' } }, { accessCode: email.toUpperCase() }] } })
+  if (user?.passwordHash && !user.accountBlockedAt) {
+    let allowed = true
+    try { await assertAccountAccess(user.id) } catch { allowed = false }
+    if (allowed) {
+      const rawToken = crypto.randomBytes(RESET_TOKEN_BYTES).toString('base64url')
+      const expiresAt = new Date(Date.now() + RESET_TOKEN_TTL_MINUTES * 60_000)
+      const created = await prisma.$transaction(async (tx) => {
+        await tx.$queryRaw(Prisma.sql`SELECT id FROM "User" WHERE id = ${user.id} FOR UPDATE`)
+        const current = await tx.user.findUnique({ where: { id: user.id } })
+        if (!current?.passwordHash || current.accountBlockedAt) return null
+        await tx.passwordResetToken.updateMany({ where: { userId: user.id, usedAt: null }, data: { usedAt: new Date() } })
+        const token = await tx.passwordResetToken.create({ data: { userId: user.id, tokenHash: hashResetToken(rawToken), expiresAt } })
+        return { token, current }
+      })
+      if (created) {
+        const resetUrl = buildPasswordResetUrl(rawToken)
+        const message = buildPasswordResetEmail(created.current.firstName, resetUrl, fr)
+        const result = channel === 'sms'
+          ? await sendSchoolSms(created.current.phone, message.text)
+          : await sendSchoolMail({ to: created.current.email, subject: fr ? 'Réinitialisation sécurisée du mot de passe KCS Nexus' : 'Secure KCS Nexus password reset', text: message.text, html: message.html, language: fr ? 'fr' : 'en' })
+        if (result.sent) await prisma.auditLog.create({ data: { actorId: user.id, action: 'auth.password_reset_link_issued', targetType: 'User', targetId: user.id, metadata: { channel, expiresAt: expiresAt.toISOString() } } })
+        else {
+          await prisma.passwordResetToken.deleteMany({ where: { id: created.token.id } })
+          console.warn(`[auth] Password reset link delivery failed via ${channel}.`)
+        }
+      }
     }
   }
-
   return success(res, null, PASSWORD_RESET_RESPONSE)
 }))
 
 authRouter.post('/reset-password', asyncHandler(async (req, res) => {
-  const schema = z.object({ token: z.string().min(1), password: strongPasswordSchema })
-  const { token, password } = schema.parse(req.body)
+  const { token, password } = z.object({ token: z.string().min(1).max(256), password: strongPasswordSchema }).parse(req.body)
   const tokenHash = hashResetToken(token)
-  const resetToken = await prisma.passwordResetToken.findUnique({
-    where: { tokenHash },
-    include: { user: true },
-  })
-
-  if (!resetToken || resetToken.usedAt || resetToken.expiresAt < new Date() || !resetToken.user.passwordHash) {
-    throw new ApiError(400, 'Password reset link is invalid or expired')
-  }
-  const identityIssues = assertPasswordDoesNotContainIdentity(password, resetToken.user)
-  if (identityIssues.length) throw new ApiError(400, identityIssues.join(' '))
-
+  const reference = await prisma.passwordResetToken.findUnique({ where: { tokenHash }, select: { userId: true } })
+  const invalid = () => new ApiError(400, 'Password reset link is invalid or expired')
+  if (!reference) throw invalid()
+  await assertAccountAccess(reference.userId)
   const passwordHash = await bcrypt.hash(password, 10)
-  await prisma.$transaction([
-    prisma.user.update({
-      where: { id: resetToken.userId },
-      data: { passwordHash, failedLoginAttempts: 0, loginLockedUntil: null, passwordChangedAt: new Date() },
-    }),
-    prisma.passwordResetToken.update({
-      where: { id: resetToken.id },
-      data: { usedAt: new Date() },
-    }),
-    prisma.refreshToken.deleteMany({ where: { userId: resetToken.userId } }),
-    prisma.auditLog.create({
-      data: {
-        actorId: resetToken.userId,
-        action: 'auth.password_reset_completed',
-        targetType: 'User',
-        targetId: resetToken.userId,
-        metadata: { email: resetToken.user.email },
-      },
-    }),
-  ])
-
+  await prisma.$transaction(async (tx) => {
+    // All issuance and consumption for one Nexus identity share this lock.
+    await tx.$queryRaw(Prisma.sql`SELECT id FROM "User" WHERE id = ${reference.userId} FOR UPDATE`)
+    const reset = await tx.passwordResetToken.findUnique({ where: { tokenHash }, include: { user: true } })
+    const now = new Date()
+    if (!reset || reset.usedAt || reset.expiresAt <= now || !reset.user.passwordHash || reset.user.accountBlockedAt || (reset.user.passwordChangedAt && reset.createdAt <= reset.user.passwordChangedAt)) throw invalid()
+    const issues = assertPasswordDoesNotContainIdentity(password, reset.user)
+    if (issues.length) throw new ApiError(400, issues.join(' '))
+    const claim = await tx.passwordResetToken.updateMany({ where: { id: reset.id, usedAt: null, expiresAt: { gt: now } }, data: { usedAt: now } })
+    if (claim.count !== 1) throw invalid()
+    await tx.user.update({ where: { id: reset.userId }, data: { passwordHash, failedLoginAttempts: 0, loginLockedUntil: null, passwordChangedAt: now } })
+    await tx.passwordResetToken.updateMany({ where: { userId: reset.userId, usedAt: null }, data: { usedAt: now } })
+    await tx.refreshToken.deleteMany({ where: { userId: reset.userId } })
+    await tx.auditLog.create({ data: { actorId: reset.userId, action: 'auth.password_reset_completed', targetType: 'User', targetId: reset.userId } })
+  })
   return success(res, null, 'Password reset completed')
 }))
 

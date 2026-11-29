@@ -1,3 +1,4 @@
+import {passwordRecoveryRouter} from './password-recovery.js'
 import {transactionRevision,transactionManagementSnapshot,manageTransaction,lockKitchenPerson} from './transaction-management.js'
 import { hashLocalPassword, verifyLocalPassword } from './local-password.js'
 import { bootstrapManagerCredential, managerCredentialForChange, managerCredentialByIdentifier, KitchenCredentialError } from './manager-credentials.js'
@@ -153,6 +154,8 @@ async function balanceFor(orbitPersonId: string) {
 
 app.get('/health', (_req, res) => res.json({ status: 'healthy', service: 'kcs-kitchen-api' }))
 app.use('/api', procurementRouter)
+
+app.use('/api/auth',passwordRecoveryRouter)
 
 app.post('/api/auth/login', asyncRoute(async (req, res) => {
   const payload = z.object({

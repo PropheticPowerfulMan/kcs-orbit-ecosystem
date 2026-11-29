@@ -34,7 +34,7 @@ export type MessagingConfigStatus = {
 const SCHOOL_NAME = "Kinshasa Christian School";
 const SCHOOL_SHORT_NAME = "KCS";
 const SCHOOL_TAGLINE = "Letting Our Light Shine";
-const SCHOOL_LOGO_URL = "https://kinshasachristianschool.org/icons/nexus-192.png";
+const SCHOOL_LOGO_URL = "https://kinshasachristianschool.org/images/kcs.jpg";
 const SCHOOL_WEBSITE = "https://kinshasachristianschool.org/";
 const BRAND_BLUE = "#004080";
 const BRAND_NAVY = "#08264c";
@@ -155,7 +155,7 @@ function buildBrandedEmailHtml(input: EmailInput) {
             </td>
           </tr>
           <tr>
-            <td style="background:#ffffff;border-left:1px solid #dbe7f4;border-right:1px solid #dbe7f4;padding:30px 30px 10px">
+            <td background="https://kinshasachristianschool.org/images/kcs-email-watermark.png" style="background:#ffffff url('https://kinshasachristianschool.org/images/kcs-email-watermark.png') center / 350px auto no-repeat;border-left:1px solid #dbe7f4;border-right:1px solid #dbe7f4;padding:30px 30px 10px">
               <div style="border-left:5px solid ${audience.accent};background:#f8fbff;border-radius:18px;padding:18px 20px;margin-bottom:22px">
                 <p style="margin:0;color:${BRAND_BLUE};font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.12em">Message officiel</p>
                 <p style="margin:6px 0 0;color:#334155;font-size:14px;line-height:1.55">Ce message vous est envoyé par ${SCHOOL_NAME} via EduPay.</p>
@@ -164,7 +164,7 @@ function buildBrandedEmailHtml(input: EmailInput) {
             </td>
           </tr>
           <tr>
-            <td style="background:#ffffff;border-left:1px solid #dbe7f4;border-right:1px solid #dbe7f4;padding:18px 30px 30px">
+            <td background="https://kinshasachristianschool.org/images/kcs-email-watermark.png" style="background:#ffffff url('https://kinshasachristianschool.org/images/kcs-email-watermark.png') center / 350px auto no-repeat;border-left:1px solid #dbe7f4;border-right:1px solid #dbe7f4;padding:18px 30px 30px">
               <a href="${frontendUrl}" style="display:inline-block;background:${BRAND_GOLD};color:#071d3a;text-decoration:none;font-weight:800;border-radius:999px;padding:13px 22px;font-size:14px">Ouvrir EduPay</a>
               <p style="margin:16px 0 0;color:#64748b;font-size:12px;line-height:1.5">Pour toute question, contactez l'administration de ${SCHOOL_SHORT_NAME}. Gardez ce message pour vos archives.</p>
             </td>

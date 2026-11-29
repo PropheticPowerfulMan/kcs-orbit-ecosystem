@@ -190,8 +190,8 @@ class PasswordRecoveryChannelTests(TestCase):
         send_sms.assert_called_once()
         send_email.assert_not_called()
         self.user.refresh_from_db()
-        self.assertTrue(self.user.must_change_password)
-        self.assertFalse(self.user.check_password('ParentPass123!'))
+        self.assertFalse(self.user.must_change_password)
+        self.assertTrue(self.user.check_password('ParentPass123!'))
 
     @patch('apps.users.views.send_branded_email')
     @patch('apps.users.views._send_user_sms')
@@ -205,8 +205,30 @@ class PasswordRecoveryChannelTests(TestCase):
         send_email.assert_called_once()
         send_sms.assert_not_called()
         self.user.refresh_from_db()
-        self.assertTrue(self.user.must_change_password)
-        self.assertFalse(self.user.check_password('ParentPass123!'))
+        self.assertFalse(self.user.must_change_password)
+        self.assertTrue(self.user.check_password('ParentPass123!'))
+
+    @patch('apps.users.views.send_branded_email')
+    def test_reset_requires_valid_link_and_is_single_use(self, send_email):
+        from django.contrib.auth.tokens import default_token_generator
+        from django.utils.encoding import force_bytes
+        from django.utils.http import urlsafe_base64_encode
+        uid = urlsafe_base64_encode(force_bytes(self.user.pk))
+        token = default_token_generator.make_token(self.user)
+        payload = {'uid': uid, 'token': token, 'password': 'R4!mber-Stone-Violet'}
+        self.assertEqual(self.client.post('/api/auth/reset-password/', {**payload, 'token': 'invalid'}, format='json').status_code, 400)
+        self.assertEqual(self.client.post('/api/auth/reset-password/', payload, format='json').status_code, 200)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password(payload['password']))
+        self.assertEqual(self.client.post('/api/auth/reset-password/', payload, format='json').status_code, 400)
+
+    @patch('apps.users.views.send_branded_email')
+    def test_recovery_email_contains_link_and_no_new_password(self, send_email):
+        self.client.post('/api/auth/forgot-password/', {'email': self.user.email}, format='json')
+        body = send_email.call_args.args[2]
+        self.assertIn('#uid=', body)
+        self.assertIn('resetToken=', body)
+        self.assertNotIn('Nouveau mot de passe temporaire:', body)
 
 class LegacyInstitutionalEmailTests(TestCase):
     def setUp(self):

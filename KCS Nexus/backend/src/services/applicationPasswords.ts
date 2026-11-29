@@ -78,12 +78,15 @@ export function registerApplicationPasswordRoutes(router:Router,deps:Dependencie
    try{await deps.checkAccess(user)}catch{return success(res,null,'If this account exists, an application-specific recovery link has been sent.')}
    const row=await prisma.applicationCredential.upsert({where:{application_userId:{application:input.application,userId:user.id}},create:{application:input.application,userId:user.id,passwordHash:user.passwordHash},update:{}})
    const raw=randomBytes(32).toString('base64url'),tokenHash=digest(raw)
-   await prisma.$transaction(async tx=>{
+   const created = await prisma.$transaction(async tx=>{
+    await tx.$queryRaw`SELECT id FROM "ApplicationCredential" WHERE id = ${row.id} FOR UPDATE`
+    const current=await tx.applicationCredential.findUniqueOrThrow({where:{id:row.id}})
     await tx.applicationPasswordResetToken.updateMany({where:{credentialId:row.id,usedAt:null},data:{usedAt:new Date()}})
-    await tx.applicationPasswordResetToken.create({data:{credentialId:row.id,tokenHash,credentialVersion:row.version,expiresAt:new Date(Date.now()+30*60000)}})
+    return tx.applicationPasswordResetToken.create({data:{credentialId:row.id,tokenHash,credentialVersion:current.version,expiresAt:new Date(Date.now()+30*60000)}})
    })
    const link=env.FRONTEND_URL.replace(/\/$/,'')+'/application-access?app='+input.application+'#resetToken='+encodeURIComponent(raw)
-   await sendSchoolMail({to:user.email,subject:names[input.application]+' · Password recovery / Récupération du mot de passe',text:'Hello / Bonjour '+[user.firstName,user.lastName].join(' ')+',\n\n'+names[input.application]+'\nReset only this application’s password / Réinitialisez uniquement le mot de passe de cette application :\n'+link+'\n\nThis link expires in 30 minutes. Other application passwords remain unchanged.\nCe lien expire dans 30 minutes. Les mots de passe des autres applications restent inchangés.'}).catch(()=>undefined)
+   const delivery = await sendSchoolMail({to:user.email,subject:names[input.application]+' · Password recovery / Récupération du mot de passe',text:'Hello / Bonjour '+[user.firstName,user.lastName].join(' ')+',\n\n'+names[input.application]+'\nReset only this application’s password / Réinitialisez uniquement le mot de passe de cette application :\n'+link+'\n\nThis link expires in 30 minutes. Other application passwords remain unchanged.\nCe lien expire dans 30 minutes. Les mots de passe des autres applications restent inchangés.'}).catch(()=>({sent:false}))
+   if(!delivery?.sent) await prisma.applicationPasswordResetToken.deleteMany({where:{id:created.id}})
   }
   return success(res,null,'If this account exists, an application-specific recovery link has been sent.')
  }))
@@ -95,6 +98,7 @@ export function registerApplicationPasswordRoutes(router:Router,deps:Dependencie
   const issues=assertPasswordDoesNotContainIdentity(input.password,row.credential.user);if(issues.length)throw new ApiError(400,issues.join(' '))
   const passwordHash=await bcrypt.hash(input.password,12)
   await prisma.$transaction(async tx=>{
+   await tx.$queryRaw`SELECT id FROM "ApplicationCredential" WHERE id = ${row.credentialId} FOR UPDATE`
    const claimed=await tx.applicationPasswordResetToken.updateMany({where:{id:row.id,usedAt:null,expiresAt:{gt:new Date()}},data:{usedAt:new Date()}})
    if(claimed.count!==1)throw new ApiError(400,'This recovery link has already been used')
    const saved=await tx.applicationCredential.updateMany({where:{id:row.credentialId,version:row.credentialVersion},data:{passwordHash,version:{increment:1},failedLoginAttempts:0,loginLockedUntil:null,changedAt:new Date()}})

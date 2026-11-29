@@ -37,7 +37,7 @@ def send_local_recovery(email: str, token: str) -> None:
         smtp.send_message(message)
 
 def request_local_recovery(db: Session, email: str) -> None:
-    user = db.query(User).filter(User.email.ilike(email)).first()
+    user = db.query(User).filter(User.email.ilike(email)).with_for_update().first()
     if not user:
         return
     now = datetime.utcnow()
@@ -55,6 +55,10 @@ def reset_local_password(db: Session, token: str, password: str) -> None:
     validate_new_password(password)
     now = datetime.utcnow()
     item = db.query(PasswordResetToken).filter(PasswordResetToken.token_hash == hashlib.sha256(token.encode()).hexdigest()).first()
+    if item:
+        # Match issuance's lock order; distinct valid links cannot deadlock on sibling invalidation.
+        db.query(User).filter(User.id == item.user_id).with_for_update().first()
+        db.refresh(item)
     if not item or item.used_at or item.expires_at <= now:
         raise HTTPException(status_code=400, detail="Invalid or expired EduSync recovery link")
     claimed = db.query(PasswordResetToken).filter(PasswordResetToken.id == item.id, PasswordResetToken.used_at.is_(None), PasswordResetToken.expires_at > now).update({"used_at": now}, synchronize_session=False)

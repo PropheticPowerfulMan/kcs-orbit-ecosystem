@@ -382,28 +382,22 @@ def forgot_password(request):
 
     user = User.objects.filter(email__iexact=email, is_active=True).first()
     if user:
-        temporary_password = generate_temporary_password(user.role)
+        uid = urlsafe_base64_encode(force_bytes(user.pk))
+        token = default_token_generator.make_token(user)
+        base = getattr(settings, 'FRONTEND_URL', 'https://kinshasachristianschool.org/savanex').rstrip('/')
+        link = f'{base}/login#uid={uid}&resetToken={token}'
         message = (
             f'Bonjour {user.get_full_name() or user.username},\n\n'
-            'Une demande de réinitialisation de mot de passe a été faite pour votre compte SAVANEX.\n'
-            f'Identifiant: {user.email}\n'
-            f'Nouveau mot de passe temporaire: {temporary_password}\n\n'
-            'Pour votre sécurité, changez ce mot de passe après votre prochaine connexion.\n\n'
-            "Ignorez ce message si vous n'êtes pas à l'origine de la demande."
+            'Une récupération du mot de passe SAVANEX a été demandée.\n'
+            f'Choisissez votre nouveau mot de passe avec ce lien sécurisé : {link}\n\n'
+            'Sans demande de votre part, ignorez ce message. Votre mot de passe reste inchangé.\n'
+            'Ce lien ne modifie aucun mot de passe des autres applications.'
         )
         try:
             if channel == 'sms':
-                delivery = _send_user_sms(user, f'Nouveau mot de passe temporaire: {temporary_password}\nChangez-le après votre connexion.', 'Password recovery')
-                delivered = delivery.status == 'sent'
+                _send_user_sms(user, message, 'Password recovery')
             else:
-                delivered = bool(send_branded_email(user.email, 'Nouveau mot de passe temporaire SAVANEX', message))
-            if delivered:
-                user.set_password(temporary_password)
-                user.must_change_password = True
-                user.password_generated_by_system = True
-                user.save(update_fields=['password', 'must_change_password', 'password_generated_by_system'])
-            else:
-                logger.warning('[auth] SAVANEX password recovery was not applied because delivery failed via %s.', channel)
+                send_branded_email(user.email, 'Récupération sécurisée SAVANEX', message)
         except Exception:
             logger.exception('[auth] SAVANEX password recovery delivery failed via %s.', channel)
 
@@ -419,22 +413,21 @@ def reset_password(request):
 
     try:
         user_id = force_str(urlsafe_base64_decode(uid))
-        user = User.objects.get(pk=user_id, is_active=True)
     except Exception:
-        user = None
-
-    if not user or not default_token_generator.check_token(user, token):
         return Response({'detail': 'Password reset link is invalid or expired.'}, status=status.HTTP_400_BAD_REQUEST)
 
-    try:
-        validate_password(password, user=user)
-    except ValidationError as exc:
-        return Response({'password': list(exc.messages)}, status=status.HTTP_400_BAD_REQUEST)
-
-    user.set_password(password)
-    user.must_change_password = False
-    user.password_generated_by_system = False
-    user.save(update_fields=['password', 'must_change_password', 'password_generated_by_system'])
+    with transaction.atomic():
+        user = User.objects.select_for_update().filter(pk=user_id, is_active=True).first()
+        if not user or not default_token_generator.check_token(user, token):
+            return Response({'detail': 'Password reset link is invalid or expired.'}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            validate_password(password, user=user)
+        except ValidationError as exc:
+            return Response({'password': list(exc.messages)}, status=status.HTTP_400_BAD_REQUEST)
+        user.set_password(password)
+        user.must_change_password = False
+        user.password_generated_by_system = False
+        user.save(update_fields=['password', 'must_change_password', 'password_generated_by_system'])
     return Response({'detail': 'Password reset completed.'})
 
 

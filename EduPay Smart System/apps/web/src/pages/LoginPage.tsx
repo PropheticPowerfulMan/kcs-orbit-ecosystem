@@ -28,11 +28,11 @@ function EyeIcon({ open }: { open: boolean }) {
 
 type ForgotStep = "form" | "sent";
 
-function ForgotPasswordModal({ onClose, t, lang, initialResetToken = "" }: { onClose: () => void; t: (k: string) => string; lang: "fr" | "en"; initialResetToken?: string }) {
+function ForgotPasswordModal({ onClose, t, lang, initialResetToken = "", initialIdentifier = "" }: { onClose: () => void; t: (k: string) => string; lang: "fr" | "en"; initialResetToken?: string; initialIdentifier?: string }) {
   const L = (fr: string, en: string) => lang === "fr" ? fr : en;
   const [step, setStep] = useState<ForgotStep>("form");
   const [adminRecovery, setAdminRecovery] = useState(false);
-  const [identifier, setIdentifier] = useState("");
+  const [identifier, setIdentifier] = useState(initialIdentifier);
   const [recoveryChannel, setRecoveryChannel] = useState<"email" | "sms">("email");
   const [resetToken, setResetToken] = useState(initialResetToken);
   const [recoveryCode, setRecoveryCode] = useState("");
@@ -65,13 +65,13 @@ function ForgotPasswordModal({ onClose, t, lang, initialResetToken = "" }: { onC
       if (result.resetToken) {
         setResetToken(result.resetToken);
       }
-      setSuccessMessage(result.message || "Si ce compte existe, un code vient d'être envoyé.");
+      setSuccessMessage(L("Si ce compte existe, un lien sécurisé sera envoyé.","If this account exists, a secure link will be sent."));
+      setStep("sent");
     } catch {
-      // Even on error we show success to not leak account existence
-      setSuccessMessage("Si ce compte existe, un code vient d'être envoyé.");
+      setError(L("La connexion a échoué. Réessayez ; aucun envoi n’est confirmé.", "Connection failed. Please retry; delivery is not confirmed."));
+      return;
     } finally {
       setLoading(false);
-      setStep("sent");
     }
   };
 
@@ -105,6 +105,7 @@ function ForgotPasswordModal({ onClose, t, lang, initialResetToken = "" }: { onC
       setResetToken("");
       setNewPassword("");
       setConfirmPassword("");
+      window.history.replaceState({},document.title,window.location.pathname+"#/login");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Impossible de reinitialiser le mot de passe.");
     } finally {
@@ -252,7 +253,7 @@ function ForgotPasswordModal({ onClose, t, lang, initialResetToken = "" }: { onC
             </div>
             <div className="text-center">
               <h3 className="font-display text-xl font-bold text-white">{t("forgotSentTitle")}</h3>
-              <p className="text-sm text-ink-dim">{successMessage || "Si ce compte existe, un code vient d'être envoyé. Collez ce code ci-dessous pour choisir un nouveau mot de passe."}</p>
+              <p className="text-sm text-ink-dim">{successMessage || "Si ce compte existe, un lien sécurisé vient d'être envoyé. Collez ce code ci-dessous pour choisir un nouveau mot de passe."}</p>
             </div>
             {resetToken ? (
             <form onSubmit={handleResetPassword} className="space-y-4">
@@ -338,7 +339,7 @@ export function LoginPage() {
 
   return (
     <div className="ep-login">
-      {showForgot && <ForgotPasswordModal initialResetToken={resetTokenFromUrl} onClose={() => setShowForgot(false)} t={t} lang={lang} />}
+      {showForgot && <ForgotPasswordModal initialResetToken={resetTokenFromUrl} initialIdentifier={new URLSearchParams(window.location.hash.split("?")[1]??"").get("identifier")??""} onClose={() => setShowForgot(false)} t={t} lang={lang} />}
       <header className="ep-login-topbar">
         <a className="ep-login-brand" href={import.meta.env.VITE_NEXUS_URL || "https://kinshasachristianschool.org/"}>
           <img src={schoolBranding.logoSrc} alt={schoolBranding.schoolName} width="48" height="48" />

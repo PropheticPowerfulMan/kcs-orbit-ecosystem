@@ -80,9 +80,9 @@ function hashResetToken(token: string) {
   return crypto.createHash("sha256").update(token).digest("hex");
 }
 
-function buildPasswordResetLink(token: string) {
+function buildPasswordResetLink(token: string, identifier: string) {
   const baseUrl = (env.FRONTEND_URL || "http://localhost:5173").replace(/\/$/, "");
-  return `${baseUrl}/#/login?resetToken=${encodeURIComponent(token)}`;
+  return `${baseUrl}/#/login?resetToken=${encodeURIComponent(token)}&identifier=${encodeURIComponent(identifier)}`;
 }
 
 function normalizeIdentifier(identifier: string) {
@@ -629,105 +629,53 @@ authRouter.post("/login", loginLimiter, async (req, res) => {
 
 authRouter.post("/forgot-password", recoveryLimiter, async (req, res) => {
   const payload = forgotPasswordSchema.safeParse(req.body);
-  const genericMessage = "Si ce compte existe, un nouveau mot de passe temporaire sera envoyé via le canal sélectionné.";
+  const genericMessage = "Si ce compte existe, un lien de récupération sécurisé sera envoyé via le canal sélectionné.";
   if (!payload.success) return res.json({ message: genericMessage });
-
   try {
     const identifier = normalizeIdentifier(payload.data.identifier);
-    const user = await prisma.user.findFirst({
-      where: {
-        OR: [
-          { email: identifier.toLowerCase() },
-          { accessCode: normalizeAccessCode(identifier) }
-        ]
-      },
-      include: { parent: true }
-    });
+    const user = await prisma.user.findFirst({ where: { OR: [{ email: identifier.toLowerCase() }, { accessCode: normalizeAccessCode(identifier) }] }, include: { parent: true } });
     if (user) {
-      const temporaryPassword = `KCS-${crypto.randomBytes(6).toString("base64url")}!`;
-      const recoveryMessage = [
-        `Bonjour ${user.fullName},`,
-        "",
-        "Une demande de récupération a été reçue pour votre compte EduPay.",
-        `Identifiant: ${user.accessCode || user.email}`,
-        `Nouveau mot de passe temporaire: ${temporaryPassword}`,
-        "",
-        "Pour votre sécurité, changez ce mot de passe après votre prochaine connexion.",
-        "Si vous n'êtes pas à l'origine de cette demande, contactez l'administration."
-      ].join("\n");
-
-      const delivery = payload.data.channel === "sms"
-        ? (user.parent?.phone
-            ? await sendSms({ to: user.parent.phone, text: recoveryMessage })
-            : "SKIPPED")
-        : await sendEmail({
-            to: user.email,
-            subject: "Nouveau mot de passe temporaire EduPay",
-            text: recoveryMessage
-          });
-
-      if (delivery === "SENT") {
-        const passwordHash = await bcrypt.hash(temporaryPassword, 12);
-        await prisma.$transaction([
-          prisma.user.update({
-            where: { id: user.id },
-            data: { passwordHash, mustChangePassword: true }
-          }),
-          prisma.passwordResetToken.updateMany({
-            where: { userId: user.id, usedAt: null },
-            data: { usedAt: new Date() }
-          })
-        ]);
-      } else {
-        console.warn(`EduPay password recovery was not applied because delivery failed via ${payload.data.channel}.`);
-      }
+      const raw = crypto.randomBytes(32).toString("base64url");
+      // Bind the one-time link to this application's current password state.
+      const tokenHash = hashResetToken(`${raw}:${user.id}:${user.passwordHash}`);
+      const created = await prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${user.id} FOR UPDATE`;
+        await tx.passwordResetToken.updateMany({ where: { userId: user.id, usedAt: null }, data: { usedAt: new Date() } });
+        return tx.passwordResetToken.create({ data: { userId: user.id, tokenHash, expiresAt: new Date(Date.now() + 30 * 60_000) } });
+      });
+      const link = buildPasswordResetLink(raw, identifier);
+      const recoveryMessage = [`Bonjour ${user.fullName},`, "", "Une récupération du mot de passe EduPay a été demandée.", `Choisissez un nouveau mot de passe avec ce lien sécurisé, valable 30 minutes : ${link}`, "", "Sans demande de votre part, ignorez ce message. Votre mot de passe reste inchangé.", "Les mots de passe des autres applications restent inchangés."].join("\n");
+      const delivery = payload.data.channel === "sms" ? (user.parent?.phone ? await sendSms({ to: user.parent.phone, text: recoveryMessage }) : "SKIPPED") : await sendEmail({ to: user.email, subject: "Récupération sécurisée du mot de passe EduPay", text: recoveryMessage });
+      if (delivery !== "SENT") await prisma.passwordResetToken.deleteMany({ where: { id: created.id } });
     }
-    return res.json({ message: genericMessage });
-  } catch (error) {
-    console.error("Forgot password delivery flow failed", error);
-    return res.json({ message: genericMessage });
-  }
+  } catch { console.warn("EduPay password recovery delivery failed"); }
+  return res.json({ message: genericMessage });
 });
 
 authRouter.post("/reset-password", recoveryLimiter, async (req, res) => {
   const payload = resetPasswordSchema.parse(req.body);
-  const resetToken = await prisma.passwordResetToken.findUnique({
-    where: { tokenHash: hashResetToken(payload.token.trim()) },
-    include: { user: true }
-  });
-
-  if (
-    !resetToken
-    || resetToken.usedAt
-    || resetToken.expiresAt.getTime() < Date.now()
-    || !userMatchesRecoveryIdentifier(resetToken.user, payload.identifier)
-  ) {
-    return res.status(400).json({ message: "Code de réinitialisation invalide ou expiré." });
-  }
-
+  const identifier = normalizeIdentifier(payload.identifier);
+  const user = await prisma.user.findFirst({ where: { OR: [{ email: identifier.toLowerCase() }, { accessCode: normalizeAccessCode(identifier) }] } });
+  if (!user) return res.status(400).json({ message: "Lien de réinitialisation invalide ou expiré." });
+  const tokenHash = hashResetToken(`${payload.token.trim()}:${user.id}:${user.passwordHash}`);
   const passwordHash = await bcrypt.hash(payload.newPassword, 12);
-  await prisma.$transaction([
-    prisma.user.update({
-      where: { id: resetToken.userId },
-      data: { passwordHash, mustChangePassword: false }
-    }),
-    prisma.passwordResetToken.update({
-      where: { id: resetToken.id },
-      data: { usedAt: new Date() }
-    })
-  ]);
-
-  await sendEmail({
-    to: resetToken.user.email,
-    subject: "Mot de passe EduPay réinitialisé",
-    text: [
-      `Bonjour ${resetToken.user.fullName},`,
-      "",
-      "Votre mot de passe EduPay vient d'être réinitialisé.",
-      "Si vous n'avez pas effectué cette action, contactez immédiatement l'administration."
-    ].join("\n")
-  }).catch((error) => console.error("Reset confirmation email failed", error));
-
+  const saved = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${user.id} FOR UPDATE`;
+    const current = await tx.user.findUnique({where:{id:user.id}});
+    if (!current || current.passwordHash !== user.passwordHash) return false;
+    const now = new Date();
+    const reset = await tx.passwordResetToken.findUnique({ where: { tokenHash } });
+    if (!reset || reset.userId !== user.id || reset.usedAt || reset.expiresAt <= now) return false;
+    const claim = await tx.passwordResetToken.updateMany({ where: { id: reset.id, usedAt: null, expiresAt: { gt: now } }, data: { usedAt: now } });
+    if (claim.count !== 1) return false;
+    // The hash comparison also rejects a link invalidated by an intervening password change.
+    const changed = await tx.user.updateMany({ where: { id: user.id, passwordHash: user.passwordHash }, data: { passwordHash, mustChangePassword: false } });
+    if (changed.count !== 1) return false;
+    await tx.passwordResetToken.updateMany({ where: { userId: user.id, usedAt: null }, data: { usedAt: now } });
+    return true;
+  });
+  if (!saved) return res.status(400).json({ message: "Lien de réinitialisation invalide ou expiré." });
+  await sendEmail({ to: user.email, subject: "Mot de passe EduPay réinitialisé", text: `Bonjour ${user.fullName},\n\nVotre mot de passe EduPay a été réinitialisé. Si vous n’êtes pas à l’origine de cette action, contactez immédiatement l’administration.` }).catch(() => console.warn("EduPay reset confirmation delivery failed"));
   return res.json({ message: "Mot de passe réinitialisé. Vous pouvez vous connecter." });
 });
 

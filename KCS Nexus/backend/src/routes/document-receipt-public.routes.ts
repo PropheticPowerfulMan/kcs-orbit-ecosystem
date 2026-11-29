@@ -33,7 +33,7 @@ export function registerDocumentReceiptPublicRoutes(router:Router,kind:ReceiptKi
  router.get('/:id',asyncHandler(async(req,res)=>{
   const id=parse(idSchema,req.params.id),nonce=randomBytes(18).toString('base64')
   res.setHeader('Cache-Control','no-store');res.setHeader('Referrer-Policy','no-referrer')
-  res.setHeader('Content-Security-Policy',`default-src 'none'; img-src 'self'; style-src 'nonce-${nonce}'; script-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`)
+  res.setHeader('Content-Security-Policy',`default-src 'none'; img-src 'self' https://kinshasachristianschool.org; style-src 'nonce-${nonce}'; script-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`)
   res.type('html').send(receiptPage(kind,id,req.query.lang==='fr',nonce))
  }))
  router.post('/:id/status',asyncHandler(async(req,res)=>{

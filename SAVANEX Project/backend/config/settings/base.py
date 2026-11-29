@@ -207,3 +207,6 @@ ECOSYSTEM_AUTH_TIMEOUT_SECONDS = config('ECOSYSTEM_AUTH_TIMEOUT_SECONDS', defaul
 KCS_NEXUS_AUTH_KEY = config('KCS_NEXUS_AUTH_KEY', default='')
 EDUPAY_AUTH_KEY = config('EDUPAY_AUTH_KEY', default='')
 EDUSYNC_AUTH_KEY = config('EDUSYNC_AUTH_KEY', default='')
+
+# Recovery links expire after thirty minutes; changing the password consumes them.
+PASSWORD_RESET_TIMEOUT = 30 * 60
