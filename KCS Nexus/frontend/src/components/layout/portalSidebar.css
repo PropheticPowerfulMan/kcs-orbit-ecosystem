@@ -96,3 +96,6 @@
 #nexus-desktop-sidebar[data-collapsed=true] [data-nexus-desktop-brand] a>div:first-child{width:39px;height:39px}
 @media(max-width:359px){.nexus-sidebar-topbar{gap:6px!important;padding:8px!important}[data-nexus-mobile-brand]>div:first-child{width:32px!important;height:32px!important}[data-nexus-mobile-brand]>div:last-child>p:first-child{font-size:12px!important}[data-nexus-mobile-brand]>div:last-child>p:last-child{font-size:8px!important}.nexus-sidebar-topbar>div:last-child{gap:4px!important}.nexus-sidebar-topbar :is([data-nexus-theme-switch],[data-nexus-menu-trigger]){width:33px!important;min-width:33px;height:34px!important}.nexus-sidebar-topbar [data-nexus-language-switch]{min-width:36px;height:34px!important;padding:4px!important}}
 }
+
+/* Route remounts keep the rail geometry; browser scroll anchoring must not move its links. */
+#nexus-desktop-sidebar nav,#nexus-sidebar-drawer nav{overflow-anchor:none;scroll-behavior:auto}

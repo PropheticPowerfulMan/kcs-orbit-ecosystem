@@ -584,7 +584,7 @@ const PortalSidebar = ({ badges = {} }: PortalSidebarProps) => {
         </div>
       </div>
 
-      <AnimatePresence>
+      <AnimatePresence initial={false}>
         {sidebarOpen && (
           <motion.div
             className="nexus-mobile-menu-overlay fixed inset-x-0 bottom-0 z-[60] bg-kcs-blue-950/45 p-3 backdrop-blur-sm lg:hidden"
@@ -671,7 +671,7 @@ const PortalSidebar = ({ badges = {} }: PortalSidebarProps) => {
           <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center overflow-hidden rounded-xl border-2 border-white bg-white p-0.5 shadow-kcs ring-1 ring-kcs-blue-100 dark:ring-kcs-blue-800">
             <img src={schoolLogoSrc} alt="Kinshasa Christian School" className="h-full w-full rounded-lg object-contain" />
           </div>
-          <AnimatePresence>
+          <AnimatePresence initial={false}>
             {!sidebarCollapsed && (
               <motion.div
                 initial={{ opacity: 0, x: -10 }}
@@ -706,7 +706,7 @@ const PortalSidebar = ({ badges = {} }: PortalSidebarProps) => {
       <div className={`nexus-sidebar-profile border-b border-white/60 p-4 dark:border-white/10 ${sidebarCollapsed ? 'items-center' : ''}`}>
         <div className={`flex items-center gap-3 rounded-[22px] border border-white/60 bg-white/50 p-2.5 backdrop-blur-xl dark:border-white/10 dark:bg-kcs-blue-900/30 ${sidebarCollapsed ? 'justify-center' : ''}`}>
           {user.avatar ? <img src={user.avatar} alt={[user.lastName, user.middleName, user.firstName].filter(Boolean).join(' ')} className="h-10 w-10 min-h-10 min-w-10 flex-none aspect-square rounded-full object-cover" onError={handleAvatarError}/> : <div className={`h-10 w-10 min-h-10 min-w-10 flex-none aspect-square rounded-full ${roleColor} flex items-center justify-center text-white font-bold text-sm`}>{user.firstName?.[0]}{user.lastName?.[0]}</div>}
-          <AnimatePresence>
+          <AnimatePresence initial={false}>
             {!sidebarCollapsed && (
               <motion.div
                 initial={{ opacity: 0, x: -10 }}
