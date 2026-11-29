@@ -22,7 +22,7 @@ export default function TeachingLiveOverview({sessions,warnings,now,fr,onReview,
  const labels:Record<string,string>={COMPLETED:tr('Sortie pointée','Checked out'),AWAITING_ENTRY:tr('Pas encore pointé','Not checked in'),ON_TIME:tr('Pointé · à l’heure','Declared · on time'),LATE:tr('Pointé · en retard','Declared · late')}
  return <section className="ta-panel space-y-3" data-teaching-live>
   <div className="flex flex-wrap items-start justify-between gap-2"><div><h3 className="flex items-center gap-2 text-base font-black"><DoorOpen size={19}/>{tr('Les classes en direct','Live classroom overview')}</h3><p className="ta-muted mt-1 text-xs">{tr('Selon les pointages et l’horaire officiel · mise à jour automatique.','Based on check-ins and the official timetable · updates automatically.')}</p></div><span className="ta-badge" data-state="IN_CLASS"><span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse"/>{tr('En direct','Live')} · Kinshasa</span></div>
-  <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">{[
+  <div data-nx-indicators="accent" className="grid grid-cols-2 gap-2 lg:grid-cols-4">{[
    [tr('Présences confirmées','Verified presence'),present.filter(row=>row.presenceProof?.entry?.status==='VERIFIED').length,Users,'IN_CLASS'],
    [tr('Arrivés à l’heure','Arrived on time'),onTime,CheckCircle2,'ON_TIME'],
    [tr('Arrivés en retard','Arrived late'),late,Clock3,'LATE'],

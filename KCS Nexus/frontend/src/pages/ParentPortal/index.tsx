@@ -1,3 +1,4 @@
+import SummaryIndicators from '@/components/shared/SummaryIndicators'
 import {uiLocale} from '@/utils/uiLocale'
 import{PerformanceValue}from'@/components/shared/AcademicPerformance'
 import ParentRemotePresence from '@/components/shared/ParentRemotePresence'
@@ -272,9 +273,11 @@ export default function ParentPortal() {
 
   const academics = !resultsReleased ? <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100" role="status"><h3 className="font-bold">{tr('Résultats non publiés par la Super Administration','Results not released by Super Administration')}</h3><p className="mt-2 text-sm">{tr('L’école doit autoriser la consultation des points et documents.','The school must release access to grades and official documents.')}</p></div> : academicLocked ? financialLockCard : (
     <div className="space-y-6">
-      <div className="parent-academic-summary grid grid-cols-3 gap-3">
-        {[[[language === 'fr' ? 'Moyenne vérifiée' : 'Verified average', academicSummary?.academicYear, academicSummary?.term].filter(Boolean).join(' · '), academicSummary?.average != null ? academicSummary.average + '%' : '—'], [tr('Présences vérifiées','Verified attendance'), academicSummary?.attendanceRate != null ? academicSummary.attendanceRate + '%' : tr('Aucune donnée','No data')], [tr('Notes enregistrées','Recorded grades'), String(academicSummary?.publishedGrades ?? grades.length)]].map(([label, value]) => <div key={label} className={card}><p className="text-xs font-bold uppercase tracking-wide text-gray-400">{label}</p><p className="mt-2 text-3xl font-bold text-kcs-blue-900 dark:text-white">{value}</p></div>)}
-      </div>
+      <SummaryIndicators items={[
+ {label:[language==='fr'?'Moyenne vérifiée':'Verified average',academicSummary?.academicYear,academicSummary?.term].filter(Boolean).join(' · '),value:academicSummary?.average!=null?academicSummary.average+'%':'—',performance:academicSummary?.average??null},
+ {label:tr('Présences vérifiées','Verified attendance'),value:academicSummary?.attendanceRate!=null?academicSummary.attendanceRate+'%':tr('Aucune donnée','No data'),tone:academicSummary?.attendanceRate==null?'slate':'violet',percentage:academicSummary?.attendanceRate},
+ {label:tr('Notes enregistrées','Recorded grades'),value:String(academicSummary?.publishedGrades??grades.length),tone:'blue'},
+]}/>
       <nav className="parent-academic-tabs" aria-label={tr('Rubriques de performance','Performance sections')} role="tablist">{[['results',tr('Résultats','Results')],['reports',tr('Bulletins','Report cards')],['assignments',tr('Travaux','Assignments')],['attendance',tr('Présences','Attendance')],['timetable',tr('Horaire','Timetable')],...(selectedChild?.academicVisibility?.transcripts?[['transcript',tr('Transcript','Transcript')]]:[])].map(([key,label])=><button type="button" key={key} role="tab" id={'parent-academic-'+key} aria-controls="parent-academic-panel" aria-selected={academicSection===key} tabIndex={academicSection===key?0:-1} onKeyDown={event=>{const tabs=Array.from(event.currentTarget.parentElement!.querySelectorAll<HTMLButtonElement>('[role=tab]')),i=tabs.indexOf(event.currentTarget),next=event.key==='ArrowRight'?(i+1)%tabs.length:event.key==='ArrowLeft'?(i+tabs.length-1)%tabs.length:event.key==='Home'?0:event.key==='End'?tabs.length-1:-1;if(next>=0){event.preventDefault();tabs[next].click();tabs[next].focus()}}} onClick={()=>setAcademicSection(key)}>{label}</button>)}</nav>
       <div id="parent-academic-panel" role="tabpanel" aria-labelledby={'parent-academic-'+academicSection} className="parent-academic-panel">
       {academicSection==='results'&&<div className={card}><GpaIndicator value={academicSummary?.gpa}/>

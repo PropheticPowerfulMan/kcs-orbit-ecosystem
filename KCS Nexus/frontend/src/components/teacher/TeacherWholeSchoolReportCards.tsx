@@ -537,7 +537,7 @@ export default function TeacherWholeSchoolReportCards() {
       {(notice || error) && <div className={`rounded-xl border px-4 py-3 text-sm font-semibold ${error ? 'border-red-200 bg-red-50 text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-200' : 'border-green-200 bg-green-50 text-green-700 dark:border-green-900 dark:bg-green-950/30 dark:text-green-200'}`}>{error || notice}</div>}
 
       <ReportCardAnalyticsPanel academicYear={academicYear} term={term} students={homeroomLearners.map(learner => ({ id: learner.id, name: learner.name, className: [learner.grade, learner.section].filter(Boolean).join(' '), average: learner.average, subjects: learner.subjects.filter(subject => !(learner.reportCard?.hiddenCourseIds ?? []).includes(subject.courseId)).map(subject => ({ courseId: subject.courseId, name: subject.courseName, percentage: subject.percentage })) }))}/>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
+      <div data-nx-indicators="accent" className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
         {[
           [Users, tr('Mes élèves', 'My class learners'), homeroomCount, 'teaching-learners', tr('Élèves officiellement affectés à ma classe principale uniquement.', 'Only learners officially assigned to my homeroom.')],
           [UserRoundCheck, tr('Ma classe principale', 'My homeroom'), homeroomCount, 'homeroom-learners', tr('Élèves officiellement affectés à ma classe principale.', 'Learners officially assigned to my homeroom.')],

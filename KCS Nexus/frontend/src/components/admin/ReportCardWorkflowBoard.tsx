@@ -179,7 +179,7 @@ export default function ReportCardWorkflowBoard({
           </button>
         ))}
       </div>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div data-nx-indicators="accent" className="grid gap-3 sm:grid-cols-3">
         {steps.map((step) => (
           <button
             key={step.id}

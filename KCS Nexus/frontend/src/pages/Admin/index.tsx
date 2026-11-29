@@ -1,3 +1,4 @@
+import SummaryIndicators,{indicatorTone} from '@/components/shared/SummaryIndicators'
 import {uiLocale} from '@/utils/uiLocale'
 import RemoteLearningWorkspace from '@/components/shared/RemoteLearningWorkspace'
 import {OfficialDocumentAuthoritiesSettings} from '@/components/admin/OfficialDocumentAuthoritiesSettings'
@@ -3297,7 +3298,7 @@ const AdminSectionView = ({
 
   if (segment === 'diagnostics') {
     const pendingDiagnostics = diagnosticTests.filter((test) => diagnosticStatuses[test.id] !== 'Approved')
-    return <>{detailModal}<div className="space-y-6"><div className="rounded-2xl border border-gray-100 bg-white p-5 dark:border-kcs-blue-800 dark:bg-kcs-blue-900/50"><p className="text-xs font-bold uppercase tracking-wide text-kcs-gold-600 dark:text-kcs-gold-300">Administrator review</p><h2 className="mt-2 font-display text-2xl font-bold text-kcs-blue-900 dark:text-white">Diagnostic Approval Center</h2><p className="mt-2 text-sm text-gray-500 dark:text-gray-400">Centralized diagnostic-test reports submitted by every teacher. Approve a report only after reviewing its results and recommended follow-up.</p></div><div className="grid gap-4 md:grid-cols-3">{[['Total reports', diagnosticTests.length], ['Pending approval', pendingDiagnostics.length], ['Approved', diagnosticTests.length - pendingDiagnostics.length]].map(([label, value]) => <div key={String(label)} className="rounded-2xl border border-gray-100 bg-white p-5 dark:border-kcs-blue-800 dark:bg-kcs-blue-900/50"><p className="font-display text-3xl font-bold text-kcs-blue-900 dark:text-white">{value}</p><p className="mt-1 text-xs font-semibold uppercase tracking-wide text-gray-400">{label}</p></div>)}</div><div className="space-y-3">{diagnosticTests.map((test) => { const status = diagnosticStatuses[test.id]; return <article key={test.id} className="rounded-2xl border border-gray-100 bg-white p-5 dark:border-kcs-blue-800 dark:bg-kcs-blue-900/50"><div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between"><button type="button" onClick={() => setDetailDialog({ title: test.title, subtitle: `${test.subject} · ${test.className}`, details: [['Submitted by', test.teacher], ['Submitted at', test.submittedAt], ['Class mastery', test.score], ['Teacher summary', test.summary], ['Approval status', status]] })} className="text-left"><p className="font-semibold text-kcs-blue-900 dark:text-white">{test.title}</p><p className="mt-1 text-sm text-gray-500 dark:text-gray-400">{test.teacher} · {test.subject} · {test.className}</p><p className="mt-2 text-sm text-kcs-blue-700 dark:text-kcs-blue-300">{test.score}</p></button><div className="flex items-center gap-3"><span className={`rounded-full px-3 py-1 text-xs font-bold ${pillTone(status)}`}>{status}</span>{status !== 'Approved' ? <button type="button" className={adminButton} onClick={() => setDiagnosticStatuses((items) => ({ ...items, [test.id]: 'Approved' }))}>Approve report</button> : null}</div></div></article> })}</div></div></>
+    return <>{detailModal}<div className="space-y-6"><div className="rounded-2xl border border-gray-100 bg-white p-5 dark:border-kcs-blue-800 dark:bg-kcs-blue-900/50"><p className="text-xs font-bold uppercase tracking-wide text-kcs-gold-600 dark:text-kcs-gold-300">Administrator review</p><h2 className="mt-2 font-display text-2xl font-bold text-kcs-blue-900 dark:text-white">Diagnostic Approval Center</h2><p className="mt-2 text-sm text-gray-500 dark:text-gray-400">Centralized diagnostic-test reports submitted by every teacher. Approve a report only after reviewing its results and recommended follow-up.</p></div><div data-nx-indicators="accent" className="grid gap-4 md:grid-cols-3">{[['Total reports', diagnosticTests.length], ['Pending approval', pendingDiagnostics.length], ['Approved', diagnosticTests.length - pendingDiagnostics.length]].map(([label, value]) => <div key={String(label)} className="rounded-2xl border border-gray-100 bg-white p-5 dark:border-kcs-blue-800 dark:bg-kcs-blue-900/50"><p className="font-display text-3xl font-bold text-kcs-blue-900 dark:text-white">{value}</p><p className="mt-1 text-xs font-semibold uppercase tracking-wide text-gray-400">{label}</p></div>)}</div><div className="space-y-3">{diagnosticTests.map((test) => { const status = diagnosticStatuses[test.id]; return <article key={test.id} className="rounded-2xl border border-gray-100 bg-white p-5 dark:border-kcs-blue-800 dark:bg-kcs-blue-900/50"><div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between"><button type="button" onClick={() => setDetailDialog({ title: test.title, subtitle: `${test.subject} · ${test.className}`, details: [['Submitted by', test.teacher], ['Submitted at', test.submittedAt], ['Class mastery', test.score], ['Teacher summary', test.summary], ['Approval status', status]] })} className="text-left"><p className="font-semibold text-kcs-blue-900 dark:text-white">{test.title}</p><p className="mt-1 text-sm text-gray-500 dark:text-gray-400">{test.teacher} · {test.subject} · {test.className}</p><p className="mt-2 text-sm text-kcs-blue-700 dark:text-kcs-blue-300">{test.score}</p></button><div className="flex items-center gap-3"><span className={`rounded-full px-3 py-1 text-xs font-bold ${pillTone(status)}`}>{status}</span>{status !== 'Approved' ? <button type="button" className={adminButton} onClick={() => setDiagnosticStatuses((items) => ({ ...items, [test.id]: 'Approved' }))}>Approve report</button> : null}</div></div></article> })}</div></div></>
   }
 
   if (segment === 'admissions') {
@@ -3366,7 +3367,7 @@ const AdminSectionView = ({
     return (
       <div className="space-y-6">
         <div className="rounded-2xl border border-gray-100 bg-white p-5 dark:border-kcs-blue-800 dark:bg-kcs-blue-900/50"><div className="flex flex-wrap items-center justify-between gap-4"><div><p className="text-xs font-bold uppercase tracking-wide text-kcs-gold-600 dark:text-kcs-gold-300">EduPay source of truth</p><h2 className="mt-1 font-display text-2xl font-bold text-kcs-blue-900 dark:text-white">Synchronized Finance</h2><p className="mt-1 text-sm text-gray-500 dark:text-gray-400">{financeSummary ? `Last synchronized ${new Date(financeSummary.synchronizedAt).toLocaleString(uiLocale())}` : 'Loading the financial source...'}</p></div><button type="button" className={adminButton} onClick={() => void refreshEduPayFinance()} disabled={financeLoading}>{financeLoading ? 'Synchronizing...' : 'Refresh EduPay data'}</button></div>{financeSyncError ? <p className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700 dark:bg-red-900/20 dark:text-red-300">{financeSyncError}</p> : null}</div>
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <div data-nx-indicators="accent" className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
           {[['Expected revenue', totals?.expectedRevenue ?? 0], ['Collected revenue', totals?.collectedRevenue ?? 0], ['Outstanding debt', totals?.outstandingDebt ?? 0], ['Reductions', totals?.totalReduction ?? 0]].map(([label, value]) => <div key={String(label)} className="rounded-2xl border border-gray-100 bg-white p-5 dark:border-kcs-blue-800 dark:bg-kcs-blue-900/50"><p className="font-display text-2xl font-bold text-kcs-blue-900 dark:text-white">{currency.format(Number(value))}</p><p className="mt-1 text-xs font-semibold uppercase tracking-wide text-gray-400">{label}</p></div>)}
         </div>
         <div className="rounded-2xl border border-gray-100 bg-white p-5 dark:border-kcs-blue-800 dark:bg-kcs-blue-900/50"><div className="flex items-center justify-between gap-3"><h3 className="font-bold text-kcs-blue-900 dark:text-white">Family finance follow-up</h3><span className="rounded-full bg-kcs-blue-50 px-3 py-1 text-xs font-bold text-kcs-blue-700 dark:bg-kcs-blue-800 dark:text-kcs-blue-200">Collection rate: {totals?.paymentCompletionRate ?? 0}%</span></div><div className="mt-4 grid gap-3 md:grid-cols-2">{financeSummary?.parentAccounts.map((account, index) => <div key={`${account.parentName}-${index}`} className="rounded-xl bg-gray-50 p-4 dark:bg-kcs-blue-800/30"><p className="font-semibold text-kcs-blue-900 dark:text-white">{account.parentName ?? 'Parent account'}</p><p className="mt-1 text-sm text-gray-500 dark:text-gray-400">Paid {currency.format(account.totalPaid ?? 0)} · Debt {currency.format(account.totalDebt ?? 0)} · {account.studentCount ?? 0} student(s)</p></div>) ?? <p className="text-sm text-gray-500 dark:text-gray-400">No EduPay family account is available yet.</p>}</div></div>
@@ -3452,21 +3453,7 @@ const AdminSectionView = ({
           {liveExportNotice ? <p className="mt-4 rounded-xl border border-cyan-200 bg-white/80 p-3 text-sm font-semibold text-kcs-blue-900 dark:border-cyan-700 dark:bg-kcs-blue-950 dark:text-white" role="status">{liveExportNotice}</p> : null}
         </div>
 
-        <div data-dashboard-stats className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-          {reportStats.map((item) => {
-            const Icon = item.icon
-            return (
-              <div key={item.label} className="rounded-2xl border border-gray-100 bg-white p-5 dark:border-kcs-blue-800 dark:bg-kcs-blue-900/50">
-                <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-kcs-blue-50 text-kcs-blue-700 dark:bg-kcs-blue-900/30 dark:text-kcs-blue-300">
-                  <Icon size={18} />
-                </div>
-                <p className="font-display text-2xl font-bold text-kcs-blue-900 dark:text-white">{item.value}</p>
-                <p className="text-xs font-semibold text-gray-600 dark:text-gray-300">{item.label}</p>
-                <p className="mt-1 text-xs text-gray-400 dark:text-gray-500">{item.detail}</p>
-              </div>
-            )
-          })}
-        </div>
+        <SummaryIndicators items={reportStats.map(item=>({label:item.label,value:item.value,icon:item.icon,detail:item.detail}))}/>
 
         <div className="grid gap-6 xl:grid-cols-[1.25fr_0.75fr]">
           <div className="rounded-2xl border border-gray-100 bg-white p-5 dark:border-kcs-blue-800 dark:bg-kcs-blue-900/50">
@@ -3732,8 +3719,7 @@ const AdminDashboard = () => {
           <section data-admin-overview data-academic-home="superadmin" className="space-y-4"><AcademicHomeWelcome role="superadmin"/>
             <nav role="tablist" aria-label={language==='fr'?'Rubriques du tableau de bord':'Dashboard sections'} className="admin-overview-tabs">{([['overview',language==='fr'?'Vue d’ensemble':'Overview'],['operations',language==='fr'?'Études et opérations':'Academics and operations'],['governance',language==='fr'?'Pilotage et contrôles':'Governance and controls'],['community',language==='fr'?'Vie de la communauté':'Community']] as const).map(([key,label])=><button type="button" key={key} role="tab" id={'admin-tab-'+key} aria-controls={'admin-panel-'+key} aria-selected={dashboardTab===key} tabIndex={dashboardTab===key?0:-1} onClick={()=>setDashboardTab(key)} onKeyDown={event=>{const tabs=Array.from(event.currentTarget.parentElement!.querySelectorAll<HTMLButtonElement>('[role=tab]')),index=tabs.indexOf(event.currentTarget);let next=-1;if(event.key==='ArrowRight')next=(index+1)%tabs.length;if(event.key==='ArrowLeft')next=(index+tabs.length-1)%tabs.length;if(event.key==='Home')next=0;if(event.key==='End')next=tabs.length-1;if(next>=0){event.preventDefault();tabs[next].click();tabs[next].focus()}}}><span className="admin-tab-dot" aria-hidden="true"/>{label}</button>)}</nav>
             <div id="admin-panel-overview" role="tabpanel" aria-labelledby="admin-tab-overview" hidden={dashboardTab!=='overview'} className="space-y-4">
-          <div data-dashboard-stats className="admin-summary-metrics grid grid-cols-2 gap-3 lg:grid-cols-4">
-            {[
+          <SummaryIndicators items={[
               { label: 'Official Registry', value: String(dashboardDirectory?.counts?.students ?? officialRoster.length), icon: GraduationCap, tone: 'bg-kcs-blue-50 text-kcs-blue-700 dark:bg-kcs-blue-900/30 dark:text-kcs-blue-300', sub: 'students controlled by Super Admin' },
               { label: 'School Classes', value: String(new Set(officialRoster.map((student) => formatClassName(student.grade, student.section)).filter(Boolean)).size || dashboardOverview?.stats?.classes || 0), icon: BookOpen, tone: 'bg-cyan-50 text-cyan-700 dark:bg-cyan-900/30 dark:text-cyan-300', sub: 'K3 to Grade 12' },
               { label: 'Parents / Families', value: String(dashboardDirectory?.counts?.families ?? 0), icon: Users, tone: 'bg-violet-50 text-violet-700 dark:bg-violet-900/30 dark:text-violet-300', sub: 'official responsible families' },
@@ -3741,25 +3727,7 @@ const AdminDashboard = () => {
               { label: 'Open Applications', value: String(pendingAdmissions.length), icon: FileText, tone: 'bg-orange-50 text-orange-700 dark:bg-orange-900/30 dark:text-orange-300', sub: 'approval or refusal required' },
               { label: 'AI Risk Alerts', value: String(dashboardOverview?.stats?.riskAlerts ?? 0), icon: Brain, tone: 'bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-300', sub: (dashboardOverview?.stats?.riskAlerts??0)>0?'Follow-up required':'no active alert' },
               { label: 'Live Events', value: String(dashboardOverview?.stats?.liveEvents ?? 0), icon: Radio, tone: 'bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-300', sub: (dashboardOverview?.stats?.liveEvents??0)>0?'Live broadcasts in progress':'no scheduled event' },
-            ].map((item) => {
-              const Icon = item.icon
-              return (
-                <motion.div
-                  key={dt(item.label)}
-                  initial={{ opacity: 0, y: 18 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className="admin-summary-metric rounded-2xl border border-gray-100 bg-white p-4 dark:border-kcs-blue-800 dark:bg-kcs-blue-900/50"
-                >
-                  <div className={`mb-3 flex h-10 w-10 items-center justify-center rounded-xl ${item.tone}`}>
-                    <Icon size={18} />
-                  </div>
-                  <p className="font-display text-2xl font-bold text-kcs-blue-900 dark:text-white">{item.value}</p>
-                  <p className="text-xs font-medium text-gray-600 dark:text-gray-300">{dt(item.label)}</p>
-                  <p className="mt-1 text-xs text-gray-400 dark:text-gray-500">{dt(item.sub)}</p>
-                </motion.div>
-              )
-            })}
-          </div>
+            ].map(item=>({label:dt(item.label),value:item.value,icon:item.icon,detail:dt(item.sub),tone:indicatorTone(item.tone,item.value)}))}/>
 
           <section className="rounded-2xl border border-gray-100 bg-white p-5 dark:border-kcs-blue-800 dark:bg-kcs-blue-900/50">
             <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between"><div><p className="text-xs font-bold uppercase tracking-wide text-kcs-gold-600">{language==='fr'?'Raccourcis institutionnels':'Institutional shortcuts'}</p><h2 className="mt-1 text-xl font-bold text-kcs-blue-900 dark:text-white">{language==='fr'?'Communiquer et rendre compte':'Communications and reporting'}</h2></div><div className="grid grid-cols-3 gap-2"><button type="button" onClick={openEmailAction} className={`${adminButton} flex items-center justify-center gap-2`}><Mail size={16}/> {dt("Email")}</button><button type="button" onClick={openSmsAction} className={`${adminButton} flex items-center justify-center gap-2`}><Phone size={16}/> {dt("SMS")}</button><button type="button" onClick={() => { exportAdminReport('executive', 'weekly', 'pdf', officialRoster, admissionRequests, language); setDashboardAction('The official weekly Super Admin report was generated.') }} className={`${adminButton} flex items-center justify-center gap-2`}><FileSpreadsheet size={16}/> {dt("Report")}</button></div></div>
