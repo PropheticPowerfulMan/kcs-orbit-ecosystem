@@ -10,7 +10,7 @@ export async function inspectSchoolPdf(file:File) {
  finally {await task.destroy().catch(()=>undefined)}
 }
 /** Render locally: the site's anti-framing policy intentionally forbids PDF iframes. */
-export default function HandbookPdfReader({ src, initialPage = 1, title, language }: { src: string; initialPage?: number; title: string; language: string }) {
+export default function HandbookPdfReader({ src, data, initialPage = 1, title, language }: { src?: string; data?: Uint8Array; initialPage?: number; title: string; language: string }) {
   const fr = language === 'fr', tr = (a: string, b: string) => fr ? a : b
   const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null)
   const [page, setPage] = useState(initialPage), [zoom, setZoom] = useState(1), [retry, setRetry] = useState(0)
@@ -29,12 +29,14 @@ export default function HandbookPdfReader({ src, initialPage = 1, title, languag
   useEffect(() => {
     let active = true
     setPdf(null); setLoading(true); setError(''); setText(''); setPage(initialPage); setZoom(1)
-    const task = getDocument({ url: src, isEvalSupported: false, useWasm: false, useSystemFonts: true })
+    // PDF.js transfers byte arrays to its worker. Keep the caller's copy intact for retry/reopen.
+    const source = data ? { data: data.slice() } : { url: src }
+    const task = getDocument({ ...source, isEvalSupported: false, useWasm: false, useSystemFonts: true })
     task.promise.then(document => { if (active) { setPdf(document); setPage(Math.min(Math.max(1, initialPage), document.numPages)) } }).catch(() => {
       if (active) setError(tr('Le document n’a pas pu être chargé. Réessayez ou utilisez le téléchargement ci-dessus.', 'The document could not be loaded. Retry or use the download link above.'))
     }).finally(() => { if (active) setLoading(false) })
     return () => { active = false; void task.destroy().catch(() => undefined) }
-  }, [src, initialPage, retry])
+  }, [src, data, initialPage, retry])
   useEffect(() => {
     if (!pdf || !surface) return
     const current = ++sequence.current
