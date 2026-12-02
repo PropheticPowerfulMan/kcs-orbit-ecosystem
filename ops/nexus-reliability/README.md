@@ -46,3 +46,22 @@ the backend working directory before executing it; never run it on production.
 
 Existing published syllabus audiences are preserved by this release. An empty
 new selection never inherits the previous publication audience.
+
+## PDF reader under production CSP
+
+`tests/pdf-reader.cjs` runs only against `https://reliability-qa.test`, requires
+the `syllabus-reader-20261202` boundary header and exactly matches the captured
+production CSP from `/qa/production-csp.txt`. Use synthetic `/qa/actors.private.json`
+fixtures from the isolated database; neither file is committed. The test blocks
+HTTP(S) requests to every other origin.
+
+It verifies current and authorised historical documents in EN/FR and light/dark
+layouts on mobile, tablet and desktop, download, close/reopen, retry after a
+simulated canvas failure, and the unchanged URL-based handbook reader across
+two pages. It rejects PDF connection/worker CSP violations. Run it with the
+Playwright runtime available at `/runtime/node_modules/playwright`.
+
+Syllabus preview passes the already-authorised PDF bytes directly to PDF.js.
+The object URL remains solely for download. The shared reader copies incoming
+bytes before worker transfer so its retry cannot reuse a detached buffer.
+No CSP relaxation, file permission change, API change or migration is needed.
