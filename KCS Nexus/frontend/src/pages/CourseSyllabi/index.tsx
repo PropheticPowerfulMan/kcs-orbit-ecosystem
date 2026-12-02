@@ -1,6 +1,6 @@
 import {confirmPortalAction} from '@/utils/portalActionDialogs'
 import SyllabusAudiencePicker,{type SyllabusTargetMode,syllabusLearnerName} from '@/components/teacher/SyllabusAudiencePicker'
-import SyllabusDocumentPreview from '@/components/shared/SyllabusDocumentPreview'
+import SyllabusDocumentPreview,{warmSyllabusReader} from '@/components/shared/SyllabusDocumentPreview'
 import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, BookOpen, CheckCircle2, Download, Eye, FileText, Loader2, Pencil, RefreshCw, Trash2, Upload, X } from 'lucide-react';
 import PublishedCalendarStrip from '@/components/shared/PublishedCalendarStrip';
@@ -422,7 +422,7 @@ export default function CourseSyllabi() {
                       {tr('Envoyé le', 'Submitted')} {new Date(i.publishedAt).toLocaleString(fr ? 'fr-FR' : 'en-US')}
                     </p>
                     <div className="mt-4 grid gap-2 sm:grid-cols-2">
-                      {/\.pdf$/i.test(i.fileName)&&<button type="button" onClick={()=>setPreview(i)} className="rounded-xl border border-teal-400 bg-teal-50 px-4 py-3 text-sm font-bold text-teal-900 dark:bg-teal-900/40 dark:text-teal-100 sm:col-span-2"><Eye size={16} className="mr-2 inline"/>{tr('Lire le PDF dans mon dashboard','Read PDF in my dashboard')}</button>}
+                      {/\.pdf$/i.test(i.fileName)&&<button type="button" onMouseEnter={()=>void warmSyllabusReader().catch(()=>undefined)} onFocus={()=>void warmSyllabusReader().catch(()=>undefined)} onClick={()=>setPreview(i)} className="rounded-xl border border-teal-400 bg-teal-50 px-4 py-3 text-sm font-bold text-teal-900 dark:bg-teal-900/40 dark:text-teal-100 sm:col-span-2"><Eye size={16} className="mr-2 inline"/>{tr('Lire le PDF dans mon dashboard','Read PDF in my dashboard')}</button>}
                       <button onClick={() => void download(i)} className="rounded-xl bg-kcs-blue-700 px-4 py-3 text-sm font-bold text-white sm:col-span-2">
                         <Download size={16} className="mr-2 inline" />
                         {tr('Télécharger', 'Download')}

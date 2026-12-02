@@ -16,6 +16,15 @@ export async function remoteActor(req:AuthenticatedRequest){
 export type RemoteActor=Awaited<ReturnType<typeof remoteActor>>
 export function videoConfigured(){return Boolean(process.env.KCS_CLASSROOM_URL&&process.env.KCS_CLASSROOM_INTERNAL_URL&&process.env.KCS_CLASSROOM_API_KEY&&process.env.KCS_CLASSROOM_API_SECRET)}
 export function roomClient(){if(!videoConfigured())throw new ApiError(503,'KCS video is not configured yet / La vidéo KCS n’est pas encore configurée');return new RoomServiceClient(process.env.KCS_CLASSROOM_INTERNAL_URL!,process.env.KCS_CLASSROOM_API_KEY!,process.env.KCS_CLASSROOM_API_SECRET!)}
+type VideoStatus={state:'READY'|'UNAVAILABLE'|'UNCONFIGURED';checkedAt:string}
+let videoStatus:VideoStatus|null=null,videoExpires=0,videoPending:Promise<VideoStatus>|null=null
+export async function remoteVideoStatus():Promise<VideoStatus>{
+ if(!videoConfigured())return{state:'UNCONFIGURED',checkedAt:new Date().toISOString()}
+ if(videoStatus&&Date.now()<videoExpires)return videoStatus
+ if(videoPending)return videoPending
+ videoPending=(async()=>{let timer:ReturnType<typeof setTimeout>|undefined;try{await Promise.race([roomClient().listRooms(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Video timeout')),4000)})]);videoStatus={state:'READY',checkedAt:new Date().toISOString()}}catch{videoStatus={state:'UNAVAILABLE',checkedAt:new Date().toISOString()}}finally{if(timer)clearTimeout(timer);videoExpires=Date.now()+15000;videoPending=null}return videoStatus!})()
+ return videoPending
+}
 export async function remoteSettings(){const row=await prisma.auditLog.findFirst({where:{action:'REMOTE_LEARNING_SETTINGS'},orderBy:{createdAt:'desc'},select:{metadata:true}});return{enabled:(row?.metadata as any)?.enabled===true,reason:String((row?.metadata as any)?.reason||''),videoConfigured:videoConfigured(),maxRooms:2,maxParticipants:32}}
 export async function remoteCourseScope(a:RemoteActor):Promise<Prisma.CourseWhereInput>{
  if(a.academic)return{}

@@ -2,6 +2,8 @@ import {useUIStore} from '@/store/uiStore'
 import {sitePage,siteRoutes} from '@/utils/siteContent'
 import {PublicPreviewContext} from './PublicPreviewContext'
 import './publicDesign.css'
+import PublicPhotoFit from './PublicPhotoFit'
+import './publicPhotoFit.css'
 import { Outlet, useLocation } from 'react-router-dom'
 import { useContext,useEffect,useState,useCallback,useLayoutEffect } from 'react'
 import PublicSiteContent from '@/components/shared/PublicSiteContent'
@@ -42,7 +44,7 @@ const Layout = () => {
       </main>
       <Footer />
       {!preview&&<div data-site-exclude><AIChat /></div>}
-      <PublicSiteContent onVisualReady={visualReady}/>
+      <PublicSiteContent onVisualReady={visualReady}/><PublicPhotoFit/>
     </div>
   )
 }

@@ -146,7 +146,7 @@ const HomePage = () => {
       <section className="relative min-h-screen flex items-center overflow-hidden" data-public-hero>
         {/* Background */}
         <div
-          className="absolute inset-0 bg-cover bg-center bg-no-repeat"
+          className="absolute inset-0 bg-cover bg-center bg-no-repeat home-hero-media"
           style={{
             backgroundImage: `url('${kcsPublicImages.assembly}')`,
           }}
@@ -171,7 +171,7 @@ const HomePage = () => {
         </div>
 
         {/* Content */}
-        <div className="relative z-10 container-custom pt-28 pb-16">
+        <div className="relative z-10 container-custom pt-28 pb-16 home-hero-copy">
           <div className="max-w-4xl">
             <motion.div
               initial={{ opacity: 0, y: 20 }}

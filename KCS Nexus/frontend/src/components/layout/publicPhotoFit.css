@@ -1,0 +1,12 @@
+/* Full photographs by default, confined to the public website. No resampling or CMS migration. */
+@media screen{
+.kcs-public-redesign .public-site-main img[class*="object-cover"]{object-fit:contain!important;transform:none!important;background-color:var(--site-card,#e5eff3)}
+.kcs-public-redesign .public-site-main [style*="background-image"][style*="url("]{background-size:contain!important;background-repeat:no-repeat!important;transform:none!important}
+.kcs-public-redesign [data-public-photo-hero]{background-position:right center!important}
+.kcs-public-redesign[data-public-page=home] [data-public-hero]{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,.72fr);gap:20px;min-height:0!important;padding:28px 32px;align-items:center}
+.kcs-public-redesign[data-public-page=home] [data-public-hero]>.home-hero-media{position:relative!important;inset:auto!important;grid-column:2;grid-row:1;width:100%;height:auto;aspect-ratio:var(--public-photo-ratio,.707);max-height:820px;align-self:center;background-position:center!important;z-index:2;border-radius:17px;border:1px solid #ffffff26;box-shadow:0 15px 40px #0003}
+.kcs-public-redesign[data-public-page=home] [data-public-hero]>.home-hero-copy{grid-column:1;grid-row:1;width:100%;padding:28px 15px 28px 20px;min-width:0}
+.kcs-public-redesign[data-public-page=home] [data-public-hero] .home-hero-copy h1{font-size:clamp(34px,4.1vw,62px)}
+.kcs-public-redesign[data-public-page=home] [data-public-hero] .hero-overlay{background:linear-gradient(100deg,#082d45cc,#0e445b33)}
+@media(max-width:800px){.kcs-public-redesign[data-public-page=home] [data-public-hero]{grid-template-columns:1fr;padding:20px;gap:20px}.kcs-public-redesign[data-public-page=home] [data-public-hero]>.home-hero-copy{grid-column:1;grid-row:1;padding:10px 3px}.kcs-public-redesign[data-public-page=home] [data-public-hero]>.home-hero-media{grid-column:1;grid-row:2;max-height:80svh;max-width:100%;margin:0 auto}.kcs-public-redesign[data-public-page=home] [data-public-hero] .home-hero-copy h1{font-size:clamp(32px,7.5vw,44px)}.kcs-public-redesign[data-public-page=home] [data-public-hero] .home-hero-copy .mt-16{margin-top:22px}}
+}
