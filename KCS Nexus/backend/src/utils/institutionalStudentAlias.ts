@@ -9,7 +9,7 @@ const normalized = (value?: string | null) => (value || '').trim().toLowerCase()
 export function isVerifiedInstitutionalStudentAlias(local: LocalStudent, studentNumber: string | null | undefined, external: ProviderIdentity, students: OfficialStudent[]): boolean {
   if (local.role !== 'STUDENT' || external.role !== 'STUDENT' || external.provider !== 'SAVANEX' || !local.orbitUserId) return false
   const matricule = normalized(external.institutionalStudentNumber)
-  if (!/^kcs-stu-[a-z0-9]{6,40}$/.test(matricule) || normalized(studentNumber) !== matricule) return false
+  if (!/^kcs-stu-[a-z0-9]{6,40}(?:-[a-z0-9]{1,20}){0,3}$/.test(matricule) || normalized(studentNumber) !== matricule) return false
   const email = normalized(external.email)
   if (!email || normalized(local.email) !== email) return false
   const matches = students.filter(student => normalized(student.studentNumber) === matricule)

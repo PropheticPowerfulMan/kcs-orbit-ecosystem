@@ -1,5 +1,5 @@
 import {api, send, ApiError, type Session} from './api';
-type Identity = {name:string;reference:string;currentName:string|null};
+type Identity = {name:string;reference:string;currentName:string|null;resumeExisting?:boolean};
 type Pending = {kind:string;value:string|null;reference?:string};
 let request: Promise<Session> | null = null, pending: Pending | null = null;
 export function resetSessionRequest() { request = null; pending = null; }
@@ -22,6 +22,7 @@ export function initialSession(confirmIdentity: (identity:Identity)=>Promise<boo
         }
         if (!launch.reference) {
             const identity = await send('/session/preview', {ticket:launch.value});
+            if(identity.resumeExisting){const current=await api<Session>('/session');if(current.reference!==identity.reference)throw new ApiError(409,'ACCOUNT_CHANGED','Reopen Jury from your own Nexus account. / Rouvrez Jury depuis votre propre compte Nexus.');pending=null;return current;}
             if (!await confirmIdentity(identity)) { pending = null; throw Error('Sign-in cancelled. / Connexion annulée.'); }
             launch.reference = identity.reference;
         }

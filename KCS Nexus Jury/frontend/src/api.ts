@@ -16,7 +16,7 @@ export type Session = {
 export class ApiError extends Error {
     constructor(public status: number, public code: string, message: string, public details?: unknown) { super(message); }
 }
-export const API = (import.meta.env.VITE_JURY_API_URL || new URL('api/', document.baseURI).href).replace(/\/$/, '');
+export const API = (import.meta.env.VITE_JURY_API_URL || new URL('api/', new URL(import.meta.env.BASE_URL || './', location.href)).href).replace(/\/$/, '');
 let session: Session | null = null;
 export const setApiSession = (value: Session | null) => { session = value; };
 export async function api<T = any>(path: string, options: RequestInit = {}): Promise<T> {
