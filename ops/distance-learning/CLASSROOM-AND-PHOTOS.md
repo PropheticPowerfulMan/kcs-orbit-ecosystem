@@ -32,12 +32,13 @@ the harness at production or remove its boundary checks.
 
 ## Full photographs
 
-Public website photos use contain fitting. The home hero keeps its existing CMS
-DOM paths and published image URL, displaying text and the whole image side by
-side on wide screens, stacked on narrow screens. The frame follows the image's
-natural aspect ratio after a CMS change. The source bytes are not resized or
-compressed. Website-only CSS removes crop/hover zoom from editorial images and
-backgrounds; dashboards and official documents are excluded.
+The home hero alone uses contain fitting, preserving its existing CMS DOM paths,
+published image URL and complete source image. Desktop shows text and photo side
+by side. Phones and tablets display the photo as a background behind Welcome,
+with a readability veil and all text above it. Its frame follows the image's natural
+aspect ratio. Other website photographs retain their original cover framing.
+No source bytes are resized or compressed. See
+`tests/visual-polish/README.md` for the responsive and light-theme follow-up.
 
 ## Syllabus PDF
 
@@ -47,7 +48,7 @@ module loads concurrently with the file and warms on pointer/focus intent.
 No persistent PDF cache or permission bypass is introduced.
 
 `tests/photos-pdf.cjs` verifies all public photo pages at 1440/768/390px in FR/EN,
-source aspect ratio, contain fitting, no horizontal overflow, and current-private
+source aspect ratio, hero contain fitting, other-photo cover framing, no horizontal overflow, and current-private
 PDF rendering, viewport size and parallel module/file loading. It requires the
 same private staging boundary and synthetic fixtures. The public poster and a
 synthetic PDF are runtime fixtures, never user credentials.
