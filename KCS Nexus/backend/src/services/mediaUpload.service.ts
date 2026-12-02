@@ -14,9 +14,13 @@ import {MAX_VIDEO_UPLOAD_BYTES,mediaUploadLimit,supportedMediaType,validateMedia
 const temporaryRoot=uploadPath('.media-upload-tmp'),reserveBytes=256*1024*1024
 let active=0
 const tr=(req:Request,fr:string,en:string)=>req.get('x-ui-language')==='fr'?fr:en
-export async function assertMediaUploadSpace(bytes=2*MAX_VIDEO_UPLOAD_BYTES+reserveBytes,language='en'){
+export function requiredMediaUploadSpace(kind:'IMAGE'|'VIDEO'='IMAGE',bytes?:number){
+ const limit=mediaUploadLimit(kind==='VIDEO'?'video/mp4':'image/jpeg')
+ return Math.min(limit,Math.max(0,bytes??limit))+reserveBytes
+}
+export async function assertMediaUploadSpace(bytes=requiredMediaUploadSpace(),language='en'){
  await mkdir(uploadRoot,{recursive:true});const free=await statfs(uploadRoot)
- if(free.bavail*free.bsize<bytes)throw new ApiError(507,language==='fr'?'Espace de stockage insuffisant pour cette vidéo. Contactez l’administration.':'Insufficient storage for this video. Contact the administrator.')
+ if(free.bavail*free.bsize<bytes)throw new ApiError(507,language==='fr'?'Espace de stockage insuffisant pour ce fichier. Contactez l’administration.':'Insufficient storage for this file. Contact the administrator.')
 }
 class DiskMediaStorage implements multer.StorageEngine{
  _handleFile(req:Request,file:Express.Multer.File,callback:(error?:any,info?:Partial<Express.Multer.File>)=>void){

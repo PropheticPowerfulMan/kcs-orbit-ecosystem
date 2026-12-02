@@ -442,13 +442,14 @@ export const admissionsAPI = {
 }
 
 // --- Media API ---
+const mediaUploadPreflight=(data:FormData)=>{const file=data.get('file');return api.get('/media/uploads/access',{params:{kind:file instanceof Blob&&file.type.startsWith('video/')?'VIDEO':'IMAGE',...(file instanceof Blob?{size:file.size}:{})},headers:{'x-ui-language':useUIStore.getState().language}})}
 export const mediaAPI = {
-  replace: async(id:string,data:FormData) => {await api.get('/media/uploads/access');return api.post(`/media/uploads/${encodeURIComponent(id)}/file`,data,{headers:{'Content-Type':'multipart/form-data'},timeout:3600000})},
+  replace: async(id:string,data:FormData) => {await mediaUploadPreflight(data);return api.post(`/media/uploads/${encodeURIComponent(id)}/file`,data,{headers:{'Content-Type':'multipart/form-data'},timeout:3600000})},
   update: (id:string,data:object) => api.put(`/media/${encodeURIComponent(id)}`,data),
   getAll: (params?: object) => api.get('/media', { params }),
   getCategories: () => api.get('/media/categories'),
   upload: async(formData: FormData,onProgress?:(percent:number)=>void) => {
-    await api.get('/media/uploads/access')
+    await mediaUploadPreflight(formData)
     return api.post('/media/uploads/file',formData,{headers:{'Content-Type':'multipart/form-data'},timeout:3600000,onUploadProgress:event=>{if(event.total)onProgress?.(Math.min(99,Math.round(100*event.loaded/event.total)))}})
   },
   delete: (id: string) => api.delete(`/media/${id}`),

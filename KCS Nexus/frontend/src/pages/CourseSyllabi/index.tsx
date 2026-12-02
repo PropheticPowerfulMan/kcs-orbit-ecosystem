@@ -1,6 +1,8 @@
 import {confirmPortalAction} from '@/utils/portalActionDialogs'
+import SyllabusAudiencePicker,{type SyllabusTargetMode,syllabusLearnerName} from '@/components/teacher/SyllabusAudiencePicker'
+import SyllabusDocumentPreview from '@/components/shared/SyllabusDocumentPreview'
 import { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, BookOpen, CheckCircle2, Download, FileText, Loader2, Pencil, RefreshCw, Trash2, Upload, X } from 'lucide-react';
+import { AlertTriangle, BookOpen, CheckCircle2, Download, Eye, FileText, Loader2, Pencil, RefreshCw, Trash2, Upload, X } from 'lucide-react';
 import PublishedCalendarStrip from '@/components/shared/PublishedCalendarStrip';
 import { usePublishedAcademicCalendar } from '@/hooks/usePublishedAcademicCalendar';
 import PortalSidebar from '@/components/layout/PortalSidebar';
@@ -18,6 +20,7 @@ type Version = {
   publishedAt: string;
 };
 type Item = Version & {
+  documentVersion?:string;
   audienceMode?:'COURSE'|'SELECTED';
   id: string;
   history?: Version[];
@@ -74,7 +77,7 @@ export default function CourseSyllabi() {
     [title, setTitle] = useState(''),
     [description, setDescription] = useState(''),
     [file, setFile] = useState<File | null>(null);
-  const [targetMode, setTargetMode] = useState<'all' | 'class' | 'selected'>('all'),
+  const [targetMode, setTargetMode] = useState<SyllabusTargetMode>('selected'),
     [targetClass, setTargetClass] = useState(''),
     [targetUserIds, setTargetUserIds] = useState<string[]>([]);
   const [ecosystemRecipients, setEcosystemRecipients] = useState<EcosystemRecipient[]>([]),
@@ -85,6 +88,7 @@ export default function CourseSyllabi() {
     [query, setQuery] = useState(''),
     [editing, setEditing] = useState<Item | null>(null),
     [deleting, setDeleting] = useState<Item | null>(null);
+  const [preview,setPreview]=useState<DisplayItem|null>(null);
   const [editYear, setEditYear] = useState(''),
     [editTitle, setEditTitle] = useState(''),
     [editDescription, setEditDescription] = useState(''),
@@ -120,7 +124,6 @@ export default function CourseSyllabi() {
   };
   const selected = useMemo(() => courses.find((c) => c.id === courseId), [courses, courseId]);
   const learners = useMemo(() => selected?.enrollments?.map((entry) => entry.student).sort((a, b) => [a.user.lastName, a.user.middleName, a.user.firstName].filter(Boolean).join(' ').localeCompare([b.user.lastName, b.user.middleName, b.user.firstName].filter(Boolean).join(' '), 'fr')) ?? [], [selected]);
-  const learnerClasses = useMemo(() => [...new Set(learners.map((student) => [student.grade, student.section].filter(Boolean).join(' ')))], [learners]);
   const filteredEcosystemRecipients = useMemo(() => {
     const q = recipientQuery.trim().toLocaleLowerCase();
     return ecosystemRecipients.filter((recipient) => (recipientRole === 'ALL' || recipient.role === recipientRole) && (!q || [recipient.name, recipient.email, recipient.role, recipient.detail].filter(Boolean).join(' ').toLocaleLowerCase().includes(q)));
@@ -129,7 +132,7 @@ export default function CourseSyllabi() {
     const normalized = query.trim().toLocaleLowerCase();
     return items
       .flatMap((item) => [
-        { ...item, isCurrent: true },
+        { ...item, isCurrent: !item.documentVersion },
         ...(item.history || []).map((version) => ({
           ...item,
           ...version,
@@ -143,11 +146,11 @@ export default function CourseSyllabi() {
   useEffect(() => {
     if (selected) {
       setTitle(tr('Syllabus de ', 'Syllabus for ') + selected.name);
-      const restricted=selected.syllabus?.audienceMode==='SELECTED'||(!selected.syllabus?.audienceMode&&Boolean(selected.syllabus?.targetUserIds?.length||selected.syllabus?.sharedUserIds?.length));
-      setTargetMode(restricted?'selected':'all');setTargetClass('');setTargetUserIds(selected.syllabus?.targetUserIds||[]);setSharedUserIds(selected.syllabus?.sharedUserIds||[]);setRecipientQuery('');setRecipientRole('ALL');
+      // A new publication never inherits a previous class-wide audience invisibly.
+      setTargetMode('selected');setTargetClass('');setTargetUserIds([]);setSharedUserIds([]);setRecipientQuery('');setRecipientRole('ALL');
     }
   }, [courseId]);
-  const learnerTargets = targetMode === 'all' ? [] : targetMode === 'class' ? learners.filter((student) => [student.grade, student.section].filter(Boolean).join(' ') === targetClass).map((student) => student.userId) : targetUserIds;
+  const learnerTargets = targetMode === 'all' ? [] : targetMode === 'class' ? learners.filter((student) => [student.grade, student.section].filter(Boolean).join(' ') === targetClass).map((student) => student.userId) : targetMode==='single'?targetUserIds.slice(0,1):targetUserIds;
   const resolvedTargets = [...new Set([...learnerTargets, ...sharedUserIds])];
   const publish = async () => {
     if (!courseId || !file || !title.trim()) {
@@ -160,7 +163,8 @@ export default function CourseSyllabi() {
       return;
     }
     const effectiveIds=[...new Set([...(targetMode==='all'?learners.map(s=>s.userId):learnerTargets),...sharedUserIds])];
-    if(!await confirmPortalAction(tr('Confirmer la publication pour ','Confirm publication for ')+effectiveIds.length+tr(' compte(s) Nexus ?',' Nexus account(s)?')+'\n'+(targetMode==='all'?tr('Tous les inscrits + destinataires complémentaires.','All enrolled + additional recipients.'):tr('Uniquement les destinataires choisis. Aucun autre élève du cours.','Selected recipients only. No other course learner.'))))return;
+    const recipients=effectiveIds.map(id=>{const student=learners.find(s=>s.userId===id);return student?syllabusLearnerName(student):ecosystemRecipients.find(p=>p.id===id)?.name||tr('Compte sélectionné','Selected account')});
+    if(!await confirmPortalAction(tr('Confirmer la publication pour ','Confirm publication for ')+effectiveIds.length+tr(' compte(s) Nexus ?',' Nexus account(s)?')+'\n'+(targetMode==='all'?tr('Tous les inscrits + destinataires complémentaires.','All enrolled + additional recipients.'):tr('Uniquement les destinataires choisis. Aucun autre élève du cours.','Selected recipients only. No other course learner.'))+'\n\n'+recipients.join('\n')))return;
     setBusy(true);
     setError('');
     try {
@@ -169,6 +173,7 @@ export default function CourseSyllabi() {
       form.append('title', title);
       form.append('description', description);
       form.append('audienceMode',targetMode==='all'?'COURSE':'SELECTED');
+      if(targetMode==='all')form.append('confirmWholeCourse','true');
       if(selected?.syllabus?.publishedAt)form.append('expectedPublishedAt',selected.syllabus.publishedAt);
       form.append('targetUserIds', JSON.stringify(learnerTargets));
       form.append('sharedUserIds', JSON.stringify(sharedUserIds));
@@ -176,6 +181,7 @@ export default function CourseSyllabi() {
       const response=await syllabiAPI.publish(courseId, form);
       setFile(null);
       setDescription('');
+      setTargetMode('selected');setTargetUserIds([]);setTargetClass('');setSharedUserIds([]);
       setNotice(tr(`Syllabus publié pour ${response.data.data.delivery.recipients} compte(s) Nexus.`, `Syllabus published for ${response.data.data.delivery.recipients} Nexus account(s).`));
       await load();
     } catch (e: any) {
@@ -219,6 +225,7 @@ export default function CourseSyllabi() {
       form.append('title', editTitle.trim());
       form.append('description', editDescription.trim());
       form.append('audienceMode',editing.audienceMode??(editing.targetUserIds?.length||editing.sharedUserIds?.length?'SELECTED':'COURSE'));
+      if((editing.audienceMode??(editing.targetUserIds?.length||editing.sharedUserIds?.length?'SELECTED':'COURSE'))==='COURSE')form.append('confirmWholeCourse','true');
       form.append('expectedPublishedAt',editing.publishedAt);
       form.append('targetUserIds', JSON.stringify(editing.targetUserIds ?? []));
       form.append('sharedUserIds', JSON.stringify(editing.sharedUserIds ?? []));
@@ -308,46 +315,7 @@ export default function CourseSyllabi() {
                   <small className="font-normal text-slate-500 dark:text-slate-300">{tr('Exemple : 2026-2027. Cette année identifie la période scolaire couverte par le document.', 'Example: 2026-2027. This identifies the school year covered by the document.')}</small>
                 </label>
                 <label className="grid gap-1 text-sm font-semibold text-kcs-blue-950 dark:text-white">{tr('Titre du document', 'Document title')}<input className={field} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={tr('Titre du document', 'Document title')} /></label>
-                <label className="grid gap-1 text-sm font-semibold text-kcs-blue-950 dark:text-white">
-                  {tr('Destinataires', 'Recipients')}
-                  <select className={field} value={targetMode} onChange={(e) => setTargetMode(e.target.value as any)}>
-                    <option value="all">{tr('Tous les inscrits + destinataires complémentaires', 'All enrolled + additional recipients')}</option>
-                    <option value="class">{tr('Une catégorie / classe', 'One category / class')}</option>
-                    <option value="selected">{tr('Sélection nominative', 'Named selection')}</option>
-                  </select>
-                </label>
-                {targetMode === 'class' && (
-                  <label className="md:col-span-2 grid gap-1 text-sm font-semibold dark:text-white">
-                    {tr('Classe ou catégorie ciblée', 'Target class or category')}
-                    <select className={field} value={targetClass} onChange={(e) => setTargetClass(e.target.value)}>
-                      <option value="">{tr('Choisir', 'Choose')}</option>
-                      {learnerClasses.map((value) => (
-                        <option key={value} value={value}>{value}</option>
-                      ))}
-                    </select>
-                  </label>
-                )}
-                {targetMode === 'selected' && (
-                  <fieldset className="md:col-span-2 max-h-64 overflow-y-auto rounded-2xl border border-sky-200 p-4">
-                    <legend className="px-2 text-sm font-black dark:text-white">{tr('Élèves destinataires', 'Learner recipients')}</legend>
-                    <div className="grid gap-2 sm:grid-cols-2">
-                      {learners.map((student) => {
-                        const name = [student.user.lastName, student.user.middleName, student.user.firstName].filter(Boolean).join(' ');
-                        return (
-                          <label key={student.userId} className="flex items-center gap-2 rounded-xl bg-sky-50 p-3 text-sm dark:bg-kcs-blue-800/40 dark:text-white">
-                            <input type="checkbox" checked={targetUserIds.includes(student.userId)} onChange={() => setTargetUserIds((current) => (current.includes(student.userId) ? current.filter((id) => id !== student.userId) : [...current, student.userId]))} />
-                            <span>
-                              <b>{name}</b>
-                              <small className="block text-slate-500 dark:text-slate-300">
-                                {student.studentNumber} · {[student.grade, student.section].filter(Boolean).join(' ')}
-                              </small>
-                            </span>
-                          </label>
-                        );
-                      })}
-                    </div>
-                  </fieldset>
-                )}
+                <SyllabusAudiencePicker learners={learners} mode={targetMode} onMode={mode=>{setTargetMode(mode);setTargetUserIds([]);setTargetClass('')}} category={targetClass} onCategory={setTargetClass} selectedIds={targetUserIds} onSelected={setTargetUserIds} fr={fr}/>
                 <fieldset data-syllabus-recipients className="md:col-span-2 rounded-2xl border border-kcs-blue-200 p-4 dark:border-kcs-blue-700">
                   <legend className="px-2 text-sm font-black text-kcs-blue-950 dark:text-white">{tr('Autres destinataires de l’écosystème (facultatif)', 'Other ecosystem recipients (optional)')}</legend>
                   <p className="mb-3 text-xs text-slate-500">{tr('Partagez aussi ce document avec le SuperAdministrateur, le Principal, d’autres enseignants, des parents ou toute autre identité autorisée.', 'Also share this document with Super Administration, the Principal, other teachers, parents, or any other authorised identity.')}</p>
@@ -384,7 +352,7 @@ export default function CourseSyllabi() {
                     ))}
                   </div>
                 </fieldset>
-                <div className="md:col-span-2 rounded-xl border border-teal-300 bg-teal-50 p-4 text-sm text-teal-950 dark:border-teal-700 dark:bg-teal-950/40 dark:text-teal-100"><strong>{tr('Résumé du ciblage','Audience summary')}</strong><p className="mt-1">{targetMode==='all'?tr('Tous les inscrits à ce cours','All enrolled course learners'):tr('Seulement les destinataires sélectionnés','Selected recipients only')} · {resolvedTargets.length} {tr('compte(s) choisi(s) explicitement','explicitly selected account(s)')}</p><p className="mt-1 text-xs">{tr('Choisir un contact bascule vers un partage limité. Choisissez explicitement « Tous les inscrits » pour inclure la classe.','Choosing a contact switches to limited sharing. Explicitly choose All enrolled to include the class.')}</p></div>
+                <div className="md:col-span-2 rounded-xl border border-teal-300 bg-teal-50 p-4 text-sm text-teal-950 dark:border-teal-700 dark:bg-teal-950/40 dark:text-teal-100" aria-live="polite"><strong>{tr('2. Vérifier le public avant publication','2. Review the audience before publishing')}</strong><p className="mt-1">{targetMode==='all'?tr('Tous les inscrits à ce cours','All enrolled course learners'):tr('Seulement les destinataires choisis ci-dessus','Only the recipients chosen above')} · {[...new Set([...(targetMode==='all'?learners.map(s=>s.userId):learnerTargets),...sharedUserIds])].length} {tr('compte(s) au total','account(s) in total')}</p>{sharedUserIds.length>0&&<p className="mt-2 text-xs">{tr('Contacts complémentaires : ','Additional contacts: ')}{sharedUserIds.map(id=>ecosystemRecipients.find(p=>p.id===id)?.name||tr('Compte sélectionné','Selected account')).join(' · ')}</p>}<p className="mt-2 text-xs">{tr('Les noms seront demandés à la confirmation. Aucun autre élève ne sera inclus en mode ciblé.','You will review the names in the confirmation. No other learner is included in targeted mode.')}</p></div>
                 <label className="md:col-span-2 grid gap-1 text-sm font-semibold text-kcs-blue-950 dark:text-white">
                   {tr('Note d’accompagnement (facultative)', 'Accompanying note (optional)')}
                   <textarea className={[field, 'min-h-24 resize-y'].join(' ')} value={description} onChange={(e) => setDescription(e.target.value)} placeholder={tr('Contexte, objectifs, consignes ou message utile aux élèves…', 'Context, objectives, instructions or a helpful message for learners…')} />
@@ -454,6 +422,7 @@ export default function CourseSyllabi() {
                       {tr('Envoyé le', 'Submitted')} {new Date(i.publishedAt).toLocaleString(fr ? 'fr-FR' : 'en-US')}
                     </p>
                     <div className="mt-4 grid gap-2 sm:grid-cols-2">
+                      {/\.pdf$/i.test(i.fileName)&&<button type="button" onClick={()=>setPreview(i)} className="rounded-xl border border-teal-400 bg-teal-50 px-4 py-3 text-sm font-bold text-teal-900 dark:bg-teal-900/40 dark:text-teal-100 sm:col-span-2"><Eye size={16} className="mr-2 inline"/>{tr('Lire le PDF dans mon dashboard','Read PDF in my dashboard')}</button>}
                       <button onClick={() => void download(i)} className="rounded-xl bg-kcs-blue-700 px-4 py-3 text-sm font-bold text-white sm:col-span-2">
                         <Download size={16} className="mr-2 inline" />
                         {tr('Télécharger', 'Download')}
@@ -485,6 +454,7 @@ export default function CourseSyllabi() {
           </section>
         </div>
       </main>
+      {preview&&<SyllabusDocumentPreview item={preview} onClose={()=>setPreview(null)} language={language}/>}
       {editing && (
         <div
           className="fixed inset-0 z-[140] flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm"

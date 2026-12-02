@@ -1,4 +1,4 @@
-import {assertMediaUploadSpace,mediaUploadMiddleware,mediaFileHandler,validateDiskMedia,promoteMediaFile} from '../services/mediaUpload.service.js'
+import {assertMediaUploadSpace,requiredMediaUploadSpace,mediaUploadMiddleware,mediaFileHandler,validateDiskMedia,promoteMediaFile} from '../services/mediaUpload.service.js'
 import {uploadPath} from '../utils/uploadStorage.js'
 import {createHash,randomUUID} from 'node:crypto'
 import {z} from 'zod'
@@ -33,7 +33,7 @@ mediaRouter.get('/categories', asyncHandler(async (_req, res) => {
   return success(res, categories)
 }))
 
-mediaRouter.get('/uploads/access',authenticate,requireWebsiteEditor(),asyncHandler(async(_req,res)=>{await assertMediaUploadSpace(undefined,_req.get('x-ui-language'));res.setHeader('Cache-Control','private, no-store');return success(res,{imageLimit:MAX_MEDIA_UPLOAD_BYTES,videoLimit:MAX_VIDEO_UPLOAD_BYTES})}))
+mediaRouter.get('/uploads/access',authenticate,requireWebsiteEditor(),asyncHandler(async(req,res)=>{const query=z.object({kind:z.enum(['IMAGE','VIDEO']).default('IMAGE'),size:z.coerce.number().int().min(0).max(MAX_VIDEO_UPLOAD_BYTES).optional()}).parse(req.query);await assertMediaUploadSpace(requiredMediaUploadSpace(query.kind,query.size),req.get('x-ui-language'));res.setHeader('Cache-Control','private, no-store');return success(res,{imageLimit:MAX_MEDIA_UPLOAD_BYTES,videoLimit:MAX_VIDEO_UPLOAD_BYTES})}))
 
 mediaRouter.post(['/upload','/uploads/file'], authenticate, requireWebsiteEditor(), mediaUploadMiddleware, mediaFileHandler(async (req, res) => {
   if (!req.file) throw new ApiError(400, 'No file uploaded')

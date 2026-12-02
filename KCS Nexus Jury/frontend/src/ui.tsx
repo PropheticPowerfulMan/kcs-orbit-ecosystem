@@ -1,3 +1,4 @@
+import {readPreference,writePreference} from './preferences'
 import {juryLabel} from './labels'
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { X, CheckCircle2, AlertCircle, Loader2, ArrowUpRight, ChevronRight } from 'lucide-react';
@@ -21,12 +22,12 @@ const Context = createContext<UI>(null!);
 export const useUI = () => useContext(Context);
 export function UIProvider({ children }: {
     children: React.ReactNode;
-}) { const [language, setLang] = useState<'en' | 'fr'>(localStorage.getItem('jury-language') === 'fr' ? 'fr' : 'en'), [notice, setNotice] = useState<{
+}) { const [language, setLang] = useState<'en' | 'fr'>(readPreference('jury-language') === 'fr' ? 'fr' : 'en'), [notice, setNotice] = useState<{
     text: string;
     error: boolean;
 } | null>(null), [prompt, setPrompt] = useState<Confirm | null>(null), resolve = useRef<((v: {
     reason: string;
-} | null) => void) | null>(null), [reason, setReason] = useState(''); const t = (en: string, fr: string) => language === 'fr' ? fr : en; const setLanguage = (v: 'en' | 'fr') => { setLang(v); localStorage.setItem('jury-language', v); document.documentElement.lang = v; }; const confirm = (p: Confirm) => { if (resolve.current)
+} | null) => void) | null>(null), [reason, setReason] = useState(''); const t = (en: string, fr: string) => language === 'fr' ? fr : en; const setLanguage = (v: 'en' | 'fr') => { setLang(v); writePreference('jury-language', v); document.documentElement.lang = v; }; const confirm = (p: Confirm) => { if (resolve.current)
     resolve.current(null); setReason(''); setPrompt(p); return new Promise<{
     reason: string;
 } | null>(r => { resolve.current = r; }); }; const close = (v: {

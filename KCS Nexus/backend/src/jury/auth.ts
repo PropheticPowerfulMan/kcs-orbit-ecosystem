@@ -77,23 +77,43 @@ async function inspectLaunch(raw: string) {
  if(!await canEnter(actor))throw new JuryError('JURY_ACCESS_NOT_ASSIGNED','Jury access is not assigned to this identity.',403);
  return {ticket,actor};
 }
+async function previewLaunch(req:Request,raw:string){
+ try{return {...await inspectLaunch(raw),resumeExisting:false}}
+ catch(error){
+  if(!(error instanceof JuryError)||error.code!=='TICKET_EXPIRED')throw error
+  const ticket=await prisma.juryLaunchTicket.findUnique({where:{tokenHash:digest(raw)}}),cookie=cookieToken(req.header('cookie'));
+  if(!ticket||!/^[A-Za-z0-9_-]{43}$/.test(cookie))throw error;
+  const session=await prisma.juryAppSession.findUnique({where:{tokenHash:digest(cookie)}});
+  if(!session||session.userId!==ticket.userId||session.revokedAt||session.expiresAt<=new Date())throw error;
+  const actor=await internalActor(ticket.userId);
+  if(!await canEnter(actor)||actor.user?.passwordChangedAt&&actor.user.passwordChangedAt>session.createdAt)throw error;
+  // An old launch can only resume the same already-authenticated account.
+  return {ticket,actor,resumeExisting:true};
+ }
+}
 export function publicAuthRoutes(router: Router) {
     router.use((_req, res, next) => { res.set('Cache-Control', 'private, no-store'); next(); });
     router.get('/health', asyncHandler(async (_req, res) => { await prisma.$queryRaw `SELECT 1`; return success(res, { status: 'ok', service: 'kcs-nexus-jury', environment: process.env.JURY_ENVIRONMENT || 'staging', serverUtc: new Date().toISOString() }); }));
     router.get('/access', authenticate, asyncHandler(async (req: AuthenticatedRequest, res) => { const actor = await launchActor(req); return success(res, { enabled: true, roles: actorView(actor).roles, url: publicBase() }); }));
-    router.post('/launch', authLimit, authenticate, asyncHandler(async (req: AuthenticatedRequest, res) => { const actor = await launchActor(req), raw = token(); await prisma.juryLaunchTicket.create({ data: { userId: actor.userId!, tokenHash: digest(raw), expiresAt: new Date(Date.now() + 5 * 60000) } }); const u = new URL(publicBase()); u.hash = '/sso?ticket=' + encodeURIComponent(raw); return success(res, { url: u.href }); }));
+    router.post('/launch', authLimit, authenticate, asyncHandler(async (req: AuthenticatedRequest, res) => { const actor = await launchActor(req), raw = token(); const ticket=await prisma.juryLaunchTicket.create({ data: { userId: actor.userId!, tokenHash: digest(raw), expiresAt: new Date(Date.now() + 5 * 60000) } }); const u = new URL(publicBase()); u.hash = '/sso?ticket=' + encodeURIComponent(raw); return success(res, { url: u.href,expiresAt:ticket.expiresAt.toISOString(),serverUtc:new Date().toISOString() }); }));
     router.post('/session/preview',authLimit,asyncHandler(async(req,res)=>{
-      requireOrigin(req);const {ticket:raw}=z.object({ticket:z.string().regex(/^[A-Za-z0-9_-]{43}$/)}).strict().parse(req.body),{ticket,actor}=await inspectLaunch(raw);
+      requireOrigin(req);const {ticket:raw}=z.object({ticket:z.string().regex(/^[A-Za-z0-9_-]{43}$/)}).strict().parse(req.body),{ticket,actor,resumeExisting}=await previewLaunch(req,raw);
       const currentRaw=cookieToken(req.header('cookie'));let currentName:string|null=null;
       if(/^[A-Za-z0-9_-]{43}$/.test(currentRaw)){const session=await prisma.juryAppSession.findUnique({where:{tokenHash:digest(currentRaw)}});if(session&&!session.revokedAt&&session.expiresAt>new Date()&&session.userId&&session.userId!==actor.userId){try{currentName=actorView(await internalActor(session.userId)).name}catch{}}}
-      return success(res,{reference:actor.reference,name:actorView(actor).name,currentName,expiresAt:ticket.expiresAt});
+      return success(res,{reference:actor.reference,name:actorView(actor).name,currentName,expiresAt:ticket.expiresAt,resumeExisting});
     }));
     router.post('/session/exchange',authLimit,asyncHandler(async(req,res)=>{
       requireOrigin(req);const body=z.object({ticket:z.string().regex(/^[A-Za-z0-9_-]{43}$/),confirmedReference:z.string().min(1).max(200)}).strict().parse(req.body),{ticket,actor}=await inspectLaunch(body.ticket);
       if(!safeEqual(body.confirmedReference,actor.reference))throw new JuryError('IDENTITY_CONFIRMATION_REQUIRED','Confirm the displayed account before continuing. / Confirmez le compte affiché avant de continuer.',409);
-      const used=await prisma.juryLaunchTicket.updateMany({where:{id:ticket.id,consumedAt:null,expiresAt:{gt:new Date()}},data:{consumedAt:new Date()}});
-      if(used.count!==1)throw new JuryError('TICKET_ALREADY_USED','Reopen Jury from Nexus to request a new launch.',401);
-      return success(res,await createSession(actor,res,new Date(Date.now()+8*3600000)));
+      const raw=token(),expiresAt=new Date(Date.now()+8*3600000);
+      const session=await prisma.$transaction(async tx=>{
+        const used=await tx.juryLaunchTicket.updateMany({where:{id:ticket.id,consumedAt:null,expiresAt:{gt:new Date()}},data:{consumedAt:new Date()}});
+        if(used.count!==1)throw new JuryError('TICKET_ALREADY_USED','Reopen Jury from Nexus to request a new launch.',401);
+        return tx.juryAppSession.create({data:{tokenHash:digest(raw),csrfToken:token(),userId:actor.userId,invitationId:actor.invitationId,expiresAt}});
+      });
+      actor.sessionId=session.id;actor.csrfToken=session.csrfToken;
+      res.setHeader('Set-Cookie',sessionCookie(raw,expiresAt));
+      return success(res,actorView(actor));
     }));
     router.post('/invitations/exchange',authLimit,asyncHandler(async(req,res)=>{
       requireOrigin(req);const {token:raw}=z.object({token:z.string().regex(/^[A-Za-z0-9_-]{43}$/)}).strict().parse(req.body),invitation=await prisma.juryInvitation.findUnique({where:{tokenHash:digest(raw)},include:{juryMember_invitation:true}});

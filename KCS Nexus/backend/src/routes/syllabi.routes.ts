@@ -22,7 +22,8 @@ const upload = multer({
     : callback(new ApiError(400, 'PDF, DOC or DOCX required')),
 })
 const input = z.object({
-  audienceMode:z.enum(['COURSE','SELECTED']).optional(),
+  audienceMode:z.enum(['COURSE','SELECTED']),
+  confirmWholeCourse:z.literal('true').optional(),
   expectedPublishedAt:z.string().optional(),
   academicYear: z.string().trim().regex(/^\d{4}-\d{4}$/),
   title: z.string().trim().min(2).max(180),
@@ -72,10 +73,13 @@ syllabiRouter.get('/', authenticate, asyncHandler(async (req: AuthenticatedReque
   res.setHeader('Cache-Control','private, no-store')
   return success(res,courses.flatMap<unknown>(course=>{
     const meta=parse(course.syllabus),scope={ownerId:course.teacher.userId,enrolledIds:course.enrollments.map(row=>row.student.userId)},actor={id:req.user!.sub,role}
-    if(!meta?.fileName||!canReadSyllabus(actor,scope,meta))return[]
+    if(!meta?.fileName)return[]
     if(['admin','staff'].includes(role)||scope.ownerId===actor.id)return[item(course)]
     const safe=(v:SyllabusVersion)=>({academicYear:v.academicYear,title:v.title,description:v.description,fileName:v.fileName,mimeType:v.mimeType,fileSize:v.fileSize,publishedAt:v.publishedAt})
-    return[{id:course.id,...safe(meta),history:(meta.history||[]).filter(v=>canReadSyllabus(actor,scope,v,true)).map(safe),course:{id:course.id,name:course.name,code:course.code,grade:course.grade,teacher:course.teacher}}]
+    const history=(meta.history||[]).filter(v=>canReadSyllabus(actor,scope,v,true))
+    const details={id:course.id,name:course.name,code:course.code,grade:course.grade,teacher:course.teacher}
+    if(!canReadSyllabus(actor,scope,meta))return history.map(version=>({id:course.id,...safe(version),documentVersion:version.publishedAt,history:[],course:details}))
+    return[{id:course.id,...safe(meta),history:history.map(safe),course:details}]
   }))
 }))
 
@@ -107,7 +111,10 @@ syllabiRouter.post('/:courseId', authenticate, requireRoles('teacher'), upload.s
     },
   })
   if (!course) throw new ApiError(403, 'This course is not assigned to the authenticated teacher')
-  const mode=payload.audienceMode??syllabusAudienceMode(payload)
+  if(payload.audienceMode==='COURSE'&&(payload.confirmWholeCourse!=='true'||payload.targetUserIds.length))throw new ApiError(422,'Confirmez explicitement tous les inscrits ou choisissez un envoi ciblé. / Explicitly confirm all enrolled learners or choose a targeted audience.')
+  const mode=payload.audienceMode
+  const enrolledIds=new Set(course.enrollments.map(row=>row.student.userId))
+  if(payload.targetUserIds.some(id=>!enrolledIds.has(id)))throw new ApiError(422,'Un élève ciblé ne fait pas partie de ce cours. Utilisez les contacts complémentaires si nécessaire. / A selected learner is not enrolled in this course. Use additional contacts when appropriate.')
   const explicitIds=[...new Set([...payload.targetUserIds,...payload.sharedUserIds])]
   if(mode==='SELECTED'&&!explicitIds.length)throw new ApiError(422,'Choisissez les destinataires : une sélection vide ne diffuse jamais à toute la classe. / Choose recipients: an empty selection never broadcasts to the whole course.')
   const valid=explicitIds.length?await prisma.user.findMany({where:{id:{in:explicitIds},accountBlockedAt:null,NOT:{permissions:{has:'nexus:media-only'}},OR:[{role:{not:'STUDENT'}},{studentProfile:{is:{status:{equals:'active',mode:'insensitive'},archive:{is:null}}}}]},select:{id:true}}):[]
@@ -175,11 +182,10 @@ syllabiRouter.get('/:courseId/download', authenticate, asyncHandler(async (req: 
   if (!course) throw new ApiError(404, 'Course not found')
   const role=req.user!.role,meta=parse(course.syllabus),scope={ownerId:course.teacher.userId,enrolledIds:course.enrollments.map(row=>row.student.userId)},actor={id:req.user!.sub,role}
   if(!meta)throw new ApiError(404,'No syllabus has been published for this course')
-  if(!canReadSyllabus(actor,scope,meta))throw new ApiError(403,'This syllabus was not assigned to this account / Ce syllabus ne vous est pas destiné')
   const requestedVersion=String(req.query.version??'')
   const document=requestedVersion?meta.history?.find(entry=>entry.publishedAt===requestedVersion):meta
   if(!document)throw new ApiError(404,'This syllabus version is no longer available')
-  if(requestedVersion&&!canReadSyllabus(actor,scope,document,true))throw new ApiError(403,'This version was not assigned to this account / Cette version ne vous est pas destinée')
+  if(!canReadSyllabus(actor,scope,document,Boolean(requestedVersion)))throw new ApiError(403,'This version was not assigned to this account / Cette version ne vous est pas destinée')
   if(!/^[a-f0-9-]+\.(?:pdf|doc|docx)$/i.test(document.storedName))throw new ApiError(404,'File unavailable')
   res.setHeader('Cache-Control','private, no-store')
   res.setHeader('Content-Type', document.mimeType)
