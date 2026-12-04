@@ -1,3 +1,6 @@
+import {randomUUID} from 'node:crypto'
+import {databaseActorId} from '../utils/databaseActor.js'
+import {storeSubmissionFiles,removeSubmissionFiles,readSubmissionFile,submissionHash,type PrivateSubmissionFile} from '../utils/privateSubmissionFiles.js'
 import {officialDocumentAuthorityName} from '../services/officialDocumentAuthority.service.js'
 import { env } from '../config/env.js'
 import { Prisma } from '@prisma/client'
@@ -83,7 +86,13 @@ admissionsRouter.get('/track/:number', asyncHandler(async (req, res) => {
 admissionsRouter.get('/:id', authenticate, requireRoles('admin'), asyncHandler(async (req, res) => {
   const application = await prisma.admissionApplication.findUnique({ where: { id: getRouteParam(req.params.id) }, include: { documents: true } })
   if (!application) throw new ApiError(404, 'Application not found')
-  return success(res, application)
+  const [history,delivery]=await Promise.all([prisma.auditLog.findMany({where:{targetType:'AdmissionApplication',targetId:application.id},select:{id:true,action:true,createdAt:true,metadata:true,actor:{select:{firstName:true,middleName:true,lastName:true}}},orderBy:{createdAt:'desc'},take:100}),prisma.auditLog.findUnique({where:{id:'admission-delivery-'+application.id},select:{metadata:true}})])
+  return success(res, {...application,history,emailDelivery:delivery?.metadata??null})
+}))
+admissionsRouter.get('/:id/documents/:documentId/download',authenticate,requireRoles('admin'),asyncHandler(async(req,res)=>{
+ const doc=await prisma.admissionDocument.findFirst({where:{id:String(req.params.documentId),applicationId:String(req.params.id)}})
+ if(!doc||!doc.url.startsWith('private-admission://'))throw new ApiError(404,'This older document was sent by email; consult the admissions mailbox / Ancien document envoyé par e-mail : consultez la messagerie des admissions')
+ const bytes=await readSubmissionFile('admission',doc.url.slice('private-admission://'.length));res.setHeader('Cache-Control','private, no-store');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Content-Type',doc.type);res.setHeader('Content-Disposition',"attachment; filename*=UTF-8''"+encodeURIComponent(doc.name));res.send(bytes)
 }))
 
 admissionsRouter.post('/', upload.any(), asyncHandler(async (req, res) => {
@@ -93,25 +102,32 @@ admissionsRouter.post('/', upload.any(), asyncHandler(async (req, res) => {
   const familyContacts = parseFamilyContacts(req.body)
   const parentPhotoData = photoFile(files, 'parentPhoto')
   const documents = files.filter((file) => file.fieldname === 'documents')
-  const applicationNumber = `KCS-${Date.now().toString().slice(-6)}`
+  const requestId=z.string().uuid().optional().parse(req.body.requestId||undefined),receiptId=requestId?'admission-request-'+requestId:null,hash=submissionHash({...req.body,requestId:undefined},files)
+  const oldReceipt=receiptId?await prisma.auditLog.findUnique({where:{id:receiptId}}):null
+  const prior=async(id:string)=>{const app=await prisma.admissionApplication.findUnique({where:{id},include:{documents:true}});if(!app)throw new ApiError(404,'This application no longer exists');const delivery=await prisma.auditLog.findUnique({where:{id:'admission-delivery-'+id},select:{metadata:true}});return {...publicApplication(app),emailDelivery:delivery?.metadata??{sent:false,reason:'PENDING'},schoolEmail:OFFICIAL_SCHOOL_EMAIL}}
+  if(oldReceipt){if((oldReceipt.metadata as {hash?:string}|null)?.hash!==hash)throw new ApiError(409,'This reference already contains a different application');return success(res,await prior(oldReceipt.targetId!),'Application already received',200)}
+  const applicationNumber = `KCS-${new Date().toISOString().slice(0,10).replace(/-/g,'')}-${randomUUID().replace(/-/g,'').slice(0,12).toUpperCase()}`
   const first = children[0]
   const storedChildren = children.map((child) => ({ ...child, dateOfBirth: child.dateOfBirth.toISOString() }))
   const notes = String(req.body.notes || '').trim() || undefined
-  const application = await prisma.admissionApplication.create({
+  const stored=await storeSubmissionFiles('admission',documents)
+  let application:Prisma.AdmissionApplicationGetPayload<{include:{documents:true}}>
+  try{application=await prisma.$transaction(async tx=>{const created=await tx.admissionApplication.create({
     data: {
       applicationNumber, firstName: first.firstName, middleName: first.middleName || null, lastName: first.lastName,
       dateOfBirth: first.dateOfBirth, gender: first.gender, nationality: first.nationality, gradeApplying: first.gradeApplying,
       previousSchool: first.previousSchool, parentName: [parent.lastName, parent.middleName, parent.firstName].filter(Boolean).join(' '),
       parentEmail: parent.email, parentPhone: parent.phone, relationship: parent.relationship, address: parent.address, notes,
       children: storedChildren as any, parentDetails: { ...parent, familyContacts } as any, parentPhotoData,
-      documents: { create: documents.map((file) => ({ name: file.originalname, type: file.mimetype, url: `email-attachment://${applicationNumber}/${file.originalname}` })) },
+      documents: { create: stored.map(file=>({name:file.name,type:file.mime,url:'private-admission://'+file.filename})) },
     }, include: { documents: true },
-  })
+  });await tx.auditLog.create({data:{action:'ADMISSION_SUBMITTED',targetType:'AdmissionApplication',targetId:created.id,metadata:{applicationNumber,children:children.length,documents:stored.length}}});if(receiptId)await tx.auditLog.create({data:{id:receiptId,action:'ADMISSION_SUBMISSION_RECEIPT',targetType:'AdmissionApplication',targetId:created.id,metadata:{hash}}});return created})}catch(error){await removeSubmissionFiles('admission',stored);if(receiptId&&(error as {code?:string}).code==='P2002'){const receipt=await prisma.auditLog.findUnique({where:{id:receiptId}});if((receipt?.metadata as {hash?:string}|null)?.hash===hash&&receipt?.targetId)return success(res,await prior(receipt.targetId),'Application already received',200)}throw error}
   const admins = await prisma.user.findMany({ where: { role: 'ADMIN' }, select: { id: true } })
-  await prisma.notification.createMany({ data: admins.map((admin) => ({ userId: admin.id, title: 'Nouvelle candidature familiale', message: `${applicationNumber} · ${children.length} enfant(s) · ${application.parentName}`, type: 'INFO' as const, link: '/admin/admissions' })) }).catch((error) => console.error('[admissions] admin notification failed', error))
+  await prisma.notification.createMany({ data: admins.map((admin) => ({ userId: admin.id, title: 'Nouvelle candidature familiale', message: `${applicationNumber} · ${children.length} enfant(s) · ${application.parentName}`, type: 'INFO' as const, link: '/admin/pre-enrollments?application='+application.id })) }).catch((error) => console.error('[admissions] admin notification failed', error))
   const childLines = children.map((child, index) => `${index + 1}. ${child.lastName} ${child.middleName || ''} ${child.firstName} — ${child.gradeApplying}`).join('\n')
   const text = `Nouvelle candidature KCS ${applicationNumber}\n\nParent: ${application.parentName}\nEmail: ${parent.email}\nTéléphone: ${parent.phone}\nAdresse: ${parent.address}\n\nEnfants (${children.length}):\n${childLines}\n\nNotes: ${notes || 'Aucune'}`
-  const mail = await sendSchoolMail({ to: OFFICIAL_SCHOOL_EMAIL, replyTo: parent.email, subject: `Candidature KCS - ${applicationNumber} - ${children.length} enfant(s)`, text, html: `<h1>Candidature ${escapeHtml(applicationNumber)}</h1><p><strong>Parent :</strong> ${escapeHtml(application.parentName)}</p><p>${escapeHtml(parent.email)} · ${escapeHtml(parent.phone)}</p><h2>Enfants (${children.length})</h2><ol>${children.map((child) => `<li>${escapeHtml(child.lastName)} ${escapeHtml(child.middleName)} ${escapeHtml(child.firstName)} — ${escapeHtml(child.gradeApplying)}</li>`).join('')}</ol>`, attachments: documents.map((file) => ({ filename: file.originalname, content: file.buffer, contentType: file.mimetype })) }).catch(() => ({ sent: false as const, reason: 'SMTP_SEND_FAILED' as const }))
+  const mail = await sendSchoolMail({ to: OFFICIAL_SCHOOL_EMAIL, replyTo: parent.email, subject: `Candidature KCS - ${applicationNumber} - ${children.length} enfant(s)`, text, html: `<h1>Candidature ${escapeHtml(applicationNumber)}</h1><p><strong>Parent :</strong> ${escapeHtml(application.parentName)}</p><p>${escapeHtml(parent.email)} · ${escapeHtml(parent.phone)}</p><h2>Enfants (${children.length})</h2><ol>${children.map((child) => `<li>${escapeHtml(child.lastName)} ${escapeHtml(child.middleName)} ${escapeHtml(child.firstName)} — ${escapeHtml(child.gradeApplying)}</li>`).join('')}</ol>`, attachments: documents.map((file,i) => ({ filename: stored[i].name, content: file.buffer, contentType: stored[i].mime })) }).catch(() => ({ sent: false as const, reason: 'SMTP_SEND_FAILED' as const }))
+  await prisma.auditLog.upsert({where:{id:'admission-delivery-'+application.id},create:{id:'admission-delivery-'+application.id,action:'ADMISSION_SCHOOL_EMAIL',targetType:'AdmissionApplication',targetId:application.id,metadata:mail as unknown as Prisma.InputJsonValue},update:{metadata:mail as unknown as Prisma.InputJsonValue}})
   return success(res, { ...publicApplication(application), emailDelivery: mail, schoolEmail: OFFICIAL_SCHOOL_EMAIL }, 'Family application submitted', 201)
 }))
 
@@ -169,27 +185,33 @@ admissionsRouter.post('/:id/approve', authenticate, requireSuperAdmin(), asyncHa
 admissionsRouter.patch('/:id/status', authenticate, requireRoles('admin', 'staff'), asyncHandler(async (req: import('../middleware/auth.js').AuthenticatedRequest, res) => {
   const payload = z.object({ status: z.enum(['DRAFT', 'SUBMITTED', 'UNDER_REVIEW', 'INTERVIEW_SCHEDULED', 'WAITLISTED', 'REJECTED']), notes: z.string().optional() }).parse({ status: String(req.body.status || '').toUpperCase(), notes: req.body.notes })
   if (req.user!.role === 'staff' && !['UNDER_REVIEW', 'INTERVIEW_SCHEDULED'].includes(payload.status)) throw new ApiError(403, 'Final admission decisions require Super Admin approval')
-  const application = await prisma.admissionApplication.update({ where: { id: getRouteParam(req.params.id) }, data: { status: payload.status, notes: payload.notes } })
+  const actorId=await databaseActorId(req.user!.sub)
+  const application=await prisma.$transaction(async tx=>{const id=getRouteParam(req.params.id);await tx.$queryRaw(Prisma.sql`SELECT id FROM "AdmissionApplication" WHERE id = ${id} FOR UPDATE`);const current=await tx.admissionApplication.findUnique({where:{id}});if(!current)throw new ApiError(404,'Application not found');if(current.provisionedAt||current.provisionedParentId)throw new ApiError(409,'An enrolled family cannot be returned to the application queue / Une famille déjà inscrite ne peut pas revenir dans la file des candidatures');const updated=await tx.admissionApplication.update({where:{id},data:{status:payload.status,notes:payload.notes}});await tx.auditLog.create({data:{actorId,action:'ADMISSION_STATUS_UPDATED',targetType:'AdmissionApplication',targetId:id,metadata:{previousStatus:current.status,status:payload.status,notes:payload.notes??null}}});return updated})
   return success(res, application, 'Application status updated')
 }))
 
 admissionsRouter.delete('/:id', authenticate, requireSuperAdmin(), asyncHandler(async (req:AuthenticatedRequest,res)=>{
   z.object({confirmed:z.literal(true)}).parse(req.body)
   const id=getRouteParam(req.params.id)
+  const discarded:PrivateSubmissionFile[]=[]
   await prisma.$transaction(async tx=>{
     await tx.$queryRaw(Prisma.sql`SELECT id FROM "AdmissionApplication" WHERE id = ${id} FOR UPDATE`)
-    const current=await tx.admissionApplication.findUnique({where:{id}})
+    const current=await tx.admissionApplication.findUnique({where:{id},include:{documents:true}})
     if(!current)return
     if(current.status!=='REJECTED'||current.provisionedAt||current.provisionedParentId)throw new ApiError(409,'Only a rejected application that has never been enrolled may be deleted')
     if (await tx.auditLog.findFirst({ where: { targetType: 'AdmissionApplication', targetId: id, action: 'ADMISSION_TRANSFER_STARTED' }, select: { id: true } })) throw new ApiError(409, 'An enrollment transfer was attempted. Verify the official family before deleting this application.')
     await tx.auditLog.create({data:{actorId:req.user!.sub==='configured-superadmin'?(await tx.user.findUnique({where:{email:env.SUPERADMIN_EMAIL},select:{id:true}}))?.id:req.user!.sub,action:'REJECTED_ADMISSION_DELETED',targetType:'AdmissionApplication',targetId:id,metadata:{applicationNumber:current.applicationNumber,status:current.status,officialAccountsUnchanged:true}}})
+    for(const doc of current.documents){if(doc.url.startsWith('private-admission://'))discarded.push({id:doc.id,name:doc.name,mime:doc.type,size:0,filename:doc.url.slice('private-admission://'.length)})}
     await tx.admissionApplication.delete({where:{id}})
   })
+  await removeSubmissionFiles('admission',discarded)
   return success(res,{id,deleted:true},'Rejected application deleted; official student accounts were not changed')
 }))
 
 admissionsRouter.post('/:id/documents', authenticate, requireRoles('admin'), upload.single('file'), asyncHandler(async (req, res) => {
   if (!req.file) throw new ApiError(400, 'No file uploaded')
-  const document = await prisma.admissionDocument.create({ data: { applicationId: getRouteParam(req.params.id), name: req.file.originalname, type: req.file.mimetype, url: `uploads/admissions/${req.file.originalname}` } })
+  const id=getRouteParam(req.params.id);if(!await prisma.admissionApplication.findUnique({where:{id},select:{id:true}}))throw new ApiError(404,'Application not found')
+  const stored=await storeSubmissionFiles('admission',[req.file]);let document
+  try{document=await prisma.admissionDocument.create({data:{applicationId:id,name:stored[0].name,type:stored[0].mime,url:'private-admission://'+stored[0].filename}})}catch(error){await removeSubmissionFiles('admission',stored);throw error}
   return success(res, document, 'Document uploaded', 201)
 }))

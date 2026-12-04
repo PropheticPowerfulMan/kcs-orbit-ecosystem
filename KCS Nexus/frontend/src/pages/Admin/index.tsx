@@ -1,3 +1,4 @@
+import WebsiteContactInbox from '@/components/admin/WebsiteContactInbox'
 import SummaryIndicators,{indicatorTone} from '@/components/shared/SummaryIndicators'
 import {uiLocale} from '@/utils/uiLocale'
 import RemoteLearningWorkspace from '@/components/shared/RemoteLearningWorkspace'
@@ -3221,7 +3222,7 @@ const AdminSectionView = ({
 
   if (segment === 'attendance' || segment === 'staff-attendance') return <AttendanceManagementPanel />
 
-  if (segment === 'communications') return <ParentCommunicationPanel />
+  if (segment === 'communications') return <div><WebsiteContactInbox/><ParentCommunicationPanel /></div>
 
   if (segment === 'teacher-reports') return <TeacherActivityReportsInbox />
 
