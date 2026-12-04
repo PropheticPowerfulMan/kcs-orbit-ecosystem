@@ -1,3 +1,4 @@
+import {filterAcademicPayload} from '../services/academicVisibility.service.js'
 import {hasNumericGpa} from '../utils/academicGpa.js'
 import {reportCardAttendanceSummaries} from '../services/reportCardAttendanceSnapshot.service.js'
 import { studentReportAverage } from '../services/studentReportAverage.service.js'
@@ -1114,6 +1115,39 @@ studentsRouter.get('/:id', authenticate, asyncHandler(async (req: AuthenticatedR
   })
   if (!student) throw new ApiError(404, 'Student not found')
   return success(res, student)
+}))
+
+studentsRouter.get('/:id/results', authenticate, asyncHandler(async (req: AuthenticatedRequest, res) => {
+  const studentId = getRouteParam(req.params.id)
+  await assertStudentAccess(req, studentId, { requireFinancialClearance: true })
+  const selection = z.object({
+    academicYear: z.string().regex(/^\d{4}-\d{4}$/).refine(value => Number(value.slice(5)) === Number(value.slice(0,4)) + 1),
+    term: z.enum(['Semester 1 · Quarter 1','Semester 1 · Quarter 2','Semester 1','Semester 2 · Quarter 3','Semester 2 · Quarter 4','Semester 2','Annual final']),
+  }).parse(req.query)
+  const student = await prisma.studentProfile.findUnique({ where: {id:studentId}, select: {id:true,studentNumber:true,grade:true,section:true} })
+  if (!student) throw new ApiError(404, 'Student not found')
+  const [grades, reportCards] = await Promise.all([
+    prisma.grade.findMany({where:{studentId,period:{startsWith:selection.academicYear+'::'}},include:{course:true},orderBy:{createdAt:'desc'}}),
+    prisma.reportCard.findMany({where:{studentId,term:{startsWith:selection.academicYear+' · '},publicationStatus:{in:['APPROVED','EMAILED','POSTED_TO_PORTAL']}},orderBy:{updatedAt:'desc'}}),
+  ])
+  const source = { profile:student, grades, reportCards }
+  // Apply student/parent publication policy BEFORE calculating a historical average.
+  const visible = ['student','parent'].includes(req.user!.role)
+    ? await filterAcademicPayload(req.user!.sub, req.user!.role as 'student'|'parent', source) as typeof source
+    : source
+  const matches = (period:string) => {
+    const term = period.includes('::') ? period.split('::')[1] : period.slice(12)
+    return selection.term==='Annual final' || term===selection.term || (!selection.term.includes('Quarter') && term.startsWith(selection.term+' · '))
+  }
+  const summary = studentReportAverage(visible.grades, visible.reportCards.map(card=>({...card,updatedAt:new Date(card.updatedAt)})), selection)
+  if (!hasNumericGpa(student.grade)) summary.gpa=null
+  const selectedGrades = visible.grades.filter(grade=>matches(grade.period))
+  return success(res, {
+    profile:student, ...selection,
+    academicSummary:{...summary,publishedGrades:selectedGrades.length},
+    grades:selectedGrades,
+    reportCards:visible.reportCards.filter(card=>matches(card.term)).map(({academicCorrections,...card})=>card),
+  }, 'Selected academic period loaded')
 }))
 
 studentsRouter.get('/:id/grades', authenticate, asyncHandler(async (req: AuthenticatedRequest, res) => {
