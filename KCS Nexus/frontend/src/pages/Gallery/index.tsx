@@ -5,7 +5,7 @@ import PublicBroadcastGallery from '@/components/shared/PublicBroadcastGallery'
 import SchoolVideoPlayer from '@/components/shared/SchoolVideoPlayer'
 import { useEffect, useMemo, useState, useRef } from 'react'
 import { motion, AnimatePresence, useInView } from 'framer-motion'
-import { Play, X, Camera, Film, Radio, RefreshCw, ChevronRight } from 'lucide-react'
+import { Play, X, Camera, Film, Radio, RefreshCw, ChevronRight, ChevronLeft } from 'lucide-react'
 import { kcsPublicImages } from '@/data/kcsPublicImages'
 import { api,mediaAPI } from '@/services/api'
 
@@ -42,6 +42,7 @@ type GalleryItem = {
   image: string
   subtitle: string
   videoUrl?:string
+  album?: {id:string;title:string;description:string;position:number;count:number}|null
   featured?: boolean
 }
 
@@ -154,8 +155,9 @@ const GalleryPage = () => {
   const selectSection=(value:'photos'|'videos'|'live')=>{setSection(value);requestAnimationFrame(()=>document.getElementById('gallery-sections')?.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'}))}
   const [refreshing,setRefreshing]=useState(false),[loadError,setLoadError]=useState(false)
   const [activeCategory, setActiveCategory] = useState<Category>('All')
+  const [activeAlbum,setActiveAlbum]=useState('all'),touchStart=useRef<number|null>(null)
   const [selectedItem, setSelectedItem] = useState<GalleryItem | null>(null)
-  useEffect(()=>{if(!selectedItem)return;const previous=document.activeElement as HTMLElement|null,overflow=document.body.style.overflow;document.body.style.overflow='hidden';const close=(event:KeyboardEvent)=>{if(event.key==='Escape')setSelectedItem(null)};document.addEventListener('keydown',close);return()=>{document.body.style.overflow=overflow;document.removeEventListener('keydown',close);previous?.focus()}},[selectedItem])
+  useEffect(()=>{if(!selectedItem)return;const previous=document.activeElement as HTMLElement|null,overflow=document.body.style.overflow;document.body.style.overflow='hidden';return()=>{document.body.style.overflow=overflow;previous?.focus()}},[Boolean(selectedItem)])
   const [publishedGallery, setPublishedGallery] = useState<GalleryItem[]>([])
   const [managed,setManaged]=useState<boolean|null>(null)
 
@@ -173,6 +175,7 @@ const GalleryPage = () => {
         .filter((item: any) => String(item.category || '').toLowerCase() === 'gallery')
         .map((item: any) => ({
           id: item.id,
+          album:item.album,
           title: item.title,
           subtitle: item.description || 'A moment from life at Kinshasa Christian School.',
           category: (item.tags || []).map((tag: string) => categories.find((category) => category.toLowerCase() === String(tag).toLowerCase())).find(Boolean) || 'Campus Life',
@@ -193,9 +196,15 @@ const GalleryPage = () => {
   const allGalleryItems = useMemo(() => (managed!==false||publishedGallery.length) ? publishedGallery : galleryItems, [publishedGallery,managed])
 
   const filteredItems = useMemo(() => {
-    return allGalleryItems.filter(item=>item.type==='image'&&(activeCategory==='All'||item.category===activeCategory))
-  }, [activeCategory, allGalleryItems])
+    return allGalleryItems.filter(item=>item.type==='image'&&(activeCategory==='All'||item.category===activeCategory)&&(activeAlbum==='all'||item.album?.id===activeAlbum))
+  }, [activeCategory, activeAlbum, allGalleryItems])
 
+  const albums=useMemo(()=>[...new Map(allGalleryItems.filter(item=>item.album).map(item=>[item.album!.id,item.album!])).values()],[allGalleryItems])
+  const viewerPhotos=selectedItem?.album?allGalleryItems.filter(item=>item.type==='image'&&item.album?.id===selectedItem.album?.id).sort((a,b)=>(a.album?.position??0)-(b.album?.position??0)):filteredItems
+  const viewerIndex=selectedItem?viewerPhotos.findIndex(item=>item.id===selectedItem.id):-1
+  const navigatePhoto=(delta:number)=>{if(!viewerPhotos.length)return;setSelectedItem(viewerPhotos[(Math.max(0,viewerIndex)+delta+viewerPhotos.length)%viewerPhotos.length])}
+  useEffect(()=>{if(!selectedItem)return;const handle=(event:KeyboardEvent)=>{if(event.key==='Escape')setSelectedItem(null);if(selectedItem.type==='image'&&['ArrowLeft','ArrowRight'].includes(event.key)){event.preventDefault();navigatePhoto(event.key==='ArrowRight'?1:-1)}if(event.key==='Tab'){const nodes=Array.from(document.querySelectorAll<HTMLElement>('[data-gallery-viewer] button:not([disabled]),[data-gallery-viewer] a[href]')).filter(node=>node.getClientRects().length),first=nodes[0],last=nodes.at(-1);if(event.shiftKey&&document.activeElement===first){event.preventDefault();last?.focus()}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus()}}};document.addEventListener('keydown',handle);return()=>document.removeEventListener('keydown',handle)},[selectedItem,viewerPhotos])
+  useEffect(()=>{setSelectedItem(current=>current?allGalleryItems.find(item=>item.id===current.id)??null:null)},[allGalleryItems])
   const imageItems = allGalleryItems.filter((item) => item.type === 'image')
   const featuredItems = (imageItems.filter((item) => item.featured).length
     ? imageItems.filter((item) => item.featured)
@@ -292,8 +301,9 @@ const GalleryPage = () => {
               </div>
             </motion.div>
 
+            {albums.length>0&&<label data-gallery-album-filter className="mb-6 flex flex-wrap items-center gap-3 rounded-2xl border border-teal-200 bg-teal-50 p-4 text-sm font-bold dark:border-teal-800 dark:bg-kcs-blue-900"><Camera size={18}/>{tr('Choisir un album','Choose an album')}<select className="min-w-0 flex-1 rounded-xl border border-teal-300 bg-transparent px-3 py-2.5" value={activeAlbum} onChange={e=>{setActiveAlbum(e.target.value);setActiveCategory('All')}}><option value="all">{tr('Toutes les photos','All photographs')}</option>{albums.map(album=><option key={album.id} value={album.id}>{album.title} · {album.count}</option>)}</select></label>}
             <motion.div variants={stagger} className="columns-1 md:columns-2 xl:columns-3 gap-6 space-y-6">
-              {filteredItems.map((item) => (
+              {(activeAlbum==='all'?filteredItems:[...filteredItems].sort((a,b)=>(a.album?.position??0)-(b.album?.position??0))).map((item) => (
                 <motion.button
                   data-site-exclude key={item.id}
                   variants={fadeUp}
@@ -308,7 +318,7 @@ const GalleryPage = () => {
                     <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent opacity-90" />
                     <div className="absolute top-4 left-4 flex items-center gap-2">
                       <span className="px-3 py-1 rounded-full text-xs font-semibold bg-white/15 text-white backdrop-blur-md border border-white/10">
-                        {item.category}
+                        {item.category}{item.album&&' · '+item.album.title}
                       </span>
                       {item.type === 'video' && (
                         <span className="w-9 h-9 rounded-full bg-kcs-gold-500 text-kcs-blue-950 flex items-center justify-center shadow-lg">
@@ -416,10 +426,11 @@ const GalleryPage = () => {
                 onClick={(event) => event.stopPropagation()}
                 className="grid max-h-[calc(100dvh-6rem)] w-full overflow-y-auto rounded-[2rem] border border-white/10 bg-kcs-blue-950 lg:grid-cols-[1.35fr_0.65fr]"
               >
-                <div className="relative min-h-[320px] bg-black">
+                <div className="gallery-viewer-photo relative min-h-[220px] bg-black" onTouchStart={event=>{touchStart.current=event.changedTouches[0]?.clientX??null}} onTouchEnd={event=>{const start=touchStart.current;touchStart.current=null;const x=event.changedTouches[0]?.clientX;if(start===null||x===undefined||selectedItem.type!=='image')return;const delta=x-start;if(Math.abs(delta)>50)navigatePhoto(delta<0?1:-1)}}>
                   {selectedItem.type === 'video'
                     ? <SchoolVideoPlayer url={selectedItem.videoUrl||selectedItem.image} title={selectedItem.title} poster={selectedItem.image}/>
-                    : <img src={selectedItem.image} alt={selectedItem.title} className="h-full w-full object-cover" />}
+                    : <img src={selectedItem.image} alt={selectedItem.title} className="gallery-viewer-full-photo" />}
+                  {selectedItem.type==='image'&&<nav className="gallery-viewer-navigation" aria-label={tr('Parcourir les photos','Browse photographs')}><button type="button" disabled={viewerPhotos.length<2} aria-label={tr('Photo précédente','Previous photograph')} onClick={()=>navigatePhoto(-1)}><ChevronLeft size={21}/></button><span>{viewerIndex+1}/{viewerPhotos.length}{selectedItem.album&&<small>{selectedItem.album.title}</small>}</span><button type="button" disabled={viewerPhotos.length<2} aria-label={tr('Photo suivante','Next photograph')} onClick={()=>navigatePhoto(1)}><ChevronRight size={21}/></button></nav>}
                 </div>
                 <div className="flex flex-col justify-between p-8 text-white">
                   <div>
@@ -429,7 +440,7 @@ const GalleryPage = () => {
                       </span>
                       <span className="inline-flex items-center gap-1.5 text-sm text-kcs-gold-300">
                         {selectedItem.type === 'video' ? <Film size={14} /> : <Camera size={14} />}
-                        {selectedItem.type === 'video' ? 'Video Highlight' : 'Photo Story'}
+                        {selectedItem.type === 'video' ? tr('Vidéo à la une','Video Highlight') : tr('Histoire en photo','Photo Story')}
                       </span>
                     </div>
                     <h3 className="text-3xl font-bold font-display mb-4 leading-tight">{selectedItem.title}</h3>

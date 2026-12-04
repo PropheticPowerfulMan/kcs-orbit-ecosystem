@@ -13,3 +13,10 @@
 
 .public-gallery-page #gallery-statistics .grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
 @media(min-width:1024px){.public-gallery-page #gallery-statistics .grid{grid-template-columns:repeat(4,minmax(0,1fr))!important}}
+
+.gallery-album-draft-grid{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))!important;gap:12px;max-height:440px;overflow-y:auto;overscroll-behavior:contain}.gallery-album-draft-grid img{height:130px;object-fit:cover}.gallery-viewer-photo{display:flex;flex-direction:column;justify-content:center;min-width:0;touch-action:pan-y}.public-gallery-page .gallery-viewer-full-photo,[data-gallery-viewer] img.gallery-viewer-full-photo{display:block;width:100%;height:min(65dvh,680px)!important;max-height:65dvh;object-fit:contain!important}.gallery-viewer-navigation{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;background:#1a3448;color:#edf4f5}.gallery-viewer-navigation button{display:grid;place-items:center;min-height:42px;min-width:42px;border:1px solid #6c8a9b;border-radius:12px;background:#2a4a60;color:#fff}.gallery-viewer-navigation button:disabled{opacity:.4}.gallery-viewer-navigation>span{text-align:center;font-size:13px;font-weight:700}.gallery-viewer-navigation small{display:block;max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:400;font-size:11px;margin-top:3px}@media(max-width:600px){[data-gallery-viewer] img.gallery-viewer-full-photo{height:48dvh!important;max-height:48dvh}.gallery-viewer-navigation{padding:10px}}
+
+.public-gallery-page [data-gallery-album-filter] select,.public-gallery-page [data-gallery-album-filter] option{background:#eaf0e9;color:#204654}.dark .public-gallery-page [data-gallery-album-filter] select,.dark .public-gallery-page [data-gallery-album-filter] option{background:#233f51;color:#eef5f7}
+
+[data-gallery-viewer]{background:rgba(8,24,38,.94)!important}
+[data-gallery-viewer]>div>button{background:#254459!important;color:#f4f8fa!important;border-color:#829eac!important}

@@ -1,3 +1,5 @@
+import {useUIStore} from '@/store/uiStore'
+import {Paperclip,X} from 'lucide-react'
 import {kcsPublicImages} from '@/data/kcsPublicImages'
 import { useState, useRef } from 'react'
 import { motion, useInView } from 'framer-motion'
@@ -47,6 +49,9 @@ const buildContactMailtoHref = (values: ContactFormValues) => {
 }
 
 const ContactPage = () => {
+  const language=useUIStore(s=>s.language),tr=(fr:string,en:string)=>language==='fr'?fr:en
+  const [attachments,setAttachments]=useState<File[]>([]),[submitError,setSubmitError]=useState(''),[reference,setReference]=useState('')
+  const receipt=useRef({signature:'',key:''})
   const [submitted, setSubmitted] = useState(false)
   const [manualEmailHref, setManualEmailHref] = useState('')
   const [sending, setSending] = useState(false)
@@ -62,22 +67,17 @@ const ContactPage = () => {
   })
 
   const onSubmit = async (values: ContactFormValues) => {
-    setSending(true)
-    setManualEmailHref('')
-    try {
-      const response = await contactAPI.send(values)
-      if (!response.data?.data?.emailDelivery?.sent) {
-        setManualEmailHref(buildContactMailtoHref(values))
-      }
-      setSubmitted(true)
-      form.reset()
-    } catch {
-      setManualEmailHref(buildContactMailtoHref(values))
-      setSubmitted(true)
-      form.reset()
-    } finally {
-      setSending(false)
-    }
+    if(attachments.length>3||attachments.some(f=>f.size>10*1024*1024)||attachments.reduce((sum,f)=>sum+f.size,0)>12*1024*1024){setSubmitError(tr('Maximum 3 fichiers, 10 Mo chacun et 12 Mo au total.','Up to 3 files, 10 MB each and 12 MB in total.'));return}
+    setSending(true);setSubmitError('');setManualEmailHref('');setSubmitted(false)
+    const signature=JSON.stringify([values,attachments.map(f=>[f.name,f.size,f.lastModified])]);if(receipt.current.signature!==signature)receipt.current={signature,key:crypto.randomUUID()}
+    const data=new FormData();for(const[k,v]of Object.entries(values))data.append(k,v||'');data.append('requestId',receipt.current.key);attachments.forEach(file=>data.append('attachments',file))
+    try{
+      const response=await contactAPI.send(data)
+      if(!response.data?.data?.message?.id)throw new Error('Invalid receipt')
+      setReference(response.data.data.reference);if(!response.data.data.emailDelivery?.sent)setManualEmailHref(buildContactMailtoHref(values))
+      setSubmitted(true);form.reset();setAttachments([]);receipt.current={signature:'',key:''}
+    }catch{setSubmitError(tr('L’envoi n’a pas été confirmé. Vos informations et pièces jointes sont conservées ; réessayez.','Sending was not confirmed. Your information and attachments are retained; please retry.'))}
+    finally{setSending(false)}
   }
 
   return (
@@ -152,8 +152,8 @@ const ContactPage = () => {
                 <div className="mb-6 flex items-start gap-3 rounded-2xl border border-green-200 bg-green-50 p-4 text-green-800 dark:border-green-900/40 dark:bg-green-900/20 dark:text-green-300">
                   <CheckCircle2 size={18} className="mt-0.5 flex-shrink-0" />
                   <div>
-                    <p className="font-semibold">Message sent</p>
-                    <p className="text-sm">Our team will get back to you shortly.</p>
+                    <p className="font-semibold">{tr('Message reçu par KCS','Message received by KCS')}</p>
+                    <p className="text-sm">{tr('Notre équipe peut consulter votre message et ses pièces jointes.','Our team can review your message and its attachments.')}<br/><strong>{reference}</strong></p>
                     {manualEmailHref && (
                       <a href={manualEmailHref} className="mt-2 inline-flex text-sm font-bold underline">
                         Open email backup
@@ -192,7 +192,9 @@ const ContactPage = () => {
                   <textarea {...form.register('message')} className="input-kcs min-h-[160px] resize-y" placeholder="Tell us more about your request..." />
                   {form.formState.errors.message && <p className="mt-1 text-xs text-red-500">{form.formState.errors.message.message}</p>}
                 </div>
-                <button type="submit" disabled={sending} className="btn-gold inline-flex w-full items-center justify-center gap-2 disabled:opacity-60 sm:w-auto">
+                <fieldset disabled={sending} className="rounded-2xl border border-sky-200 bg-sky-50/60 p-4 dark:border-sky-700 dark:bg-kcs-blue-900/40" data-contact-attachments><legend className="px-2 text-sm font-bold"><Paperclip size={16} className="mr-1 inline"/>{tr('Pièces jointes (facultatif)','Attachments (optional)')}</legend><p className="text-xs text-slate-600 dark:text-slate-300">{tr('Document ou photo : PDF, DOCX, XLSX, PPTX, TXT, JPG, PNG ou WebP. Maximum 3 fichiers, 10 Mo chacun et 12 Mo au total.','Document or photograph: PDF, DOCX, XLSX, PPTX, TXT, JPG, PNG or WebP. Up to 3 files, 10 MB each and 12 MB in total.')}</p><input type="file" multiple accept=".pdf,.docx,.xlsx,.pptx,.txt,.jpg,.jpeg,.png,.webp" aria-label={tr('Joindre un document ou une photo au message','Attach a document or photograph to your message')} className="mt-3 block w-full min-w-0 text-xs" onChange={e=>{const next=[...attachments,...Array.from(e.target.files||[])];e.currentTarget.value='';if(next.length>3||next.some(f=>f.size>10*1024*1024)||next.reduce((n,f)=>n+f.size,0)>12*1024*1024){setSubmitError(tr('La sélection dépasse les limites indiquées.','The selection exceeds the stated limits.'));return}setSubmitError('');setAttachments(next)}}/><ul className="mt-3 space-y-2">{attachments.map((file,i)=><li key={file.name+'-'+i} className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-sky-200 p-2 text-xs dark:border-sky-700"><span className="min-w-0 break-all">{file.name} · {Math.ceil(file.size/1024)} KB</span><button type="button" aria-label={tr('Retirer ','Remove ')+file.name} className="shrink-0 rounded-lg border border-rose-300 p-2 text-rose-700 dark:text-rose-200" onClick={()=>setAttachments(all=>all.filter((_,n)=>n!==i))}><X size={15}/></button></li>)}</ul></fieldset>
+                {submitError&&<p role="alert" className="rounded-xl border border-rose-300 bg-rose-50 p-3 text-sm text-rose-800 dark:bg-rose-950 dark:text-rose-100">{submitError}</p>}
+                <button type="submit" data-kcs-no-processing="true" disabled={sending} className="btn-gold inline-flex w-full items-center justify-center gap-2 disabled:opacity-60 sm:w-auto">
                   <Send size={16} /> {sending ? 'Sending...' : 'Send Message'}
                 </button>
               </form>

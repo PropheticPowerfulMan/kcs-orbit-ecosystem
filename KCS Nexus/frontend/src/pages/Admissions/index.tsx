@@ -1,3 +1,4 @@
+import AdmissionReceiptDialog from '@/components/shared/AdmissionReceiptDialog'
 import {kcsPublicImages} from '@/data/kcsPublicImages'
 import DateSelect from '@/components/shared/DateSelect'
 import { Link } from 'react-router-dom'
@@ -254,6 +255,9 @@ const AdmissionsPage = () => {
   const [submitWarning, setSubmitWarning] = useState('')
   const [applicationId, setApplicationId] = useState('')
   const [manualEmailHref, setManualEmailHref] = useState('')
+  const [receipt,setReceipt]=useState<any>(null),[receiptOpen,setReceiptOpen]=useState(false)
+  const request=useRef({signature:'',key:''})
+  const tr=(fr:string,en:string)=>i18n.language.startsWith('fr')?fr:en
 
   const stepIdx = STEPS.indexOf(activeStep)
 
@@ -292,7 +296,7 @@ const AdmissionsPage = () => {
         setApplicationId(applicationNumber)
         setSubmitWarning('Application sent to the school email. Uploaded file names were included; large documents should also be sent directly to the admissions office if requested.')
         setManualEmailHref(buildAdmissionMailtoHref(applicationNumber, studentData, parentData, notes, documents))
-        setSubmitted(true)
+        setReceipt({applicationNumber,parentName:composeIdentity(parentData),parentEmail:parentData.email,parentPhone:parentData.phone,submittedAt:new Date().toISOString(),children:studentsData,documents:[]});setReceiptOpen(true);setSubmitted(true)
         return
       }
 
@@ -325,39 +329,14 @@ const AdmissionsPage = () => {
         if (file) formData.append('documents', file)
       })
 
-      const response = await admissionsAPI.create(formData)
-      const savedApplicationNumber = response.data?.data?.applicationNumber || applicationNumber
-      const emailSent = response.data?.data?.emailDelivery?.sent
-
-      if (!emailSent) {
-        try {
-          await sendAdmissionFallbackEmail(savedApplicationNumber, studentData, parentData, notes, documents)
-          setSubmitWarning('Application saved. The school mail server needs SMTP configuration, so a backup email notification was sent to the school address.')
-        } catch (fallbackError) {
-          console.error('Admission backup email failed after API submission:', fallbackError)
-          setSubmitWarning(`Application saved successfully, but the email notification could not be sent automatically. Please contact the school at ${SCHOOL_ADMISSIONS_EMAIL} with your application number.`)
-          setManualEmailHref(buildAdmissionMailtoHref(savedApplicationNumber, studentData, parentData, notes, documents))
-        }
-      }
-
-      saveApplicationForAdmin(savedApplicationNumber, studentData, parentData, notes, documents)
-      setApplicationId(savedApplicationNumber)
-      setSubmitted(true)
-    } catch (error) {
-      const fallbackApplicationNumber = `KCS-${Date.now().toString().slice(-6)}`
-
-      try {
-        await sendAdmissionFallbackEmail(fallbackApplicationNumber, studentData, parentData, notes, documents)
-        saveApplicationForAdmin(fallbackApplicationNumber, studentData, parentData, notes, documents)
-        setApplicationId(fallbackApplicationNumber)
-        setSubmitWarning('The live admissions API was unavailable, so the application was sent directly to the school email using the backup channel.')
-        setManualEmailHref(buildAdmissionMailtoHref(fallbackApplicationNumber, studentData, parentData, notes, documents))
-        setSubmitted(true)
-      } catch {
-        console.error('Admission submission failed:', error)
-        setManualEmailHref(buildAdmissionMailtoHref(fallbackApplicationNumber, studentData, parentData, notes, documents))
-        setSubmitError(`We could not send the application automatically. Please email the school directly at ${SCHOOL_ADMISSIONS_EMAIL} or try again in a few minutes.`)
-      }
+      const signature=JSON.stringify([studentsData,parentData,notes,Object.values(documents).map(f=>f?[f.name,f.size,f.lastModified]:null),studentPhotos.map(f=>f?[f.name,f.size,f.lastModified]:null),parentPhoto?[parentPhoto.name,parentPhoto.size,parentPhoto.lastModified]:null]);if(request.current.signature!==signature)request.current={signature,key:crypto.randomUUID()};formData.append('requestId',request.current.key)
+      const response = await admissionsAPI.create(formData,{silent:true})
+      const saved=response.data?.data
+      if(!saved?.id||!saved?.applicationNumber)throw new Error('A server receipt is required')
+      setReceipt(saved);setApplicationId(saved.applicationNumber);setReceiptOpen(true);setSubmitted(true)
+      if(!saved.emailDelivery?.sent)setSubmitWarning(tr('Le dossier et ses pièces sont enregistrés dans KCS. La notification par e-mail à l’école reste à vérifier.','The application and attachments are saved in KCS. The school email notification still needs verification.'))
+    } catch {
+      setSubmitError(tr('Le dépôt n’a pas été confirmé par le serveur. Vos informations sont conservées. Réessayez avec ce formulaire ; une même demande confirmée ne sera pas créée deux fois.','The server has not confirmed submission. Your information is retained. Retry this form; the same confirmed request will not be created twice.'))
     } finally {
       setSubmitting(false)
     }
@@ -485,35 +464,7 @@ const AdmissionsPage = () => {
             </div>
 
             {submitted ? (
-              <motion.div
-                initial={{ opacity: 0, scale: 0.95 }}
-                animate={{ opacity: 1, scale: 1 }}
-                className="bg-white dark:bg-kcs-blue-900/50 rounded-2xl p-10 text-center border border-gray-100 dark:border-kcs-blue-800 shadow-kcs"
-              >
-                <div className="w-20 h-20 bg-green-100 dark:bg-green-900/30 rounded-full flex items-center justify-center mx-auto mb-5">
-                  <CheckCircle2 size={40} className="text-green-600" />
-                </div>
-                <h3 className="text-2xl font-bold font-display text-kcs-blue-900 dark:text-white mb-2">Application Submitted!</h3>
-                <p className="text-gray-500 dark:text-gray-400 mb-4">Thank you for applying to KCS. We will be in touch within 5–10 business days.</p>
-                <div className="inline-block bg-kcs-blue-50 dark:bg-kcs-blue-900/30 rounded-xl px-6 py-3 border border-kcs-blue-100 dark:border-kcs-blue-800">
-                  <p className="text-xs text-gray-500 dark:text-gray-400">Your Application ID</p>
-                  <p className="text-2xl font-bold text-kcs-blue-700 dark:text-kcs-blue-300 tracking-wider">{applicationId}</p>
-                </div>
-                <p className="text-xs text-gray-400 mt-4">Save this ID to track your application status.</p>
-                {submitWarning && (
-                  <p className="mx-auto mt-4 max-w-xl rounded-xl border border-yellow-200 bg-yellow-50 px-4 py-3 text-sm text-yellow-800 dark:border-yellow-900/40 dark:bg-yellow-900/20 dark:text-yellow-200">
-                    {submitWarning}
-                  </p>
-                )}
-                {manualEmailHref && (
-                  <a
-                    href={manualEmailHref}
-                    className="mt-4 inline-flex items-center justify-center rounded-xl bg-kcs-blue-700 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-kcs-blue-800"
-                  >
-                    Open email manually
-                  </a>
-                )}
-              </motion.div>
+              <section className="rounded-2xl border border-emerald-300 bg-emerald-50 p-6 text-center text-emerald-900 dark:border-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-100" data-admission-submission-summary><CheckCircle2 size={35} className="mx-auto mb-3"/><h3 className="text-xl font-bold">{tr('Votre candidature a été reçue','Your application has been received')}</h3><p className="mt-3 break-all font-bold">{applicationId}</p><button type="button" className="btn-primary mt-5" onClick={()=>setReceiptOpen(true)}>{tr('Consulter le reçu détaillé','View detailed receipt')}</button></section>
             ) : (
               <div className="bg-white dark:bg-kcs-blue-900/50 rounded-2xl border border-gray-100 dark:border-kcs-blue-800 shadow-kcs overflow-hidden">
                 {/* Step Progress */}
@@ -602,7 +553,7 @@ const AdmissionsPage = () => {
                           </div>
                         </div>
                         <div className="flex justify-end pt-2">
-                          <button type="submit" className="btn-primary flex items-center gap-2">
+                          <button type="submit" data-kcs-no-processing="true" className="btn-primary flex items-center gap-2">
                             Next: Parent Info <ChevronRight size={16} />
                           </button>
                         </div>
@@ -664,10 +615,10 @@ const AdmissionsPage = () => {
                           </div>
                         </div>
                         <div className="flex justify-between pt-2">
-                          <button type="button" onClick={() => setActiveStep('Student')} className="btn-primary bg-gray-100 dark:bg-kcs-blue-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200">
+                          <button type="button" data-kcs-no-processing="true" onClick={() => setActiveStep('Student')} className="btn-primary bg-gray-100 dark:bg-kcs-blue-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200">
                             Back
                           </button>
-                          <button type="submit" className="btn-primary flex items-center gap-2">
+                          <button type="submit" data-kcs-no-processing="true" className="btn-primary flex items-center gap-2">
                             Next: Documents <ChevronRight size={16} />
                           </button>
                         </div>
@@ -715,10 +666,10 @@ const AdmissionsPage = () => {
                         </div>
                         <p className="text-xs text-gray-400 mt-3">* Documents can also be submitted in person at the KCS Admissions Office.</p>
                         <div className="flex justify-between pt-6">
-                          <button onClick={() => setActiveStep('Parent')} className="btn-primary bg-gray-100 dark:bg-kcs-blue-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200">
+                          <button data-kcs-no-processing="true" onClick={() => setActiveStep('Parent')} className="btn-primary bg-gray-100 dark:bg-kcs-blue-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200">
                             Back
                           </button>
-                          <button onClick={() => setActiveStep('Review')} className="btn-primary flex items-center gap-2">
+                          <button data-kcs-no-processing="true" onClick={() => setActiveStep('Review')} className="btn-primary flex items-center gap-2">
                             Review Application <ChevronRight size={16} />
                           </button>
                         </div>
@@ -733,7 +684,7 @@ const AdmissionsPage = () => {
                           <div className="space-y-3">
                             <div className="flex items-center justify-between gap-3">
                               <h4 className="font-semibold text-sm text-kcs-blue-900 dark:text-white flex items-center gap-2"><User size={14} /> Children ({studentsData.length})</h4>
-                              <button type="button" onClick={() => setActiveStep('Student')} className="text-xs font-bold text-kcs-blue-600 hover:underline">+ Add another child</button>
+                              <button type="button" data-kcs-no-processing="true" onClick={() => setActiveStep('Student')} className="text-xs font-bold text-kcs-blue-600 hover:underline">+ Add another child</button>
                             </div>
                             {studentsData.map((student, index) => (
                               <div key={`${student.firstName}-${index}`} className="p-4 rounded-xl bg-gray-50 dark:bg-kcs-blue-800/30 border border-gray-100 dark:border-kcs-blue-800">
@@ -780,7 +731,7 @@ const AdmissionsPage = () => {
                           </a>
                         )}
                         <div className="flex justify-between">
-                          <button onClick={() => setActiveStep('Documents')} className="btn-primary bg-gray-100 dark:bg-kcs-blue-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200">
+                          <button data-kcs-no-processing="true" onClick={() => setActiveStep('Documents')} className="btn-primary bg-gray-100 dark:bg-kcs-blue-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200">
                             Back
                           </button>
                           <button onClick={handleFinalSubmit} disabled={submitting} className="btn-gold flex items-center gap-2 disabled:opacity-60">
@@ -796,6 +747,7 @@ const AdmissionsPage = () => {
           </div>
         </div>
       </section>
+      <AdmissionReceiptDialog open={receiptOpen} onClose={()=>setReceiptOpen(false)} receipt={receipt} childrenData={studentsData} parent={parentData} warning={submitWarning}/>
     </div>
   )
 }

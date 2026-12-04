@@ -81,7 +81,7 @@ app.use(express.urlencoded({ extended: true }))
 app.use(morgan(env.NODE_ENV === 'production' ? 'combined' : 'dev'))
 // Approved election profiles are rendered on the school's separate election origin.
 app.use('/api/uploads/elections',(_req,res,next)=>{res.setHeader('Cross-Origin-Resource-Policy','cross-origin');next()})
-app.use('/api/uploads', (req,res,next)=>{const status=privateSyllabusUploadStatus(req.path);if(status)return res.status(status).json({success:false,message:'File unavailable'});return next()})
+app.use('/api/uploads', (req,res,next)=>{let uploadPath=req.path;try{uploadPath=decodeURIComponent(uploadPath)}catch{return res.status(404).json({success:false,message:'File unavailable'})}if(uploadPath.split('/').some(segment=>segment.startsWith('.')))return res.status(404).json({success:false,message:'File unavailable'});const status=privateSyllabusUploadStatus(req.path);if(status)return res.status(status).json({success:false,message:'File unavailable'});return next()})
 app.use('/api/uploads', express.static(uploadRoot, { immutable: true, maxAge: '7d', fallthrough: true }), notFoundHandler)
 
 app.get('/health', (_req, res) => {

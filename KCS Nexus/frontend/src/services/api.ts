@@ -429,8 +429,8 @@ export const admissionsAPI = {
   getAll: (params?: object) => api.get('/admissions', { params }),
   getById: (id: string) => api.get(`/admissions/${id}`),
   getByNumber: (number: string) => api.get(`/admissions/track/${number}`),
-  create: (data: object | FormData) =>
-    api.post('/admissions', data),
+  create: (data: object | FormData, options?: {silent?:boolean}) =>
+    api.post('/admissions', data, {headers:{...(data instanceof FormData?{'Content-Type':'multipart/form-data'}:{}),...(options?.silent?{'x-silent-feedback':'true'}:{})},timeout:90000}),
   updateStatus: (id: string, status: string, notes?: string) =>
     api.patch(`/admissions/${id}/status`, { status, notes }),
   deleteRejected: (id: string) => api.delete('/admissions/' + encodeURIComponent(id), { data: { confirmed: true }, timeout: 20000 }),
@@ -448,16 +448,18 @@ export const mediaAPI = {
   update: (id:string,data:object) => api.put(`/media/${encodeURIComponent(id)}`,data),
   getAll: (params?: object) => api.get('/media', { params }),
   getCategories: () => api.get('/media/categories'),
-  upload: async(formData: FormData,onProgress?:(percent:number)=>void) => {
+  upload: async(formData: FormData,onProgress?:(percent:number)=>void,options?:{silent?:boolean}) => {
     await mediaUploadPreflight(formData)
-    return api.post('/media/uploads/file',formData,{headers:{'Content-Type':'multipart/form-data'},timeout:3600000,onUploadProgress:event=>{if(event.total)onProgress?.(Math.min(99,Math.round(100*event.loaded/event.total)))}})
+    return api.post('/media/uploads/file',formData,{headers:{'Content-Type':'multipart/form-data',...(options?.silent?{'x-silent-feedback':'true'}:{})},timeout:3600000,onUploadProgress:event=>{if(event.total)onProgress?.(Math.min(99,Math.round(100*event.loaded/event.total)))}})
   },
   delete: (id: string) => api.delete(`/media/${id}`),
 }
 
 // --- Contact API ---
 export const contactAPI = {
-  send: (data: object) => api.post('/contact', data),
+  send: (data: object | FormData) => api.post('/contact', data, {headers:{...(data instanceof FormData?{'Content-Type':'multipart/form-data'}:{}),'x-silent-feedback':'true'},timeout:90000}),
+  getAll: (params?:object) => api.get('/contact',{params}),
+  getById: (id:string) => api.get('/contact/'+encodeURIComponent(id)),
 }
 
 // --- Notifications API ---
