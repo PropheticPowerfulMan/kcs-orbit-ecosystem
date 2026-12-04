@@ -45,7 +45,7 @@ export async function lessonWritable(a:RemoteActor,lesson:{academicYear:string;t
 export async function classroomToken(a:RemoteActor,id:string){
  const {lesson,manages}=await lessonAccess(a,id)
  if(a.role==='PARENT'&&!a.teacherProfile&&!a.academic)throw new ApiError(403,'Parents follow resources and schedules; video access is for enrolled learners / Accès vidéo réservé aux élèves inscrits')
- if(!(await remoteSettings()).enabled)throw new ApiError(409,'Remote learning is not activated / Enseignement à distance non activé')
+ if(!videoConfigured())throw new ApiError(503,'KCS video is not configured yet / La vidéo KCS n’est pas encore configurée')
  if(lesson.blockedUserIds.includes(a.id))throw new ApiError(403,'Removed from this class / Accès à ce cours retiré')
  if(lesson.status!=='LIVE'||Date.now()>lesson.endsAt.getTime()+15*60000)throw new ApiError(409,'This class is not live / Ce cours n’est pas en direct')
  await lessonWritable(a,lesson)
@@ -89,5 +89,5 @@ export async function authorizeMedia(token:string){
  await assertAccountAccess(user.id)
  const leadership=user.role==='ADMIN'&&user.email.toLowerCase()===(process.env.SUPERADMIN_EMAIL||'').toLowerCase()||user.permissions.some(p=>['nexus:principal-workspace','nexus:senior-teacher-workspace'].includes(p))||lesson.ownerId===user.id
  if(!leadership&&!lesson.course?.enrollments.length)throw new ApiError(403,'Classroom enrollment required')
- if(!(await remoteSettings()).enabled)throw new ApiError(403,'Remote learning disabled')
+ // A live, authorized class is controlled by its organizer, independently of the schoolwide continuity notice.
 }

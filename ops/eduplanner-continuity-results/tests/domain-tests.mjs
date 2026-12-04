@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';import {writeFileSync}from'node:fs';import {studentReportAverage}from'/workspace/KCS Nexus/backend/dist/services/studentReportAverage.service.js';
+const results=[],check=(name,fn)=>{fn();results.push({name,passed:true})},sel=(academicYear,term)=>({academicYear,term}),term=q=>`Semester ${q<3?1:2} · Quarter ${q}`;
+const g=(courseId,year,q,percentage,credits=1)=>({studentId:'s',courseId,period:`${year}::${term(q)}::APPROVED`,percentage,createdAt:new Date('2026-11-01'),course:{credits}});
+const rows=[g('math','2026-2027',1,100,2),g('history','2026-2027',1,40),g('math','2026-2027',2,80,2),g('history','2026-2027',2,60),g('math','2025-2026',1,20,2)];
+check('Quarter one uses credit-weighted official course results',()=>assert.equal(studentReportAverage(rows,[],sel('2026-2027',term(1))).average,80));
+check('Quarter two remains separate',()=>assert.equal(studentReportAverage(rows,[],sel('2026-2027',term(2))).average,73.33));
+for(const t of ['Semester 1','Annual final'])check(t+' includes only represented quarters',()=>assert.equal(studentReportAverage(rows,[],sel('2026-2027',t)).average,76.67));
+check('Historical school year never borrows current results',()=>assert.equal(studentReportAverage(rows,[],sel('2025-2026','Annual final')).average,20));
+check('An empty selected school year stays empty',()=>assert.equal(studentReportAverage(rows,[],sel('2049-2050','Annual final')).average,null));
+check('An empty quarter stays empty',()=>assert.equal(studentReportAverage(rows,[],sel('2026-2027',term(4))).average,null));
+const card={term:'2026-2027 · '+term(1),average:81,publicationStatus:'POSTED_TO_PORTAL',updatedAt:new Date('2026-12-04')};
+check('Published card value takes priority within its period',()=>assert.equal(studentReportAverage(rows,[card],sel('2026-2027',term(1))).average,81));
+check('A recently updated different card cannot override selected quarter',()=>assert.equal(studentReportAverage(rows,[card],sel('2026-2027',term(2))).average,73.33));
+check('Hidden subjects remain excluded',()=>assert.equal(studentReportAverage(rows,[{...card,publicationStatus:'DRAFT',academicCorrections:{hiddenCourseIds:['history']}}],sel('2026-2027',term(1))).average,100));
+check('Single completed quarter is not divided by four',()=>assert.equal(studentReportAverage([rows[0]],[],sel('2026-2027','Annual final')).average,100));
+check('Default summary keeps the latest academic year',()=>assert.equal(studentReportAverage(rows,[]).academicYear,'2026-2027'));
+writeFileSync('/qa/domain-test-results.json',JSON.stringify({status:'PASS',results},null,2));console.log('DOMAIN_PASS',results.length);

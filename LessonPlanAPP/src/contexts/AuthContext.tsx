@@ -26,7 +26,7 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
-  const [users, setUsers] = useState(() => profilePhotoService.applyAll(mockAuthService.listUsers()));
+  const [users, setUsers] = useState<UserProfile[]>(() => cloudAuthService.enabled ? [] : profilePhotoService.applyAll(mockAuthService.listUsers()));
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(cloudAuthService.enabled);
   const authMode: AuthMode = cloudAuthService.enabled ? "cloud" : "local";
@@ -40,6 +40,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     let mounted = true;
     const load = async () => {
+      if (cloudAuthService.configurationError) {
+        setUsers([]); setCurrentUser(null); setLoading(false);
+        return;
+      }
       if (!cloudAuthService.enabled) {
         mockAuthService.signOut();
         return;

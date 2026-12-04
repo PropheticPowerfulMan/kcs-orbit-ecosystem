@@ -45,7 +45,12 @@ const hasUsableCloudConfig = Boolean(
   !configuredSupabaseUrl.includes("your-project-ref") &&
   !supabaseAnonKey.includes("your-supabase-anon-public-key")
 );
-const enabled = hasUsableCloudConfig;
+// The VPS build is always institutional: configuration errors must never enable demo accounts.
+const required = import.meta.env.MODE === "vps";
+const configurationError = required && !hasUsableCloudConfig
+  ? "Eduplanner institutional sign-in is not configured. / La connexion institutionnelle Eduplanner n’est pas configurée."
+  : "";
+const enabled = hasUsableCloudConfig || required;
 const supabaseUrl = (configuredSupabaseUrl || "").replace(/\/rest\/v1\/?$/, "").replace(/\/$/, "");
 
 const authUrl = (path: string) => `${supabaseUrl}/auth/v1/${path}`;
@@ -59,6 +64,7 @@ const baseHeaders = (token = supabaseAnonKey) => ({
 });
 
 const request = async <T>(url: string, options: RequestInit = {}) => {
+  if (configurationError) throw new Error(configurationError);
   const response = await fetch(url, {
     ...options,
     headers: {
@@ -169,8 +175,8 @@ const getPublicAppLoginUrl = (temporaryPassword?: string) => {
 let refreshing:Promise<string>|null=null;
 export const cloudAuthService = {
   enabled,
-  required: false,
-  configurationError: "",
+  required,
+  configurationError,
   getSessionUserId() { return readSession()?.userId || ""; },
   getAccessToken() {
     const session = readSession();
@@ -206,6 +212,7 @@ export const cloudAuthService = {
   },
   clearSession,
   async signInWithTicket(ticket: string) {
+    if (configurationError) throw new Error(configurationError);
     if (!configuredFederatedSsoUrl) throw new Error("Institutional single sign-on is not configured.");
     const response = await fetch(configuredFederatedSsoUrl, {
       method: "POST",
@@ -238,6 +245,7 @@ export const cloudAuthService = {
     }
   },
   async signIn(identifier: string, password: string) {
+    if (configurationError) throw new Error(configurationError);
     const normalizedIdentifier = identifier.trim();
     let session: SupabaseSession | null = null;
     let federationError: Error | null = null;

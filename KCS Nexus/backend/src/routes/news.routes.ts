@@ -1,3 +1,4 @@
+import {newsAlbumSchema,saveNewsAlbum,attachNewsAlbums} from '../utils/newsAlbum.js'
 import multer from 'multer'
 import {MAX_NEWS_ATTACHMENT_BYTES,registerNewsDocument,saveNewsAttachments,attachNewsDocuments,publishedNewsDocument} from '../utils/newsAttachments.js'
 import { publicMediaUrl } from '../utils/mediaUpload.js'
@@ -17,6 +18,7 @@ const newsSchema = z.object({
   category: z.enum(['NEWS', 'EVENT', 'ANNOUNCEMENT', 'ACHIEVEMENT', 'SPORTS', 'ARTS']),
   coverImage: z.string().trim().refine((value) => /^https?:\/\//i.test(value) || /\/uploads\/media\//i.test(value) || /^\/images\/kcs\/[a-z0-9._-]+$/i.test(value), 'Cover image must be an HTTPS URL, an uploaded KCS media path or a school website image').nullable().optional(),
   tags: z.array(z.string()).default([]),
+  photos:newsAlbumSchema.optional(),
   attachmentIds:z.array(z.string().uuid()).max(8).optional(),
 })
 
@@ -30,7 +32,7 @@ newsRouter.get('/', asyncHandler(async (_req, res) => {
     orderBy: { publishedAt: 'desc' },
     include: { author: { select: { id: true, firstName: true, middleName: true, lastName: true } } },
   })
-  return success(res, await attachNewsDocuments(posts.map(post => ({ ...post, coverImage: post.coverImage ? publicMediaUrl(post.coverImage) : post.coverImage }))))
+  return success(res, await attachNewsAlbums(await attachNewsDocuments(posts.map(post => ({ ...post, coverImage: post.coverImage ? publicMediaUrl(post.coverImage) : post.coverImage })))))
 }))
 
 newsRouter.get('/slug/:slug', asyncHandler(async (req, res) => {
@@ -40,22 +42,22 @@ newsRouter.get('/slug/:slug', asyncHandler(async (req, res) => {
     include: { author: { select: { id: true, firstName: true, middleName: true, lastName: true } } },
   })
   if (!post) throw new ApiError(404, 'Post not found')
-  return success(res, (await attachNewsDocuments([{ ...post, coverImage: post.coverImage ? publicMediaUrl(post.coverImage) : post.coverImage }]))[0])
+  return success(res, (await attachNewsAlbums(await attachNewsDocuments([{ ...post, coverImage: post.coverImage ? publicMediaUrl(post.coverImage) : post.coverImage }])))[0])
 }))
 
 newsRouter.get('/:id', asyncHandler(async (req, res) => {
   const postId = getRouteParam(req.params.id)
   const post = await prisma.newsPost.findUnique({ where: { id: postId }, include: { author: { select: { id: true, firstName: true, middleName: true, lastName: true } } } })
   if (!post) throw new ApiError(404, 'Post not found')
-  return success(res, (await attachNewsDocuments([{ ...post, coverImage: post.coverImage ? publicMediaUrl(post.coverImage) : post.coverImage }]))[0])
+  return success(res, (await attachNewsAlbums(await attachNewsDocuments([{ ...post, coverImage: post.coverImage ? publicMediaUrl(post.coverImage) : post.coverImage }])))[0])
 }))
 
 newsRouter.post('/', authenticate, requireWebsiteEditor(), asyncHandler(async (req: AuthenticatedRequest, res) => {
   const payload = newsSchema.parse(req.body)
   const conflict = await prisma.newsPost.findUnique({ where: { slug: payload.slug }, select: { id: true } })
   if (conflict) throw new ApiError(409, 'An article already uses this title. Choose a distinct title.')
-  const {attachmentIds=[],...fields}=payload,actorId=await databaseActorId(req.user!.sub)
-  const post=await prisma.$transaction(async tx=>{const created=await tx.newsPost.create({data:{...fields,authorId:actorId}});await saveNewsAttachments(tx,created.id,attachmentIds,actorId);return created})
+  const {attachmentIds=[],photos=[],...fields}=payload,actorId=await databaseActorId(req.user!.sub)
+  const post=await prisma.$transaction(async tx=>{const created=await tx.newsPost.create({data:{...fields,authorId:actorId}});await saveNewsAttachments(tx,created.id,attachmentIds,actorId);await saveNewsAlbum(tx,created.id,photos,actorId);return created})
   return success(res, post, 'Post created', 201)
 }))
 
@@ -64,8 +66,8 @@ newsRouter.put('/:id', authenticate, requireWebsiteEditor(), asyncHandler(async 
   const payload = newsSchema.partial().parse(req.body)
   const current = await prisma.newsPost.findUnique({ where: { id: postId }, select: { id: true } })
   if (!current) throw new ApiError(404, 'Post not found')
-  const {attachmentIds,...fields}=payload,actorId=await databaseActorId(req.user!.sub)
-  const post=await prisma.$transaction(async tx=>{const saved=await tx.newsPost.update({where:{id:postId},data:fields});if(attachmentIds!==undefined)await saveNewsAttachments(tx,postId,attachmentIds,actorId);return saved})
+  const {attachmentIds,photos,...fields}=payload,actorId=await databaseActorId(req.user!.sub)
+  const post=await prisma.$transaction(async tx=>{const saved=await tx.newsPost.update({where:{id:postId},data:fields});if(attachmentIds!==undefined)await saveNewsAttachments(tx,postId,attachmentIds,actorId);if(photos!==undefined)await saveNewsAlbum(tx,postId,photos,actorId);return saved})
   return success(res, post, 'Post updated')
 }))
 

@@ -2,16 +2,17 @@ import AcademicResultPeriod, { AcademicResultPeriodLabel } from '@/components/sh
 import {resultPeriodLabel,type ResultPeriodInput} from '@/utils/academicResultPeriod'
 import SummaryIndicators from '@/components/shared/SummaryIndicators'
 import{PerformanceBar,PerformanceValue}from'@/components/shared/AcademicPerformance'
-import {useState} from 'react'
+import {useState,type ReactNode} from 'react'
 import {Link} from 'react-router-dom'
 import {ArrowUpRight,Bell,BookOpen,Calendar,CheckCircle2,GraduationCap,Mail,TrendingUp,Users} from 'lucide-react'
 import './parentFamilyOverview.css'
 type Notice={id:string;title:string;message:string;isRead:boolean}
-type Props={academicPeriod?:ResultPeriodInput;loading?:boolean;language:string;childName:string;grade:string;childrenCount:number;average:number|null;attendanceRate:number|null;overdue:number;grades:Array<{id:string;period?:string;percentage:number;course?:{name?:string}|null}>;notices:Notice[];events:Array<{id:string;title:string;startDate:string}>;formatDate:(date:string)=>string;onReadNotice:(id:string)=>void}
+type Props={periodControls?:ReactNode;academicPeriod?:ResultPeriodInput;loading?:boolean;language:string;childName:string;grade:string;childrenCount:number;average:number|null;attendanceRate:number|null;overdue:number;grades:Array<{id:string;period?:string;percentage:number;course?:{name?:string}|null}>;notices:Notice[];events:Array<{id:string;title:string;startDate:string}>;formatDate:(date:string)=>string;onReadNotice:(id:string)=>void}
 export default function ParentFamilyOverview(p:Props){
  const fr=p.language==='fr',tr=(a:string,b:string)=>fr?a:b,[view,setView]=useState<'learning'|'community'>('learning')
  const unread=p.notices.filter(n=>!n.isRead).length
  return <section className="parent-family-overview" data-parent-family-overview><header className="pf-hero"><span className="pf-hero-icon"><Users size={26}/></span><div><small>KCS · {tr('VOTRE ESPACE FAMILLE','YOUR FAMILY SPACE')}</small><h2>{tr('Aux côtés de votre enfant, chaque jour.','Connected to your child, every day.')}</h2><p>{tr('Un regard clair sur sa scolarité et un lien direct avec l’école.','A clear view of school life and a direct connection to the KCS team.')}</p></div><Link to="/portal/parent/messages"><Mail size={16}/>{tr('Écrire à l’école','Message the school')}<ArrowUpRight size={15}/></Link><div className="pf-active-learner"><GraduationCap size={22}/><span><small>{tr('ÉLÈVE ACTUELLEMENT AFFICHÉ','CURRENT LEARNER')}</small><strong>{p.childName||'—'}</strong></span><b>{p.grade||'—'}</b></div></header>
+ {p.periodControls}
  <AcademicResultPeriod context={p.academicPeriod}/>
  <SummaryIndicators items={[
  {label:tr('Enfants rattachés','Linked children'),value:p.childrenCount,icon:Users,detail:tr('Votre famille KCS','Your KCS family'),tone:'blue'},
