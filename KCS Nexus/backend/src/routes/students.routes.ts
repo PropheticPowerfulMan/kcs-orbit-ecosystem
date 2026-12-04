@@ -1128,7 +1128,7 @@ studentsRouter.get('/:id/results', authenticate, asyncHandler(async (req: Authen
   if (!student) throw new ApiError(404, 'Student not found')
   const [grades, reportCards] = await Promise.all([
     prisma.grade.findMany({where:{studentId,period:{startsWith:selection.academicYear+'::'}},include:{course:true},orderBy:{createdAt:'desc'}}),
-    prisma.reportCard.findMany({where:{studentId,term:{startsWith:selection.academicYear+' · '},publicationStatus:{in:['APPROVED','EMAILED','POSTED_TO_PORTAL']}},orderBy:{updatedAt:'desc'}}),
+    prisma.reportCard.findMany({where:{studentId,term:{startsWith:selection.academicYear+' · '},publicationStatus:{in:['EMAILED','POSTED_TO_PORTAL']}},orderBy:{updatedAt:'desc'}}),
   ])
   const source = { profile:student, grades, reportCards }
   // Apply student/parent publication policy BEFORE calculating a historical average.
