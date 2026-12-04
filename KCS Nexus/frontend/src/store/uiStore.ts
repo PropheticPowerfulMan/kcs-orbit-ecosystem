@@ -5,8 +5,6 @@ import type { Theme, Language, Notification } from '@/types'
 interface UIStore {
   theme: Theme
   language: Language
-  sidebarOpen: boolean
-  sidebarCollapsed: boolean
   notifications: Notification[]
   unreadCount: number
   chatOpen: boolean
@@ -16,9 +14,6 @@ interface UIStore {
   setTheme: (theme: Theme) => void
   toggleTheme: () => void
   setLanguage: (language: Language) => void
-  toggleSidebar: () => void
-  setSidebarOpen: (open: boolean) => void
-  toggleSidebarCollapse: () => void
   addNotification: (notification: Notification) => void
   markNotificationRead: (id: string) => void
   markAllNotificationsRead: () => void
@@ -36,8 +31,6 @@ export const useUIStore = create<UIStore>()(
     (set, get) => ({
       theme: initialTheme,
       language: initialLanguage,
-      sidebarOpen: false,
-      sidebarCollapsed: false,
       notifications: [],
       unreadCount: 0,
       chatOpen: false,
@@ -58,13 +51,6 @@ export const useUIStore = create<UIStore>()(
         set({ language })
         applyLanguage(language)
       },
-
-      toggleSidebar: () => set((state) => ({ sidebarOpen: !state.sidebarOpen })),
-
-      setSidebarOpen: (open) => set({ sidebarOpen: open }),
-
-      toggleSidebarCollapse: () =>
-        set((state) => ({ sidebarCollapsed: !state.sidebarCollapsed })),
 
       addNotification: (notification) =>
         set((state) => ({
@@ -98,7 +84,6 @@ export const useUIStore = create<UIStore>()(
       partialize: (state) => ({
         theme: state.theme,
         language: state.language,
-        sidebarCollapsed: state.sidebarCollapsed,
       }),
     }
   )

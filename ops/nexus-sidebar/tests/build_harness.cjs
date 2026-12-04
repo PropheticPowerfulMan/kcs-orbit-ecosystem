@@ -1,0 +1,1 @@
+const esbuild=require('/app/node_modules/esbuild');esbuild.buildSync({entryPoints:['/qa/harness/entry.tsx'],outfile:'/qa/harness/classroom.js',bundle:true,nodePaths:['/app/node_modules'],platform:'browser',format:'iife',jsx:'automatic',alias:{'@':'/app/src','livekit-client':'/qa/harness/fake-livekit.ts','@/services/api':'/qa/harness/fake-api.ts'}});console.log('HARNESS_READY');

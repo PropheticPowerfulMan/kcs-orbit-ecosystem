@@ -7,16 +7,17 @@ import {loadPersonalAvatar} from '@/utils/personalAvatarCache'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { NavLink, Link, useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { motion, AnimatePresence } from 'framer-motion'
 import {
   LayoutDashboard, BookOpen, FileText, Calendar, Brain,
-  Users, Settings, Bell, ChevronLeft, ChevronRight, Search,
+  Users, Settings, Bell, Search,
   Clock3, GraduationCap, BarChart3, MessageSquare, LogOut,
   Shield, Home, UserCheck, UserPlus, ClipboardList, LibraryBig, Menu, X, Megaphone, FileSpreadsheet, WalletCards, ClipboardCheck, AlertTriangle, Ban, Archive, Moon, Sun, Globe, BookOpenCheck, GripHorizontal, SlidersHorizontal, Vote, Loader2, ShieldAlert, HeartHandshake, ListChecks
 } from 'lucide-react'
 import { useAuthStore } from '@/store/authStore'
 import { authAPI, lessonPlanAPI } from '@/services/api'
 import { useUIStore } from '@/store/uiStore'
+import { useSidebarStore } from '@/store/sidebarStore'
+import {SidebarFrame,SidebarSpacer,SidebarCollapseButton} from './SidebarFrame'
 import {linkedWorkspaceLogin,launchNexusWorkspace,WorkspaceLaunchError} from '@/utils/launchNexusWorkspace'
 import {alertPortalMessage} from '@/utils/portalActionDialogs'
 import type { UserRole } from '@/types'
@@ -164,17 +165,13 @@ const PortalSidebar = ({ badges = {} }: PortalSidebarProps) => {
   const { user, logout, updateUser } = useAuthStore()
   useEffect(()=>{setPlannerManualUrl(null)},[user?.id])
   useEffect(()=>{if(!plannerManualUrl)return;const timer=setTimeout(()=>setPlannerManualUrl(null),30000);return()=>clearTimeout(timer)},[plannerManualUrl])
-  const {
-    sidebarCollapsed,
-    sidebarOpen,
-    theme,
-    toggleTheme,
-    language,
-    setLanguage,
-    toggleSidebar,
-    toggleSidebarCollapse,
-    setSidebarOpen,
-  } = useUIStore()
+  const sidebarOpen = useSidebarStore(state => state.sidebarOpen)
+  const toggleSidebar = useSidebarStore(state => state.toggleSidebar)
+  const setSidebarOpen = useSidebarStore(state => state.setSidebarOpen)
+  const theme = useUIStore(state => state.theme)
+  const toggleTheme = useUIStore(state => state.toggleTheme)
+  const language = useUIStore(state => state.language)
+  const setLanguage = useUIStore(state => state.setLanguage)
 
   useEffect(() => {
     setSidebarOpen(false)
@@ -196,7 +193,7 @@ const PortalSidebar = ({ badges = {} }: PortalSidebarProps) => {
   }
 
   const beginSidebarResize = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (sidebarCollapsed) return
+    if (useSidebarStore.getState().sidebarCollapsed) return
     event.preventDefault()
     event.currentTarget.setPointerCapture(event.pointerId)
     const startY = event.clientY
@@ -378,10 +375,10 @@ const PortalSidebar = ({ badges = {} }: PortalSidebarProps) => {
   const menuText=(fr:string,en:string)=>language==='fr'?fr:en
   const renderNavigation = (isMobile = false) => (
     <>
-      {(isMobile||!sidebarCollapsed)&&<div className="nexus-menu-finder" translate="no">
+      {(<div className="nexus-menu-finder" translate="no">
         <div className="nexus-menu-caption"><span>{menuText('Votre espace','Your workspace')}</span><span>{visibleNavItems.length} / {navItemsWithBadges.length}</span></div>
         <div className="nexus-menu-search"><Search size={16} aria-hidden="true"/><input type="search" value={menuQuery} onChange={event=>setMenuQuery(event.target.value)} placeholder={menuText('Trouver une rubrique…','Find a section…')} aria-label={menuText('Rechercher dans le menu','Search menu')} autoComplete="off"/>{menuQuery&&<button type="button" onClick={()=>setMenuQuery('')} aria-label={menuText('Effacer la recherche du menu','Clear menu search')}><X size={14}/></button>}</div>
-      </div>}
+      </div>)}
       <nav
         aria-label={menuText('Navigation du tableau de bord','Dashboard navigation')}
         ref={isMobile ? undefined : desktopNavigationRef}
@@ -402,13 +399,13 @@ const PortalSidebar = ({ badges = {} }: PortalSidebarProps) => {
               }
             }}
             className={({ isActive }) =>
-              `sidebar-link ${to === '/admin/academic-visibility' ? '!py-2.5 ring-1 ring-inset ring-indigo-300/20 shadow-sm transition-all duration-200 hover:ring-sky-300/40' : ''} ${isMobile ? 'sidebar-link-mobile' : ''} ${isActive ? 'active' : ''} ${!isMobile && sidebarCollapsed ? 'justify-center px-0' : ''}`
+              `sidebar-link ${to === '/admin/academic-visibility' ? '!py-2.5 ring-1 ring-inset ring-indigo-300/20 shadow-sm transition-all duration-200 hover:ring-sky-300/40' : ''} ${isMobile ? 'sidebar-link-mobile' : ''} ${isActive ? 'active' : ''} `
             }
             title={label}
           >
             <span className="nexus-menu-icon"><Icon size={18} strokeWidth={1.8}/></span>
-            {(isMobile || !sidebarCollapsed) && (
-              <span className="min-w-0 flex-1 truncate">{label}{to === '/admin/academic-visibility' && <small className="mt-0.5 block truncate text-[10px] font-medium leading-tight opacity-75">{language === 'fr' ? 'Contrôle des accès académiques' : 'Academic access controls'}</small>}</span>
+            {(
+              <span className="nexus-menu-label min-w-0 flex-1 truncate">{label}{to === '/admin/academic-visibility' && <small className="mt-0.5 block truncate text-[10px] font-medium leading-tight opacity-75">{language === 'fr' ? 'Contrôle des accès académiques' : 'Academic access controls'}</small>}</span>
             )}
             {badge && badge > 0 && (
               <span className="flex h-5 min-w-5 flex-shrink-0 items-center justify-center rounded-full bg-red-500 px-1 text-xs font-bold text-white">
@@ -422,9 +419,9 @@ const PortalSidebar = ({ badges = {} }: PortalSidebarProps) => {
 
       <div
         className={isMobile ? 'nexus-mobile-menu-actions nexus-sidebar-tools' : 'nexus-sidebar-tools min-h-0 space-y-1 overflow-y-auto border-t border-gray-100 p-3 dark:border-kcs-blue-800'}
-        style={!isMobile ? { height: sidebarCollapsed ? 'auto' : desktopActionHeight, flex: sidebarCollapsed ? '0 0 auto' : `0 0 ${desktopActionHeight}px` } : undefined}
+        style={!isMobile ? { height: desktopActionHeight, flex: `0 0 ${desktopActionHeight}px` } : undefined}
       >
-        {!mediaAccount && (isMobile || !sidebarCollapsed) && (
+        {!mediaAccount && (
           <div
             className={`mb-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-[11px] font-bold leading-4 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950/35 dark:text-emerald-200 ${isMobile ? '' : 'touch-none cursor-ns-resize select-none'}`}
             onPointerDown={isMobile ? undefined : beginSidebarResize}
@@ -437,82 +434,76 @@ const PortalSidebar = ({ badges = {} }: PortalSidebarProps) => {
           </div>
         )}
         {accessRoles.includes('teacher') && (activeRole !== 'teacher'||seniorWorkspace||disciplineWorkspace) && (
-          <Link to="/portal/teacher" className={isMobile ? 'nexus-mobile-action' : `sidebar-link w-full ${!sidebarCollapsed ? '' : 'justify-center px-0'}`} title={!isMobile && sidebarCollapsed ? (currentLanguage === 'fr' ? 'Espace enseignant' : 'Teacher workspace') : undefined}>
+          <Link to="/portal/teacher" className={isMobile ? 'nexus-mobile-action' : `sidebar-link w-full `} title={(currentLanguage === 'fr' ? 'Espace enseignant' : 'Teacher workspace')}>
             <BookOpen size={18} />
-            {(isMobile || !sidebarCollapsed) && <span>{currentLanguage === 'fr' ? 'Espace enseignant' : 'Teacher workspace'}</span>}
+            {<span>{currentLanguage === 'fr' ? 'Espace enseignant' : 'Teacher workspace'}</span>}
           </Link>
         )}
         {!accessRoles.includes('teacher') && (activeRole !== user.role || seniorWorkspace || disciplineWorkspace) && !['admin','staff'].includes(user.role) && (
           <Link to={'/portal/'+user.role} className={isMobile ? 'nexus-mobile-action' : 'sidebar-link w-full'}>
-            <UserCheck size={18}/>{(isMobile||!sidebarCollapsed)&&<span>{currentLanguage==='fr'?'Mon espace habituel':'My usual workspace'}</span>}
+            <UserCheck size={18}/>{<span>{currentLanguage==='fr'?'Mon espace habituel':'My usual workspace'}</span>}
           </Link>
         )}
-        {user.id==='configured-superadmin'?<Link to={disciplineWorkspace?'/admin':'/portal/discipline'} data-superadmin-workspace-switch data-superadministration-home={disciplineWorkspace?true:undefined} className={isMobile?'nexus-mobile-action':('sidebar-link w-full '+(sidebarCollapsed?'justify-center px-0':''))} title={disciplineWorkspace?(currentLanguage==='fr'?'Superadministration':'Super Administration'):(currentLanguage==='fr'?'Espace Discipline':'Discipline workspace')} onClick={()=>{setSidebarOpen(false);document.body.style.overflow=''}}>{disciplineWorkspace?<Shield size={18}/>:<ShieldAlert size={18}/>} {(isMobile||!sidebarCollapsed)&&<span>{disciplineWorkspace?(currentLanguage==='fr'?'Superadministration':'Super Administration'):(currentLanguage==='fr'?'Espace Discipline':'Discipline workspace')}</span>}</Link>:canUseDisciplineWorkspace(user)&&!disciplineWorkspace&&<Link to="/portal/discipline" className={isMobile?'nexus-mobile-action':('sidebar-link w-full '+(sidebarCollapsed?'justify-center px-0':''))} title={currentLanguage==='fr'?'Direction de discipline':'Discipline Director'}><ShieldAlert size={18}/>{(isMobile||!sidebarCollapsed)&&<span>{currentLanguage==='fr'?'Espace Discipline':'Discipline workspace'}</span>}</Link>}
-        {canUseSeniorWorkspace(user)&&!seniorWorkspace&&<Link to="/portal/senior" className={isMobile?'nexus-mobile-action':`sidebar-link w-full ${sidebarCollapsed?'justify-center px-0':''}`} title="Senior Teacher · ST"><GraduationCap size={18}/>{(isMobile||!sidebarCollapsed)&&<span>{currentLanguage==='fr'?'Espace Senior Teacher · ST':'Senior Teacher workspace'}</span>}</Link>}
+        {user.id==='configured-superadmin'?<Link to={disciplineWorkspace?'/admin':'/portal/discipline'} data-superadmin-workspace-switch data-superadministration-home={disciplineWorkspace?true:undefined} className={isMobile?'nexus-mobile-action':('sidebar-link w-full ')} title={disciplineWorkspace?(currentLanguage==='fr'?'Superadministration':'Super Administration'):(currentLanguage==='fr'?'Espace Discipline':'Discipline workspace')} onClick={()=>{setSidebarOpen(false);document.body.style.overflow=''}}>{disciplineWorkspace?<Shield size={18}/>:<ShieldAlert size={18}/>} {<span>{disciplineWorkspace?(currentLanguage==='fr'?'Superadministration':'Super Administration'):(currentLanguage==='fr'?'Espace Discipline':'Discipline workspace')}</span>}</Link>:canUseDisciplineWorkspace(user)&&!disciplineWorkspace&&<Link to="/portal/discipline" className={isMobile?'nexus-mobile-action':('sidebar-link w-full ')} title={currentLanguage==='fr'?'Direction de discipline':'Discipline Director'}><ShieldAlert size={18}/>{<span>{currentLanguage==='fr'?'Espace Discipline':'Discipline workspace'}</span>}</Link>}
+        {canUseSeniorWorkspace(user)&&!seniorWorkspace&&<Link to="/portal/senior" className={isMobile?'nexus-mobile-action':`sidebar-link w-full `} title="Senior Teacher · ST"><GraduationCap size={18}/>{<span>{currentLanguage==='fr'?'Espace Senior Teacher · ST':'Senior Teacher workspace'}</span>}</Link>}
         {user.id !== 'configured-superadmin' && canUsePrincipalWorkspace(user) && !/^\/admin(?:\/|$)/.test(location.pathname) && (
-          <Link to="/admin" className={isMobile?'nexus-mobile-action':`sidebar-link w-full ${sidebarCollapsed?'justify-center px-0':''}`} title={currentLanguage==='fr'?'Espace Principal':'Principal workspace'}>
-            <Shield size={18}/>{(isMobile||!sidebarCollapsed)&&<span>{currentLanguage==='fr'?'Espace Principal':'Principal workspace'}</span>}
+          <Link to="/admin" className={isMobile?'nexus-mobile-action':`sidebar-link w-full `} title={currentLanguage==='fr'?'Espace Principal':'Principal workspace'}>
+            <Shield size={18}/>{<span>{currentLanguage==='fr'?'Espace Principal':'Principal workspace'}</span>}
           </Link>
         )}
         {user.id !== 'configured-superadmin' && canUseStaffWorkspace(user) && !/^\/portal\/staff(?:\/|$)/.test(location.pathname) && (
-          <Link to="/portal/staff" className={isMobile?'nexus-mobile-action':`sidebar-link w-full ${sidebarCollapsed?'justify-center px-0':''}`} title={currentLanguage==='fr'?'Espace Staff':'Staff workspace'}>
-            <UserCheck size={18}/>{(isMobile||!sidebarCollapsed)&&<span>{currentLanguage==='fr'?'Espace Staff':'Staff workspace'}</span>}
+          <Link to="/portal/staff" className={isMobile?'nexus-mobile-action':`sidebar-link w-full `} title={currentLanguage==='fr'?'Espace Staff':'Staff workspace'}>
+            <UserCheck size={18}/>{<span>{currentLanguage==='fr'?'Espace Staff':'Staff workspace'}</span>}
           </Link>
         )}
-        <JuryWorkspaceLauncher className={isMobile?'nexus-mobile-action':('sidebar-link w-full '+(sidebarCollapsed?'justify-center px-0':''))} compact={!isMobile&&sidebarCollapsed}/>
-        {electionAudience&&<a href={linkedWorkspaceLogin('elections',{audience:electionAudience,returnPath:location.pathname,language,theme})} target="_blank" rel="noopener noreferrer" data-election-launch={electionAudience} data-election-native-launch className={isMobile?'nexus-mobile-action':('sidebar-link w-full '+(sidebarCollapsed?'justify-center px-0':''))} title={!isMobile&&sidebarCollapsed?electionLabel:undefined}>
-          <Vote size={18}/>{(isMobile||!sidebarCollapsed)&&<span>{electionLabel}</span>}
+        <JuryWorkspaceLauncher className={isMobile?'nexus-mobile-action':('sidebar-link w-full ')} compact={false}/>
+        {electionAudience&&<a href={linkedWorkspaceLogin('elections',{audience:electionAudience,returnPath:location.pathname,language,theme})} target="_blank" rel="noopener noreferrer" data-election-launch={electionAudience} data-election-native-launch className={isMobile?'nexus-mobile-action':('sidebar-link w-full ')} title={electionLabel}>
+          <Vote size={18}/>{<span>{electionLabel}</span>}
         </a>}
         {(accessRoles.includes('teacher') || user.role === 'admin') && (
-          academyManualUrl?<a href={academyManualUrl} target="_blank" rel="noopener noreferrer" data-academy-native-launch onClick={()=>{setTimeout(()=>setAcademyManualUrl(null),0)}} className={isMobile?'nexus-mobile-action':('sidebar-link w-full '+(sidebarCollapsed?'justify-center px-0':''))} title="KCS Nexus Academy"><GraduationCap size={18}/>{(isMobile||!sidebarCollapsed)&&<span>{language==='fr'?'Ouvrir l’application Academy':'Open the Academy app'}</span>}</a>:<button type="button" onClick={()=>void openAcademy()} disabled={academyOpening} aria-busy={academyOpening} data-kcs-no-processing="true" data-academy-launch
-            className={isMobile ? "nexus-mobile-action" : `sidebar-link w-full ${!sidebarCollapsed ? "" : "justify-center px-0"}`}
-            title={!isMobile && sidebarCollapsed ? "KCS Nexus Academy" : undefined}>
+          academyManualUrl?<a href={academyManualUrl} target="_blank" rel="noopener noreferrer" data-academy-native-launch onClick={()=>{setTimeout(()=>setAcademyManualUrl(null),0)}} className={isMobile?'nexus-mobile-action':('sidebar-link w-full ')} title="KCS Nexus Academy"><GraduationCap size={18}/>{<span>{language==='fr'?'Ouvrir l’application Academy':'Open the Academy app'}</span>}</a>:<button type="button" onClick={()=>void openAcademy()} disabled={academyOpening} aria-busy={academyOpening} data-kcs-no-processing="true" data-academy-launch
+            className={isMobile ? "nexus-mobile-action" : `sidebar-link w-full `}
+            title={"KCS Nexus Academy"}>
             <GraduationCap size={18} className={academyOpening?"animate-pulse":undefined}/>
-            {(isMobile || !sidebarCollapsed) && <span>{academyOpening?(language==='fr'?'Ouverture sécurisée…':'Opening securely…'):'KCS Nexus Academy'}</span>}
+            {<span>{academyOpening?(language==='fr'?'Ouverture sécurisée…':'Opening securely…'):'KCS Nexus Academy'}</span>}
           </button>
         )}
         {(accessRoles.includes('teacher') || user.role === 'admin') && (
-          plannerManualUrl?<a href={plannerManualUrl} target="_blank" rel="noopener noreferrer" data-eduplanner-native-launch onClick={()=>setTimeout(()=>setPlannerManualUrl(null),0)} className={isMobile?'nexus-mobile-action':('sidebar-link w-full '+(sidebarCollapsed?'justify-center px-0':''))}><BookOpenCheck size={18}/>{(isMobile||!sidebarCollapsed)&&<span>{language==='fr'?'Ouvrir l’application Eduplanner':'Open the Eduplanner app'}</span>}</a>:<button type="button" onClick={()=>void openPlanner()} disabled={plannerOpening} aria-busy={plannerOpening} data-kcs-no-processing="true" data-eduplanner-launch
-            className={isMobile ? "nexus-mobile-action" : ('sidebar-link w-full '+(sidebarCollapsed?'justify-center px-0':''))}
-            title={!isMobile && sidebarCollapsed ? "KCS EduPlanner" : undefined}>
+          plannerManualUrl?<a href={plannerManualUrl} target="_blank" rel="noopener noreferrer" data-eduplanner-native-launch onClick={()=>setTimeout(()=>setPlannerManualUrl(null),0)} className={isMobile?'nexus-mobile-action':('sidebar-link w-full ')}><BookOpenCheck size={18}/>{<span>{language==='fr'?'Ouvrir l’application Eduplanner':'Open the Eduplanner app'}</span>}</a>:<button type="button" onClick={()=>void openPlanner()} disabled={plannerOpening} aria-busy={plannerOpening} data-kcs-no-processing="true" data-eduplanner-launch
+            className={isMobile ? "nexus-mobile-action" : ('sidebar-link w-full ')}
+            title={"KCS EduPlanner"}>
             <BookOpenCheck size={18} className={plannerOpening?'animate-pulse':undefined}/>
-            {(isMobile || !sidebarCollapsed) && <span>{plannerOpening?(language==='fr'?'Ouverture…':'Opening…'):'KCS EduPlanner'}</span>}
+            {<span>{plannerOpening?(language==='fr'?'Ouverture…':'Opening…'):'KCS EduPlanner'}</span>}
           </button>
         )}
 
         <button
           type="button"
           onClick={toggleLanguage}
-          className={isMobile ? 'nexus-mobile-action' : `sidebar-link w-full ${!sidebarCollapsed ? '' : 'justify-center gap-1 px-0'}`}
-          title={!isMobile && sidebarCollapsed ? (nextLanguage === 'fr' ? 'Français' : 'English') : undefined}
+          className={isMobile ? 'nexus-mobile-action' : `sidebar-link w-full `}
+          title={(nextLanguage === 'fr' ? 'Français' : 'English')}
           aria-label={t('common.language')}
         >
-          {!isMobile && sidebarCollapsed ? (
-            <span className="text-xs font-bold">{nextLanguage.toUpperCase()}</span>
-          ) : (
-            <>
-              <Globe size={18} className="flex-shrink-0" />
-              <span>{nextLanguage.toUpperCase()}</span>
-            </>
-          )}
+          <Globe size={18} className="nexus-sidebar-language-globe flex-shrink-0" />
+          <span className="nexus-sidebar-language-code">{nextLanguage.toUpperCase()}</span>
         </button>
         <button
           type="button"
           onClick={toggleTheme}
-          className={isMobile ? 'nexus-mobile-action' : `sidebar-link w-full ${!sidebarCollapsed ? '' : 'justify-center px-0'}`}
-          title={!isMobile && sidebarCollapsed ? (theme === 'dark' ? t('common.lightMode') : t('common.darkMode')) : undefined}
+          className={isMobile ? 'nexus-mobile-action' : `sidebar-link w-full `}
+          title={(theme === 'dark' ? t('common.lightMode') : t('common.darkMode'))}
         >
           {theme === 'dark' ? <Sun size={18} className="flex-shrink-0" /> : <Moon size={18} className="flex-shrink-0" />}
-          {(isMobile || !sidebarCollapsed) && <span>{theme === 'dark' ? t('common.lightMode') : t('common.darkMode')}</span>}
+          {<span>{theme === 'dark' ? t('common.lightMode') : t('common.darkMode')}</span>}
         </button>
         <Link
           to="/"
           onClick={() => isMobile && setSidebarOpen(false)}
-          className={isMobile ? 'nexus-mobile-action' : `sidebar-link ${!sidebarCollapsed ? '' : 'justify-center px-0'}`}
-          title={!isMobile && sidebarCollapsed ? t('common.mainWebsite') : undefined}
+          className={isMobile ? 'nexus-mobile-action' : `sidebar-link `}
+          title={t('common.mainWebsite')}
         >
           <Home size={18} className="flex-shrink-0" />
-          {(isMobile || !sidebarCollapsed) && <span>{t('common.mainWebsite')}</span>}
+          {<span>{t('common.mainWebsite')}</span>}
         </Link>
         <button
           onClick={() => {
@@ -520,11 +511,11 @@ const PortalSidebar = ({ badges = {} }: PortalSidebarProps) => {
             logout()
             navigate('/login', { replace: true })
           }}
-          className={isMobile ? 'nexus-mobile-action nexus-mobile-action-danger' : `sidebar-link w-full text-red-500 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 ${!sidebarCollapsed ? '' : 'justify-center px-0'}`}
-          title={!isMobile && sidebarCollapsed ? t('nav.logout') : undefined}
+          className={isMobile ? 'nexus-mobile-action nexus-mobile-action-danger' : `sidebar-link w-full text-red-500 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 `}
+          title={t('nav.logout')}
         >
           <LogOut size={18} className="flex-shrink-0" />
-          {(isMobile || !sidebarCollapsed) && <span>{t('nav.logout')}</span>}
+          {<span>{t('nav.logout')}</span>}
         </button>
       </div>
     </>
@@ -570,6 +561,8 @@ const PortalSidebar = ({ badges = {} }: PortalSidebarProps) => {
             {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
           </button>
           <button
+            type="button"
+            data-kcs-no-processing="true"
             data-nexus-menu-trigger
             ref={mobileSidebarButtonRef}
             aria-expanded={sidebarOpen}
@@ -583,19 +576,13 @@ const PortalSidebar = ({ badges = {} }: PortalSidebarProps) => {
         </div>
         </div>
       </div>
-
-      <AnimatePresence initial={false}>
-        {sidebarOpen && (
-          <motion.div
+        {(
+          <div hidden={!sidebarOpen} data-nexus-mobile-menu
             className="nexus-mobile-menu-overlay fixed inset-x-0 bottom-0 z-[60] bg-kcs-blue-950/45 p-3 backdrop-blur-sm lg:hidden"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.08 }}
             onPointerDown={() => setSidebarOpen(false)}
             onClick={() => setSidebarOpen(false)}
           >
-            <motion.aside
+            <aside
               ref={mobileSidebarRef}
               id="nexus-sidebar-drawer"
               data-nexus-sidebar="drawer"
@@ -603,10 +590,6 @@ const PortalSidebar = ({ badges = {} }: PortalSidebarProps) => {
               aria-modal="true"
               aria-label={menuText('Menu de votre espace','Workspace menu')}
               className="nexus-mobile-menu-panel nexus-sidebar-drawer nexus-glass-rail flex w-[min(calc(100vw-1.5rem),372px)] flex-col overflow-hidden rounded-[26px] border shadow-2xl shadow-kcs-blue-950/24"
-              initial={{ x: '-100%' }}
-              animate={{ x: 0 }}
-              exit={{ x: '-100%' }}
-              transition={{ duration: 0.16, ease: 'easeOut' }}
               onPointerDown={(event) => event.stopPropagation()}
               onClick={(event) => event.stopPropagation()}
             >
@@ -625,6 +608,7 @@ const PortalSidebar = ({ badges = {} }: PortalSidebarProps) => {
                   </div>
                   <button
                     type="button"
+                    data-kcs-no-processing="true"
                     onClick={() => setSidebarOpen(false)}
                     className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full border border-kcs-blue-100 bg-white/80 text-kcs-blue-700 shadow-sm transition hover:bg-kcs-blue-50 dark:border-white/10 dark:bg-kcs-blue-900/70 dark:text-kcs-blue-100 dark:hover:bg-kcs-blue-800"
                     aria-label={t('common.close')}
@@ -635,49 +619,25 @@ const PortalSidebar = ({ badges = {} }: PortalSidebarProps) => {
                 </div>
               </div>
               {renderNavigation(true)}
-            </motion.aside>
-          </motion.div>
+            </aside>
+          </div>
         )}
-      </AnimatePresence>
 
-      <motion.div
-        animate={{ width: sidebarCollapsed ? 80 : 272 }}
-        initial={false}
-        transition={{ duration: 0.3, ease: 'easeInOut' }}
-        className="hidden shrink-0 lg:block"
-        aria-hidden="true"
-      />
-
-      <AnimatePresence initial={false}>
-        {(
-    <motion.aside
-      animate={{ width: sidebarCollapsed ? 80 : 272 }}
-      initial={false}
-      exit={{ width: 0, opacity: 0 }}
-      transition={{ duration: 0.3, ease: 'easeInOut' }}
-      id="nexus-desktop-sidebar"
-      data-nexus-sidebar="desktop"
-      data-collapsed={sidebarCollapsed}
-      className="nexus-sidebar-rail nexus-glass-rail fixed inset-y-0 left-0 z-40 hidden h-dvh flex-col overflow-hidden border-r lg:flex"
-    >
+      <SidebarSpacer />
+      <SidebarFrame>
       {/* Logo */}
-      <div data-nexus-desktop-brand className={`${sidebarCollapsed ? 'px-3 py-4' : 'p-4'} border-b border-gray-100 dark:border-kcs-blue-800`}>
-        <div className={`flex ${sidebarCollapsed ? 'flex-col items-center gap-3' : 'items-center gap-2'}`}>
+      <div data-nexus-desktop-brand className="p-4 border-b border-gray-100 dark:border-kcs-blue-800">
+        <div className="flex items-center gap-2">
         <Link
           to="/"
-          className={`flex min-w-0 items-center gap-3 ${sidebarCollapsed ? 'flex-none justify-center' : 'flex-1'}`}
-          title={sidebarCollapsed ? 'KCS Nexus' : undefined}
+          className={`flex min-w-0 items-center gap-3 flex-1`}
+          title="KCS Nexus"
         >
           <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center overflow-hidden rounded-xl border-2 border-white bg-white p-0.5 shadow-kcs ring-1 ring-kcs-blue-100 dark:ring-kcs-blue-800">
             <img src={schoolLogoSrc} alt="Kinshasa Christian School" className="h-full w-full rounded-lg object-contain" />
           </div>
-          <AnimatePresence initial={false}>
-            {!sidebarCollapsed && (
-              <motion.div
-                initial={{ opacity: 0, x: -10 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: -10 }}
-                transition={{ duration: 0.2 }}
+            {(
+              <div data-nexus-brand-label
                 className="overflow-hidden"
               >
                 <span className="nexus-brand-eyebrow">KCS ORBIT ECOSYSTEM</span><p className="font-bold text-xs leading-tight font-display text-kcs-blue-900 dark:text-white whitespace-nowrap">
@@ -686,9 +646,8 @@ const PortalSidebar = ({ badges = {} }: PortalSidebarProps) => {
                 <p className="text-xs text-kcs-gold-600 dark:text-kcs-gold-400 whitespace-nowrap">
                   {roleName}
                 </p>
-              </motion.div>
+              </div>
             )}
-          </AnimatePresence>
         </Link>
         <button
           type="button"
@@ -703,15 +662,11 @@ const PortalSidebar = ({ badges = {} }: PortalSidebarProps) => {
       </div>
 
       {/* User Profile */}
-      <div className={`nexus-sidebar-profile border-b border-white/60 p-4 dark:border-white/10 ${sidebarCollapsed ? 'items-center' : ''}`}>
-        <div className={`flex items-center gap-3 rounded-[22px] border border-white/60 bg-white/50 p-2.5 backdrop-blur-xl dark:border-white/10 dark:bg-kcs-blue-900/30 ${sidebarCollapsed ? 'justify-center' : ''}`}>
+      <div className={`nexus-sidebar-profile border-b border-white/60 p-4 dark:border-white/10`}>
+        <div className={`flex items-center gap-3 rounded-[22px] border border-white/60 bg-white/50 p-2.5 backdrop-blur-xl dark:border-white/10 dark:bg-kcs-blue-900/30 `}>
           {user.avatar ? <img src={user.avatar} alt={[user.lastName, user.middleName, user.firstName].filter(Boolean).join(' ')} className="h-10 w-10 min-h-10 min-w-10 flex-none aspect-square rounded-full object-cover" onError={handleAvatarError}/> : <div className={`h-10 w-10 min-h-10 min-w-10 flex-none aspect-square rounded-full ${roleColor} flex items-center justify-center text-white font-bold text-sm`}>{user.firstName?.[0]}{user.lastName?.[0]}</div>}
-          <AnimatePresence initial={false}>
-            {!sidebarCollapsed && (
-              <motion.div
-                initial={{ opacity: 0, x: -10 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: -10 }}
+            {(
+              <div data-nexus-profile-details
                 className="min-w-0 flex-1"
               >
                 <p className="text-sm font-semibold text-gray-900 dark:text-white truncate">
@@ -720,27 +675,15 @@ const PortalSidebar = ({ badges = {} }: PortalSidebarProps) => {
                 <p className="text-xs text-gray-500 dark:text-gray-400 capitalize truncate">
                   {roleName}
                 </p>
-              </motion.div>
+              </div>
             )}
-          </AnimatePresence>
         </div>
       </div>
 
       {renderNavigation()}
 
-      {/* Collapse Toggle */}
-      <button
-        onClick={toggleSidebarCollapse}
-        data-nexus-sidebar-collapse
-        aria-expanded={!sidebarCollapsed}
-        aria-label={menuText(sidebarCollapsed?'Déployer le menu':'Réduire le menu',sidebarCollapsed?'Expand menu':'Collapse menu')}
-        className="absolute top-1/2 -right-3 transform -translate-y-1/2 w-6 h-6 bg-white dark:bg-kcs-blue-800 border border-gray-200 dark:border-kcs-blue-700 rounded-full flex items-center justify-center text-gray-500 dark:text-gray-400 hover:text-kcs-blue-600 dark:hover:text-kcs-blue-300 transition-all duration-200 shadow-sm z-10"
-      >
-        {sidebarCollapsed ? <ChevronRight size={12} /> : <ChevronLeft size={12} />}
-      </button>
-    </motion.aside>
-        )}
-      </AnimatePresence>
+      <SidebarCollapseButton />
+      </SidebarFrame>
     </>
   )
 }

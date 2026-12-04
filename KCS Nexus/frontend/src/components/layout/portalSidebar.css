@@ -99,3 +99,16 @@
 
 /* Route remounts keep the rail geometry; browser scroll anchoring must not move its links. */
 #nexus-desktop-sidebar nav,#nexus-sidebar-drawer nav{overflow-anchor:none;scroll-behavior:auto}
+
+/* Local navigation changes are immediate; data panels do not animate their layout. */
+#nexus-desktop-sidebar,[data-nexus-sidebar-spacer],.nexus-mobile-menu-overlay,.nexus-mobile-menu-panel{transition:none!important;animation:none!important}
+
+.nexus-mobile-menu-overlay[hidden]{display:none!important}
+#nexus-desktop-sidebar[data-collapsed=true] :is([data-nexus-brand-label],[data-nexus-profile-details],nav .sidebar-link>.nexus-menu-label,.nexus-sidebar-tools :is(a,button)>span:not(.nexus-sidebar-language-code)){position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip-path:inset(50%)!important;white-space:nowrap!important;border:0!important}
+#nexus-desktop-sidebar[data-collapsed=true] .nexus-menu-finder,#nexus-desktop-sidebar[data-collapsed=true] .nexus-sidebar-tools>[role=separator]{display:none!important}
+#nexus-desktop-sidebar[data-collapsed=true] .nexus-sidebar-tools{height:auto!important;flex:0 0 auto!important}
+#nexus-desktop-sidebar[data-collapsed=true] [data-nexus-desktop-brand]>div{flex-direction:column;align-items:center;gap:12px}
+#nexus-desktop-sidebar[data-collapsed=true] [data-nexus-desktop-brand] a{flex:none;justify-content:center}
+#nexus-desktop-sidebar[data-collapsed=true] .nexus-sidebar-profile>div,#nexus-desktop-sidebar[data-collapsed=true] .nexus-sidebar-tools .sidebar-link{justify-content:center}
+#nexus-desktop-sidebar[data-collapsed=true] .nexus-sidebar-tools .sidebar-link{padding-left:0;padding-right:0}
+#nexus-desktop-sidebar[data-collapsed=true] .nexus-sidebar-language-globe{display:none}
