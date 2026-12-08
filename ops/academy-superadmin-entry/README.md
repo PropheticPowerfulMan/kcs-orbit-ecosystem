@@ -1,0 +1,7 @@
+# Explicit Academy access and private learning videos
+
+Nexus exposes Manage library beside Academy for SuperAdmin, including mobile/tablet menus. The linked Academy release uses current Nexus credentials for its verified SuperAdmin entry while preserving normal Academy password independence. A validated library destination opens management after authentication.
+
+Distance learning exposes a Learning videos tab for teachers, learners and linked families. Teachers prepare a course-scoped video without scheduling a live class, then use the existing resumable private uploader. Unpublished preparations remain visible only to the organizer and leadership. Completed videos notify current enrolled learners, support integrated playback and byte-exact native download, and remain separate from live-class and attendance statistics. Videos attached to older classes are discoverable in the same catalogue. Period protection and enrollment checks apply server-side.
+
+33 checks pass on synthetic accounts: 13 complete Nexus/Academy login browser cases; one unchanged-credential hash/version check; eight video API checks; seven real upload/playback/download browser cases with a lost acknowledgement; four delivery/legacy/access regressions. API/Web/Academy production builds and Nexus i18n pass. No real account/password is changed; no schema or dependency update. Deploy only Nexus API, Nexus Web and Academy after verified database/upload/pin backups. Preserve the other 26 production container IDs/images.

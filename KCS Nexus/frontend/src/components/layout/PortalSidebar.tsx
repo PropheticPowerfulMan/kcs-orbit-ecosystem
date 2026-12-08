@@ -283,10 +283,10 @@ const PortalSidebar = ({ badges = {} }: PortalSidebarProps) => {
    catch{await alertPortalMessage(language==='fr'?'Eduplanner n’a pas pu être ouvert. Vérifiez votre connexion et réessayez.':'Eduplanner could not be opened. Check your connection and retry.')}
    finally{plannerLock.current=false;setPlannerOpening(false)}
   }
-  const openAcademy=async()=>{
+  const openAcademy=async(section?:'library')=>{
    if(academyLock.current)return
    academyLock.current=true;setAcademyOpening(true);setAcademyManualUrl(null)
-   try{const owner=user.id;const result=await launchNexusWorkspace('academy',async()=>linkedWorkspaceLogin('academy',{workspace:user.id==='configured-superadmin'?'superadmin':principalWorkspace&&location.pathname.startsWith('/admin')?'principal':seniorWorkspace?'senior':activeRole==='student'?'student':'teacher',returnPath:location.pathname,language,theme:useUIStore.getState().theme}),{language,theme:useUIStore.getState().theme,isCurrent:()=>useAuthStore.getState().user?.id===owner});if(result?.manualUrl&&useAuthStore.getState().user?.id===owner){setAcademyManualUrl(result.manualUrl);setTimeout(()=>setAcademyManualUrl(null),30000)}}
+   try{const owner=user.id;const result=await launchNexusWorkspace('academy',async()=>linkedWorkspaceLogin('academy',{section,workspace:user.id==='configured-superadmin'?'superadmin':principalWorkspace&&location.pathname.startsWith('/admin')?'principal':seniorWorkspace?'senior':activeRole==='student'?'student':'teacher',returnPath:location.pathname,language,theme:useUIStore.getState().theme}),{language,theme:useUIStore.getState().theme,isCurrent:()=>useAuthStore.getState().user?.id===owner});if(result?.manualUrl&&useAuthStore.getState().user?.id===owner){setAcademyManualUrl(result.manualUrl);setTimeout(()=>setAcademyManualUrl(null),30000)}}
    catch(error){await alertPortalMessage(error instanceof WorkspaceLaunchError&&error.message==='POPUP_BLOCKED'?(language==='fr'?'Autorisez l’ouverture d’un nouvel onglet pour accéder à Academy.':'Allow a new tab to open Academy.'):language==='fr'?'Academy n’a pas pu être ouverte. Vérifiez votre connexion et réessayez.':'Academy could not be opened. Check your connection and retry.')}
    finally{academyLock.current=false;setAcademyOpening(false)}
   }
@@ -469,6 +469,7 @@ const PortalSidebar = ({ badges = {} }: PortalSidebarProps) => {
             {<span>{academyOpening?(language==='fr'?'Ouverture sécurisée…':'Opening securely…'):'KCS Nexus Academy'}</span>}
           </button>
         )}
+        {user.id==='configured-superadmin'&&<button type="button" onClick={()=>void openAcademy('library')} disabled={academyOpening} aria-busy={academyOpening} data-kcs-no-processing="true" data-academy-library-launch className={isMobile?'nexus-mobile-action':'sidebar-link w-full'} title={language==='fr'?'Gérer la bibliothèque · Academy':'Manage library · Academy'}><BookOpenCheck size={18}/><span>{language==='fr'?'Gérer la bibliothèque · Academy':'Manage library · Academy'}</span></button>}
         {(accessRoles.includes('teacher') || user.role === 'admin') && (
           plannerManualUrl?<a href={plannerManualUrl} target="_blank" rel="noopener noreferrer" data-eduplanner-native-launch onClick={()=>setTimeout(()=>setPlannerManualUrl(null),0)} className={isMobile?'nexus-mobile-action':('sidebar-link w-full ')}><BookOpenCheck size={18}/>{<span>{language==='fr'?'Ouvrir l’application Eduplanner':'Open the Eduplanner app'}</span>}</a>:<button type="button" onClick={()=>void openPlanner()} disabled={plannerOpening} aria-busy={plannerOpening} data-kcs-no-processing="true" data-eduplanner-launch
             className={isMobile ? "nexus-mobile-action" : ('sidebar-link w-full ')}

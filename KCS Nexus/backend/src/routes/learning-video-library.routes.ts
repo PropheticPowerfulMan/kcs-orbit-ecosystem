@@ -1,0 +1,26 @@
+import type{Router}from'express';import{randomUUID}from'node:crypto';import{Prisma}from'@prisma/client';import{z}from'zod';
+import{prisma}from'../config/prisma.js';import type{AuthenticatedRequest}from'../middleware/auth.js';import{ApiError,asyncHandler,success}from'../utils/api.js';import{academicCalendars}from'../services/reportAttendance.service.js';import{remoteActor,remoteCourseScope}from'../services/remoteLearning.service.js';import{academicPeriodAccess,assertAcademicPeriodOpen,lockAcademicYears}from'../services/academicPeriodAccess.service.js';
+const terms=['Semester 1 · Quarter 1','Semester 1 · Quarter 2','Semester 2 · Quarter 3','Semester 2 · Quarter 4']as const;
+export function registerVideoLibraryRoutes(router:Router){
+ router.get('/video-library/context',asyncHandler(async(req:AuthenticatedRequest,res)=>{const a=await remoteActor(req),[calendars,courses]=await Promise.all([academicCalendars({strict:true}),prisma.course.findMany({where:await remoteCourseScope(a),select:{id:true,name:true,grade:true},orderBy:[{grade:'asc'},{name:'asc'}],take:1000})]);return success(res,{calendars,courses,canPublish:Boolean(a.academic||a.teacherProfile)})}));
+ router.get('/video-library',asyncHandler(async(req:AuthenticatedRequest,res)=>{
+  const a=await remoteActor(req),q=z.object({academicYear:z.string().regex(/^\d{4}-\d{4}$/).optional(),term:z.enum(terms).optional(),courseId:z.string().min(1).max(100).optional(),lessonId:z.string().uuid().optional(),page:z.coerce.number().int().min(1).max(10000).default(1)}).parse(req.query),scope=await remoteCourseScope(a);
+  if(q.lessonId)q.page=1;
+  const where:Prisma.RemoteLessonWhereInput={AND:[{courseId:{not:null}},...(!a.academic?[{OR:[{ownerId:a.id},{course:{is:scope}}]}]:[]),{OR:[{resources:{some:{mime:{in:['video/mp4','video/webm']}}}},...(a.academic?[{roomName:{startsWith:'kcs-video-'}}]:[{ownerId:a.id,roomName:{startsWith:'kcs-video-'}}])]},...(q.academicYear?[{academicYear:q.academicYear}]:[]),...(q.term?[{term:q.term}]:[]),...(q.courseId?[{courseId:q.courseId}]:[]),...(q.lessonId?[{id:q.lessonId}]:[])]};
+  const[total,rows]=await Promise.all([prisma.remoteLesson.count({where}),prisma.remoteLesson.findMany({where,select:{id:true,title:true,instructions:true,academicYear:true,term:true,ownerId:true,courseSnapshot:true,resources:{where:{mime:{in:['video/mp4','video/webm']}},select:{id:true,name:true,mime:true,createdAt:true},orderBy:{createdAt:'asc'}},createdAt:true},orderBy:[{createdAt:'desc'},{id:'asc'}],skip:(q.page-1)*20,take:20})]);
+  return success(res,{total,page:q.page,pages:Math.max(1,Math.ceil(total/20)),rows:rows.map(r=>({...r,canManage:a.academic||r.ownerId===a.id}))});
+ }));
+ router.post('/video-library',asyncHandler(async(req:AuthenticatedRequest,res)=>{
+  const a=await remoteActor(req);if(!a.academic&&!a.teacherProfile)throw new ApiError(403,'Teacher permission required / Accès enseignant requis');
+  const body=z.object({requestId:z.string().uuid(),courseId:z.string().min(1).max(100),academicYear:z.string().regex(/^\d{4}-\d{4}$/),term:z.enum(terms),title:z.string().trim().min(3).max(200),instructions:z.string().max(20000).default('')}).strict().parse(req.body),course=await prisma.course.findFirst({where:{id:body.courseId,...await remoteCourseScope(a)},select:{id:true,name:true,grade:true,code:true}});if(!course)throw new ApiError(403,'Own course required / Choisissez un cours autorisé');
+  const calendars=await academicCalendars({strict:true});if(!calendars.some(c=>c.name===body.academicYear))throw new ApiError(409,'Published school year required / Année scolaire publiée requise');
+  const result=await prisma.$transaction(async tx=>{
+   await tx.$queryRaw(Prisma.sql`SELECT 1 FROM pg_advisory_xact_lock(hashtext(${'kcs-video-preparation:'+a.id+':'+body.requestId}))`);
+   const existing=await tx.remoteLesson.findFirst({where:{ownerId:a.id,roomName:{startsWith:'kcs-video-'},courseSnapshot:{path:['requestId'],equals:body.requestId}},select:{id:true,title:true,instructions:true,courseId:true,academicYear:true,term:true}});
+   if(existing){if(['title','instructions','courseId','academicYear','term'].some(k=>(existing as any)[k]!==(body as any)[k]))throw new ApiError(409,'This preparation was saved with other details. Open a new form / Cette préparation possède d’autres détails. Ouvrez un nouveau formulaire');return existing}
+   await lockAcademicYears(tx,[body.academicYear]);assertAcademicPeriodOpen(await academicPeriodAccess(tx,a.reference,calendars),body.academicYear,body.term);
+   const now=new Date(),record=await tx.remoteLesson.create({data:{courseId:course.id,ownerId:a.id,ownerReference:a.reference,academicYear:body.academicYear,term:body.term,title:body.title,instructions:body.instructions,startsAt:now,endsAt:new Date(now.getTime()+60000),status:'ENDED',endedAt:now,roomName:'kcs-video-'+randomUUID(),courseSnapshot:{...course,kind:'KCS_LEARNING_VIDEO',requestId:body.requestId}},select:{id:true,title:true,academicYear:true,term:true}});
+   await tx.auditLog.create({data:{actorId:a.id,action:'REMOTE_VIDEO_PREPARED',targetType:'RemoteLesson',targetId:record.id,metadata:{courseId:course.id,academicYear:body.academicYear,term:body.term}}});return record;
+  },{timeout:15000,maxWait:10000});return success(res,result,'Video space ready / Espace vidéo prêt',201);
+ }));
+}

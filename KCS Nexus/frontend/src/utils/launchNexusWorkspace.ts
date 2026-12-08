@@ -23,7 +23,7 @@ export async function launchNexusWorkspace(app:LinkedWorkspace,request:()=>Promi
  return
 }
 
-export function linkedWorkspaceLogin(app:Exclude<LinkedWorkspace,'eduplanner'>,scope:{audience?:'PARENT'|'STUDENT'|'ADMIN';workspace?:string;returnPath:string;language:string;theme:string}){
+export function linkedWorkspaceLogin(app:Exclude<LinkedWorkspace,'eduplanner'>,scope:{audience?:'PARENT'|'STUDENT'|'ADMIN';workspace?:string;section?:'library';returnPath:string;language:string;theme:string}){
  const path=app==='academy'?'/login':scope.audience==='STUDENT'?'/student-government/login/':scope.audience==='ADMIN'?'/admin/login/':'/login/';
- const url=new URL(path,origins[app]);url.searchParams.set('nexusReturn',scope.returnPath);url.searchParams.set('lang',scope.language);url.searchParams.set('theme',scope.theme);if(app==='academy'&&scope.workspace)url.searchParams.set('workspace',scope.workspace);return workspaceUrl(app,url.href);
+ const url=new URL(path,origins[app]);url.searchParams.set('nexusReturn',scope.returnPath);url.searchParams.set('lang',scope.language);url.searchParams.set('theme',scope.theme);if(app==='academy'&&scope.workspace)url.searchParams.set('workspace',scope.workspace);if(app==='academy'&&scope.section)url.searchParams.set('section',scope.section);return workspaceUrl(app,url.href);
 }
