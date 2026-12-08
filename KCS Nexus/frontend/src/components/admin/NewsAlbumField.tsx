@@ -11,7 +11,7 @@ export default function NewsAlbumField({photos,onChange,onBusy,disabled}:{photos
   if(!files.length)return
   setError('')
   if(files.length+photos.length>24){setError(tr('Un album peut contenir 24 photos au maximum.','An album can contain up to 24 photographs.'));return}
-  if(files.some(f=>!['image/jpeg','image/png','image/webp'].includes(f.type)||f.size>IMAGE_UPLOAD_LIMIT)){setError(tr('Utilisez des images JPG, PNG ou WebP de 10 Mo maximum chacune.','Use JPG, PNG or WebP images of up to 10 MB each.'));return}
+  if(files.some(f=>!['image/jpeg','image/png','image/webp'].includes(f.type)||f.size>IMAGE_UPLOAD_LIMIT)){setError(tr('Utilisez des images JPG, PNG ou WebP de 17 Mo maximum chacune.','Use JPG, PNG or WebP images of up to 17 MB each.'));return}
   setBusy(true);onBusy(true);const next=[...photos]
   try{for(const [i,file] of files.entries()){
    setProgress(`${i+1}/${files.length}`);const data=new FormData();data.set('file',file);data.set('title',file.name);data.set('category','News & Events');data.set('type','IMAGE');data.set('tags','news,event,article-album')

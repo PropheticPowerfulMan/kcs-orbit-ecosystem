@@ -1,0 +1,20 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+assert.equal(new URL(process.env.DATABASE_URL).pathname,'/calendar_meetings_stage_20261208');
+const f=JSON.parse(fs.readFileSync('/qa/fixtures.private.json')),results=[];
+const {authorizeMedia}=await import('/workspace/KCS Nexus/backend/dist/services/remoteLearning.service.js');
+async function req(key,path,method='GET',body,status=200){const r=await fetch('http://127.0.0.1:5000/api'+path,{method,headers:{Authorization:'Bearer '+f.users[key].token,'content-type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});const t=await r.text();assert.equal(r.status,status,path+' '+t.slice(0,300));return t?JSON.parse(t).data:null}
+const payload={courseId:f.courseId,academicYear:'2026-2027',term:'Semester 1 · Quarter 2',title:'Academic class regression',instructions:'Synthetic course only',startsAt:new Date().toISOString(),endsAt:new Date(Date.now()+1800000).toISOString()};
+await req('teacher','/learning/lessons','POST',{...payload,term:'Semester 1 · Quarter 1',startsAt:'2026-10-15T09:00:00Z',endsAt:'2026-10-15T09:30:00Z'},409);
+const lesson=await req('teacher','/learning/lessons','POST',payload,201);
+const rows=await req('root','/learning/monitoring');assert.ok(rows.rows.some(r=>r.id===lesson.id));assert.ok(rows.rows.every(r=>r.term!=='Institutional meeting'));
+results.push({name:'academic classes retain their official period guard and separate monitoring',passed:true});
+await req('teacher','/learning/lessons/'+lesson.id+'/start','POST',{});
+const token=await req('learner','/learning/lessons/'+lesson.id+'/join','POST',{});await authorizeMedia(token.token);
+await req('parent','/learning/lessons/'+lesson.id+'/join','POST',{},403);await req('outsider','/learning/lessons/'+lesson.id+'/join','POST',{},403);
+const family=await req('parent','/learning/family-presence?studentId='+f.users.learner.profileId);assert.ok(family.rows.some(r=>r.lessonId===lesson.id));
+await req('teacher','/learning/lessons/'+lesson.id+'/end','POST',{});
+results.push({name:'enrolled learner media access and parent observer-only course access remain unchanged',passed:true});
+const staff=await req('staff','/learning/meeting-recipients');assert.ok(staff.items.length>0&&staff.items.every(p=>['ADMIN','STAFF','TEACHER'].includes(p.role)));
+results.push({name:'administrative staff can reach meetings without a new academic privilege',passed:true});
+fs.writeFileSync('/qa/class-regression-results.json',JSON.stringify({status:'PASS',results},null,2));console.log('CLASS_REGRESSION_PASS',results.length);process.exit(0);

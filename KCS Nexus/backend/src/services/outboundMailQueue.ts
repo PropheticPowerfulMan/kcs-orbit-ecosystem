@@ -1,3 +1,4 @@
+import {shiningQueuedMessage} from './shiningQueuedMessage.js'
 import {certificateReceiptUrl}from '../utils/certificateReceipt.js'
 import {messageReceiptUrl} from '../utils/messageReceipt.js'
 import {transcriptReceiptUrl}from '../utils/transcriptReceipt.js'
@@ -85,6 +86,9 @@ export async function processOutboundMailQueue() {
       continue
     }
     if(row.reportCardId){const card=await prisma.reportCard.findUnique({where:{id:row.reportCardId},select:{publicationStatus:true}});if(!card||!['APPROVED','EMAILED','POSTED_TO_PORTAL'].includes(card.publicationStatus)){await prisma.correspondenceLog.update({where:{id:row.id},data:{status:'FAILED',failureReason:'REPORT_CARD_SUPERSEDED'}});continue}}
+    const shining=await shiningQueuedMessage({...row,metadata});
+    if(shining===null){await prisma.correspondenceLog.update({where:{id:row.id},data:{status:'FAILED',failureReason:'SHINING_ASSIGNMENT_OR_RECIPIENT_UNAVAILABLE'}});continue}
+    if(shining){row.subject=shining.title;row.body=shining.body;await prisma.correspondenceLog.updateMany({where:{id:row.id,status:'QUEUED'},data:{subject:row.subject,body:row.body}})}
     const message = metadata.internalMessageId ? await prisma.internalMessage.findUnique({
       where: { id: metadata.internalMessageId },
       select: { attachmentName: true, attachmentMime: true, attachmentData: true, sharedAttachment: { select: { data: true } } },

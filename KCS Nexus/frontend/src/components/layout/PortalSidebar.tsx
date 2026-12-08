@@ -42,7 +42,7 @@ const getNavItems = (role: UserRole, t: (key: string) => string, language: strin
     ...(["student", "parent", "admin", "teacher"].includes(role) ? [{ to: "/shining-students", label: "Shining Student", icon: GraduationCap }] : []),
     ...(['teacher','student','parent','admin'].includes(role)?[{to:dashboardPath+'/classroom-passes',label:language==='fr'?'Badges de sortie':'Classroom passes',icon:Clock3}]:[]),
     ...(["student", "teacher"].includes(role) ? [{ to: role === "teacher" ? "/portal/teacher/electives" : "/electives", label: t("portalNav.electives"), icon: BookOpenCheck }] : []),
-    ...(["student", "teacher"].includes(role) ? [{ to: role === "teacher" ? "/portal/teacher/course-syllabi" : "/course-syllabi", label: "Syllabus", icon: FileText }] : []),
+    ...(["student", "teacher"].includes(role) ? [{ to: role === "teacher" ? "/portal/teacher/course-syllabi" : "/course-syllabi", label: "Documents", icon: FileText }] : []),
   ]
   switch (role) {
     case 'student':
@@ -93,6 +93,7 @@ const getNavItems = (role: UserRole, t: (key: string) => string, language: strin
     case 'staff':
       return [
         ...base,
+        { to: '/portal/staff/distance-learning', label: language === 'fr' ? 'Réunions et enseignement à distance' : 'Meetings & distance learning', icon: Video },
         { to: '/portal/staff/shining-students', label: 'Shining Student', icon: GraduationCap },
         { to: '/portal/staff/records', label: t('portalNav.records'), icon: LibraryBig },
         { to: '/portal/staff/admissions', label: t('portalNav.admissions'), icon: ClipboardList },

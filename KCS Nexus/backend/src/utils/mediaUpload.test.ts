@@ -21,5 +21,5 @@ test('rejects forbidden executable extensions and sanitizes names', () => {
 })
 
 test('keeps the image upload limit bounded', () => {
-  assert.equal(MAX_MEDIA_UPLOAD_BYTES, 10 * 1024 * 1024)
+  assert.equal(MAX_MEDIA_UPLOAD_BYTES, 17 * 1024 * 1024)
 })

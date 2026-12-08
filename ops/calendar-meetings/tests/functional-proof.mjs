@@ -1,0 +1,77 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {randomUUID} from 'node:crypto';
+const require=createRequire('/workspace/KCS Nexus/backend/package.json'),jwt=require('jsonwebtoken');
+const dburl=new URL(process.env.DATABASE_URL);
+assert.equal(dburl.hostname,'jury_db');assert.equal(dburl.pathname,'/calendar_meetings_stage_20261208');assert.equal(process.env.SMTP_HOST,'');
+const dist='/workspace/KCS Nexus/backend/dist/';
+const {prisma:p}=await import(dist+'config/prisma.js');
+const {resolvePeriodReopenings}=await import(dist+'utils/periodReopenings.js');
+const {academicPeriodIsReadOnly}=await import(dist+'utils/academicPeriodPolicy.js');
+const {protectGradebookEntry}=await import(dist+'services/academicPeriodAccess.service.js');
+const {authorizeMedia}=await import(dist+'services/remoteLearning.service.js');
+const {shiningQueuedMessage}=await import(dist+'services/shiningQueuedMessage.js');
+const results=[],fixtures={users:{}};
+const year='2026-2027',q1='Semester 1 · Quarter 1',q2='Semester 1 · Quarter 2';
+await p.remoteLesson.updateMany({where:{status:'LIVE'},data:{status:'ENDED',endedAt:new Date()}});
+const record=(who,term,enabled)=>({action:enabled?'ACADEMIC_PERIOD_REOPENED':'ACADEMIC_PERIOD_REOPENING_REVOKED',metadata:{academicYear:year,term,teacherUserId:who,reason:'QA'}});
+const access=events=>({activeAcademicYear:year,closedPeriods:[{academicYear:year,term:'Annual final'}],reopeningDecisions:resolvePeriodReopenings(events,'teacher')});
+async function check(name,fn){await fn();results.push({name,passed:true});console.log('PASS',name)}
+await check('latest individual revocation overrides an older all-teacher permission',async()=>assert.equal(academicPeriodIsReadOnly(access([record('*',q1,true),record('teacher',q1,false)]),year,q1),true));
+await check('latest group revocation overrides older individual access',async()=>assert.equal(academicPeriodIsReadOnly(access([record('teacher',q1,true),record('*',q1,false)]),year,q1),true));
+await check('quarter exception overrides semester grant without affecting other quarters',async()=>{const a=access([record('*','Semester 1',true),record('teacher',q1,false)]);assert.equal(academicPeriodIsReadOnly(a,year,q1),true);assert.equal(academicPeriodIsReadOnly(a,year,q2),false)});
+await check('re-enabling an individual after group revocation works',async()=>assert.equal(academicPeriodIsReadOnly(access([record('*',q1,false),record('teacher',q1,true)]),year,q1),false));
+await check('malformed history and unrelated teachers never grant access',async()=>{const a=access([{action:'ACADEMIC_PERIOD_REOPENED',metadata:null},record('outsider',q1,true)]);assert.equal(academicPeriodIsReadOnly(a,year,q1),true)});
+for(const [key,role]of [['root','ADMIN'],['teacher','TEACHER'],['otherTeacher','TEACHER'],['learner','STUDENT'],['classmate','STUDENT'],['outsider','STUDENT'],['lower','STUDENT'],['parent','PARENT'],['otherParent','PARENT'],['media','STAFF'],['staff','STAFF']]){
+ const user=await p.user.upsert({where:{id:'qa-meeting-'+key},update:{},create:{id:'qa-meeting-'+key,email:key+'@meetings.staging.invalid',accessCode:'QA-MEETING-'+key,firstName:'Synthetic',lastName:key,role,permissions:key==='media'?['nexus:media-only']:key==='staff'?['nexus:staff-workspace']:[]}});
+ let profile;
+ if(role==='TEACHER')profile=await p.teacherProfile.upsert({where:{userId:user.id},update:{},create:{userId:user.id,employeeNumber:'QA-'+key,department:'QA',qualification:'QA',yearsOfExperience:1}});
+ if(role==='STUDENT')profile=await p.studentProfile.upsert({where:{userId:user.id},update:{},create:{userId:user.id,studentNumber:'QA-'+key,grade:key==='lower'?'Grade 1':key==='outsider'?'Grade 11':'Grade 9',section:'A'}});
+ fixtures.users[key]={id:key==='root'?'configured-superadmin':user.id,dbId:user.id,profileId:profile?.id,permissions:user.permissions,token:jwt.sign({sub:key==='root'?'configured-superadmin':user.id,role:role.toLowerCase()},process.env.JWT_SECRET,{expiresIn:'6h'})};
+}
+await p.parentStudentLink.upsert({where:{parentId_studentId:{parentId:fixtures.users.parent.dbId,studentId:fixtures.users.learner.profileId}},update:{},create:{parentId:fixtures.users.parent.dbId,studentId:fixtures.users.learner.profileId,relation:'Mother'}});
+await p.parentStudentLink.upsert({where:{parentId_studentId:{parentId:fixtures.users.otherParent.dbId,studentId:fixtures.users.outsider.profileId}},update:{},create:{parentId:fixtures.users.otherParent.dbId,studentId:fixtures.users.outsider.profileId,relation:'Father'}});
+const course=await p.course.upsert({where:{code:'QA-MEETING-PROGRAMMING'},update:{},create:{name:'QA Programming',code:'QA-MEETING-PROGRAMMING',description:'Synthetic course',grade:'Grade 9',teacherId:fixtures.users.teacher.profileId}});
+fixtures.courseId=course.id;
+await p.enrollment.createMany({skipDuplicates:true,data:['learner','classmate'].map(k=>({courseId:course.id,studentId:fixtures.users[k].profileId}))});
+await p.auditLog.create({data:{actorId:fixtures.users.root.dbId,action:'ACADEMIC_PERIOD_CLOSED',targetType:'AcademicPeriodClosure',targetId:year+'::'+q1,metadata:{academicYear:year,term:q1}}});
+fs.writeFileSync('/qa/fixtures.private.json',JSON.stringify(fixtures),{mode:0o600});
+async function req(key,path,method='GET',body,expect=200){
+ const r=await fetch('http://127.0.0.1:5000/api'+path,{method,headers:{Authorization:'Bearer '+fixtures.users[key].token,'content-type':'application/json','x-ui-language':'en'},...(body?{body:JSON.stringify(body)}:{})});
+ const text=await r.text();assert.equal(r.status,expect,path+' '+text.slice(0,400));return text?JSON.parse(text).data:null;
+}
+const permission=(enabled,ids=[],allTeachers=false,term=q1)=>req('root','/academic-calendar/reopen-period','POST',{academicYear:year,term,teacherUserIds:ids,allTeachers,enabled,confirmed:true,reason:'Synthetic correction permission test'});
+await check('a teacher cannot change correction permissions',()=>req('teacher','/academic-calendar/reopen-period','POST',{academicYear:year,term:q1,teacherUserIds:[fixtures.users.teacher.id],enabled:true,confirmed:true,reason:'Forbidden change'},403));
+await check('confirmation and reason are enforced by the server',()=>req('root','/academic-calendar/reopen-period','POST',{academicYear:year,term:q1,teacherUserIds:[fixtures.users.teacher.id],enabled:true,reason:''},400));
+await check('individual grant immediately enables the actual grade entry guard',async()=>{await permission(true,[fixtures.users.teacher.id]);await p.$transaction(tx=>protectGradebookEntry(tx,year,q1,fixtures.users.teacher.id));assert.equal((await req('teacher','/academic-calendar/period-access')).reopeningDecisions.find(d=>d.term===q1).enabled,true)});
+await check('individual revoke persists after reload and prevents grade changes',async()=>{await permission(false,[fixtures.users.teacher.id]);await assert.rejects(()=>p.$transaction(tx=>protectGradebookEntry(tx,year,q1,fixtures.users.teacher.id)),/ACADEMIC_PERIOD_CLOSED/);assert.equal((await req('teacher','/academic-calendar/period-access')).reopeningDecisions.find(d=>d.term===q1).enabled,false)});
+await check('group grant then individual revoke keeps other teachers open',async()=>{await permission(true,[],true);await permission(false,[fixtures.users.teacher.id]);await assert.rejects(()=>p.$transaction(tx=>protectGradebookEntry(tx,year,q1,fixtures.users.teacher.id)),/ACADEMIC_PERIOD_CLOSED/);await p.$transaction(tx=>protectGradebookEntry(tx,year,q1,fixtures.users.otherTeacher.id))});
+await check('group revoke supersedes prior individual grants and never changes general closure',async()=>{await permission(true,[fixtures.users.teacher.id]);await permission(false,[],true);for(const k of ['teacher','otherTeacher'])await assert.rejects(()=>p.$transaction(tx=>protectGradebookEntry(tx,year,q1,fixtures.users[k].id)),/ACADEMIC_PERIOD_CLOSED/);assert.ok((await req('root','/academic-calendar/period-access')).closedPeriods.some(c=>c.term===q1))});
+await check('calendar panel shows effective revocations after an all-teacher change',async()=>{const r=await req('root','/academic-calendar/reopenings');assert.equal(r.grants.filter(g=>g.metadata.term===q1).length,0);assert.ok(r.revocations.some(g=>g.metadata.teacherUserId===fixtures.users.teacher.id&&g.effectiveEnabled===false))});
+await check('open Quarter 2 stays writable and SuperAdmin retains closed-period rights',async()=>{await p.$transaction(tx=>protectGradebookEntry(tx,year,q2,fixtures.users.teacher.id));await p.$transaction(tx=>protectGradebookEntry(tx,year,q1,'configured-superadmin'))});
+await check('guarded teacher directory is searchable by role and grade',async()=>{const r=await req('teacher','/learning/meeting-recipients?q=learner&role=STUDENT&grade=Grade%209');assert.equal(r.items.length,1);assert.equal(r.items[0].id,fixtures.users.learner.id);assert.equal('email'in r.items[0],false)});
+await check('parent and learner cannot enumerate unrelated families or pupils',async()=>{const a=await req('parent','/learning/meeting-recipients?q=outsider');assert.equal(a.items.length,0);const b=await req('learner','/learning/meeting-recipients?q=outsider');assert.equal(b.items.length,0)});
+const meeting=(ids,title='QA Private meeting')=>({requestId:randomUUID(),title,instructions:'Synthetic agenda',participantIds:ids,startsAt:new Date().toISOString(),endsAt:new Date(Date.now()+45*60000).toISOString()});
+await check('unrelated accounts and oversized meetings cannot be invited',async()=>{await req('parent','/learning/meetings','POST',meeting([fixtures.users.outsider.id]),403);await req('teacher','/learning/meetings','POST',meeting(Array.from({length:32},(_,n)=>'invalid-'+n)),400)});
+let m;
+await check('one meeting creates targeted Nexus invitations once, including a retry',async()=>{const body=meeting([fixtures.users.parent.id,fixtures.users.learner.id]);const count=await p.notification.count();m=await req('teacher','/learning/meetings','POST',body,201);assert.equal((await req('teacher','/learning/meetings','POST',body,201)).id,m.id);await req('teacher','/learning/meetings','POST',{...body,title:'Conflicting request details'},409);assert.equal(await p.notification.count(),count+2);fixtures.meetingId=m.id});
+await check('meetings are private in list, joins and media authorization',async()=>{assert.ok((await req('parent','/learning/meetings')).items.some(r=>r.id===m.id));assert.equal((await req('outsider','/learning/meetings')).items.length,0);await req('outsider','/learning/lessons/'+m.id+'/join','POST',{},403);await req('parent','/learning/lessons/'+m.id+'/start','POST',{},403)});
+await check('host starts the real KCS room and invited parent receives a valid token',async()=>{assert.equal((await req('teacher','/learning/meetings')).videoStatus.state,'READY');await req('teacher','/learning/lessons/'+m.id+'/start','POST',{});const token=await req('parent','/learning/lessons/'+m.id+'/join','POST',{});assert.equal(token.moderator,false);await authorizeMedia(token.token)});
+await check('non-invited media token cannot bypass the private gateway',async()=>{const {AccessToken}=await import(require.resolve('livekit-server-sdk'));const lesson=await p.remoteLesson.findUnique({where:{id:m.id}});const t=new AccessToken(process.env.KCS_CLASSROOM_API_KEY,process.env.KCS_CLASSROOM_API_SECRET,{identity:fixtures.users.outsider.id,ttl:'2m'});t.addGrant({roomJoin:true,room:lesson.roomName,canPublish:true});await assert.rejects(async()=>authorizeMedia(await t.toJwt()),/Meeting invitation required/)});
+function awaitToken(t){return t.toJwt()}
+await check('parent can organize a private teacher meeting and learners can invite classmates',async()=>{fixtures.parentMeetingId=(await req('parent','/learning/meetings','POST',meeting([fixtures.users.teacher.id],'Parent and teacher conference'),201)).id;fixtures.studentMeetingId=(await req('learner','/learning/meetings','POST',meeting([fixtures.users.classmate.id],'Study group'),201)).id});
+await check('meetings never appear in academic course lists and can be cancelled',async()=>{assert.equal((await req('teacher','/learning/lessons')).some(l=>[m.id,fixtures.parentMeetingId].includes(l.id)),false);await req('parent','/learning/meetings/'+fixtures.parentMeetingId+'/cancel','POST',{});await req('teacher','/learning/lessons/'+m.id+'/end','POST',{});await req('parent','/learning/lessons/'+m.id+'/join','POST',{},409)});
+const schedule=await p.shiningStudentSchedule.upsert({where:{id:'qa-shining-reminder'},update:{date:new Date('2026-12-14T12:00:00Z')},create:{id:'qa-shining-reminder',studentId:fixtures.users.learner.profileId,createdById:fixtures.users.root.dbId,division:'MIDDLE_UPPER',date:new Date('2026-12-14T12:00:00Z'),topic:'Respect and service'}});
+await check('FR/EN parent notices name the child and date, never invite the guardian to present',async()=>{for(const language of ['fr','en']){const r=await shiningQueuedMessage({metadata:{shiningScheduleId:schedule.id,recipientId:fixtures.users.parent.dbId,shiningAudience:'LEARNER',language},recipientName:'Synthetic Guardian'});assert.ok(r.body.includes('learner Synthetic')||r.body.includes('Synthetic learner'));assert.ok(r.title.includes('14'));assert.match(r.body,language==='fr'?/votre enfant/:/your child/);assert.doesNotMatch(r.body,/Dear Synthetic Guardian,[\s\S]*Your Shining Student presentation is scheduled/)}});
+await check('current schedule and verified family relation control queued reminders',async()=>{await p.shiningStudentSchedule.update({where:{id:schedule.id},data:{date:new Date('2026-12-15T12:00:00Z')}});const row={metadata:{shiningScheduleId:schedule.id,recipientId:fixtures.users.parent.dbId,shiningAudience:'PARENT',language:'en'},recipientName:'Guardian'};assert.match((await shiningQueuedMessage(row)).title,/15/);assert.equal(await shiningQueuedMessage({...row,metadata:{...row.metadata,recipientId:fixtures.users.otherParent.dbId}}),null);assert.equal(await shiningQueuedMessage({metadata:{mailQueueVersion:1},recipientName:'Other message'}),undefined)});
+await check('website photo uploads accept exactly 17 MiB and reject one additional byte',async()=>{
+ const original=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Z7VIAAAAASUVORK5CYII=','base64');
+ for(const [size,status]of [[17*1024*1024,201],[17*1024*1024+1,413]]){
+  const bytes=Buffer.alloc(size);original.copy(bytes);const form=new FormData();form.append('file',new Blob([bytes],{type:'image/png'}),'quality.png');form.append('title','Synthetic 17 MB boundary');form.append('category','QA');
+  const r=await fetch('http://127.0.0.1:5000/api/media/upload',{method:'POST',headers:{Authorization:'Bearer '+fixtures.users.root.token},body:form});assert.equal(r.status,status,await r.text());
+ }
+});
+await check('website photo upload is also authorized for Media, not students',async()=>{for(const [who,status]of [['media',201],['learner',403]]){const form=new FormData();form.append('file',new Blob([Buffer.from([255,216,255,224,0,0])],{type:'image/jpeg'}),'small.jpg');const r=await fetch('http://127.0.0.1:5000/api/media/upload',{method:'POST',headers:{Authorization:'Bearer '+fixtures.users[who].token},body:form});assert.equal(r.status,status,await r.text())}});
+fs.writeFileSync('/qa/fixtures.private.json',JSON.stringify(fixtures),{mode:0o600});fs.writeFileSync('/qa/functional-results.json',JSON.stringify({status:'PASS',results},null,2));
+await p.$disconnect();console.log('FUNCTIONAL_PASS',results.length);

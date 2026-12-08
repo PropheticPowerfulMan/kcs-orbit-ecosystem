@@ -103,7 +103,7 @@ export default function CourseSyllabi() {
       setItems(list.data.data || []);
       if (owned) setCourses(owned.data.data || []);
     } catch (e: any) {
-      setError(e.response?.data?.message || tr('Impossible de charger les syllabus.', 'Unable to load syllabi.'));
+      setError(e.response?.data?.message || tr('Impossible de charger les documents.', 'Unable to load documents.'));
     } finally {
       setLoading(false);
     }
@@ -145,7 +145,7 @@ export default function CourseSyllabi() {
   }, [items, query, language]);
   useEffect(() => {
     if (selected) {
-      setTitle(tr('Syllabus de ', 'Syllabus for ') + selected.name);
+      setTitle(tr('Document de ', 'Document for ') + selected.name);
       // A new publication never inherits a previous class-wide audience invisibly.
       setTargetMode('selected');setTargetClass('');setTargetUserIds([]);setSharedUserIds([]);setRecipientQuery('');setRecipientRole('ALL');
     }
@@ -182,7 +182,7 @@ export default function CourseSyllabi() {
       setFile(null);
       setDescription('');
       setTargetMode('selected');setTargetUserIds([]);setTargetClass('');setSharedUserIds([]);
-      setNotice(tr(`Syllabus publié pour ${response.data.data.delivery.recipients} compte(s) Nexus.`, `Syllabus published for ${response.data.data.delivery.recipients} Nexus account(s).`));
+      setNotice(tr(`Document publié pour ${response.data.data.delivery.recipients} compte(s) Nexus.`, `Document published for ${response.data.data.delivery.recipients} Nexus account(s).`));
       await load();
     } catch (e: any) {
       setError(e.response?.data?.message || tr('Publication impossible.', 'Publication failed.'));
@@ -214,7 +214,7 @@ export default function CourseSyllabi() {
   };
   const saveEdit = async () => {
     if (!editing || !editTitle.trim()) {
-      setError(tr('Indiquez un titre pour le syllabus.', 'Enter a title for the syllabus.'));
+      setError(tr('Indiquez un titre pour le document.', 'Enter a title for the document.'));
       return;
     }
     setBusy(true);
@@ -232,7 +232,7 @@ export default function CourseSyllabi() {
       if (editFile) form.append('file', editFile);
       await syllabiAPI.publish(editing.id, form);
       setEditing(null);
-      setNotice(editFile ? tr('Le document a été remplacé et mis à jour.', 'The document was replaced and updated.') : tr('Les informations du syllabus ont été mises à jour.', 'The syllabus information was updated.'));
+      setNotice(editFile ? tr('Le document a été remplacé et mis à jour.', 'The document was replaced and updated.') : tr('Les informations du document ont été mises à jour.', 'The document information was updated.'));
       await load();
     } catch (e: any) {
       setError(e.response?.data?.message || tr('Modification impossible.', 'Update failed.'));
@@ -247,7 +247,7 @@ export default function CourseSyllabi() {
     try {
       await syllabiAPI.remove(deleting.id);
       setDeleting(null);
-      setNotice(tr('Le syllabus a été supprimé des dashboards élèves.', 'The syllabus was removed from learner dashboards.'));
+      setNotice(tr('Le document a été retiré des espaces élèves.', 'The document was removed from learner dashboards.'));
       await load();
     } catch (e: any) {
       setError(e.response?.data?.message || tr('Suppression impossible.', 'Deletion failed.'));
@@ -279,7 +279,7 @@ export default function CourseSyllabi() {
           <PublishedCalendarStrip/>
           <header className="nexus-workspace-heading nexus-syllabus-hero mb-6">
             <p className="nexus-workspace-kicker">{tr('KCS Nexus · Documents académiques', 'KCS Nexus · Academic documents')}</p>
-            <h1 className="mt-2 text-3xl font-bold text-kcs-blue-950 dark:text-white">{tr('Syllabus des cours', 'Course syllabi')}</h1>
+            <h1 className="mt-2 text-3xl font-bold text-kcs-blue-950 dark:text-white">{tr('Documents des cours', 'Course documents')}</h1>
             <p className="mt-2 max-w-3xl text-sm text-slate-600 dark:text-slate-300">{tr('Documents officiels publiés par chaque enseignant pour les élèves réellement inscrits à son cours.', 'Official documents published by each teacher for learners actually enrolled in the course.')}</p>
           </header>
           {error && <p className="mb-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-700">{error}</p>}
@@ -293,7 +293,7 @@ export default function CourseSyllabi() {
             <section className={card}>
               <h2 className="flex items-center gap-2 text-xl font-bold text-kcs-blue-950 dark:text-white">
                 <Upload size={20} />
-                {tr('Publier ou remplacer un syllabus', 'Publish or replace a syllabus')}
+                {tr('Publier ou remplacer un document', 'Publish or replace a document')}
               </h2>
               <p className="mt-2 text-sm text-slate-500">{tr('PDF, DOC ou DOCX · 15 Mo maximum. Choisissez précisément les élèves qui doivent le recevoir.', 'PDF, DOC or DOCX · 15 MB maximum. Choose exactly which learners should receive it.')}</p>
               <div className="mt-5 grid items-start gap-4 md:grid-cols-2">
@@ -310,7 +310,7 @@ export default function CourseSyllabi() {
                   <small className="font-normal text-slate-500 dark:text-slate-300">{tr('Seuls vos cours officiels sont proposés.', 'Only your official courses are listed.')}</small>
                 </label>
                 <label className="grid gap-1 text-sm font-semibold text-kcs-blue-950 dark:text-white">
-                  {tr('Année scolaire du syllabus', 'Syllabus academic year')}
+                  {tr('Année scolaire du document', 'Document academic year')}
                   <input className={field} value={year} onChange={(e) => setYear(e.target.value)} pattern="\d{4}-\d{4}" placeholder="2026-2027" />
                   <small className="font-normal text-slate-500 dark:text-slate-300">{tr('Exemple : 2026-2027. Cette année identifie la période scolaire couverte par le document.', 'Example: 2026-2027. This identifies the school year covered by the document.')}</small>
                 </label>
@@ -360,7 +360,7 @@ export default function CourseSyllabi() {
                 </label>
                 <label className="md:col-span-2 flex cursor-pointer items-center justify-center rounded-xl border-2 border-dashed border-kcs-blue-300 p-5 text-sm font-bold text-kcs-blue-700 dark:text-sky-200">
                   <FileText className="mr-2" />
-                  {file?.name || tr('Sélectionner le syllabus', 'Select syllabus document')}
+                  {file?.name || tr('Sélectionner le document', 'Select document')}
                   <input className="sr-only" type="file" accept=".pdf,.doc,.docx" onChange={(e) => setFile(e.target.files?.[0] || null)} />
                 </label>
                 <button disabled={busy} onClick={() => void publish()} className="md:col-span-2 rounded-xl bg-emerald-700 px-5 py-3 font-bold text-white disabled:opacity-50">
@@ -396,7 +396,7 @@ export default function CourseSyllabi() {
             ) : searchableItems.length === 0 ? (
               <div className={card}>
                 <BookOpen className="text-kcs-blue-500" />
-                <p className="mt-3 font-bold dark:text-white">{tr('Aucun syllabus publié pour le moment.', 'No syllabus has been published yet.')}</p>
+                <p className="mt-3 font-bold dark:text-white">{tr('Aucun document publié pour le moment.', 'No document has been published yet.')}</p>
               </div>
             ) : (
               <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -469,7 +469,7 @@ export default function CourseSyllabi() {
                   {editing.course.code} · {editing.course.grade}
                 </p>
                 <h2 id="syllabus-edit-title" className="mt-1 text-xl font-bold sm:text-2xl">
-                  {tr('Modifier le syllabus', 'Edit syllabus')}
+                  {tr('Modifier le document', 'Edit document')}
                 </h2>
                 <p className="mt-1 text-sm text-blue-100">{editing.course.name}</p>
               </div>
@@ -524,7 +524,7 @@ export default function CourseSyllabi() {
               <AlertTriangle />
             </div>
             <h2 id="syllabus-delete-title" className="mt-4 text-xl font-bold text-kcs-blue-950 dark:text-white">
-              {tr('Supprimer ce syllabus ?', 'Delete this syllabus?')}
+              {tr('Supprimer ce document ?', 'Delete this document?')}
             </h2>
             <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{tr('Le document sera retiré immédiatement des dashboards élèves et cette action restera auditée.', 'The document will immediately be removed from learner dashboards and the action will remain audited.')}</p>
             <p className="mt-4 rounded-xl bg-red-50 p-3 text-sm font-bold text-red-800 dark:bg-red-950/40 dark:text-red-200">

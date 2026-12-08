@@ -1,3 +1,4 @@
+import {learningResourceMediaRouter} from './learning-videos.routes.js'
 import {valueWordRouter} from './value-word.routes.js'
 import{classroomPassesRouter}from'./classroom-passes.routes.js'
 import {schoolAnnouncementsRouter} from './school-announcements.routes.js'
@@ -63,6 +64,7 @@ router.use('/report-card-receipts', reportCardReceiptsRouter)
 router.use('/transcript-receipts',transcriptReceiptsRouter)
 router.use('/certificate-receipts',certificateReceiptsRouter)
 router.use('/personal-portraits',personalPortraitsRouter)
+router.use('/learning/resource-media',learningResourceMediaRouter)
 router.use('/learning',learningRouter)
 router.use('/classroom-passes',classroomPassesRouter)
 router.use('/value-word',valueWordRouter)

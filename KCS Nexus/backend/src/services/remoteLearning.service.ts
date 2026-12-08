@@ -1,3 +1,4 @@
+import {meetingPermission,meetingSnapshot,MEETING_TERM} from '../utils/meetingPolicy.js';
 import {assertAccountAccess} from './accountAccess.service.js'
 import type {Prisma} from '@prisma/client'
 import {AccessToken,RoomServiceClient,WebhookReceiver,TokenVerifier,TrackSource} from 'livekit-server-sdk'
@@ -36,15 +37,17 @@ export async function remoteCourseScope(a:RemoteActor):Promise<Prisma.CourseWher
 export async function lessonAccess(a:RemoteActor,id:string,write=false){
  const lesson=await prisma.remoteLesson.findUnique({where:{id},include:{course:{select:{id:true,teacherId:true}},resources:{select:{id:true,name:true,mime:true,createdAt:true}}}})
  if(!lesson)throw new ApiError(404,'Class not found / Cours à distance introuvable')
- const manages=a.academic||lesson.ownerId===a.id
+ const meeting=meetingPermission(lesson.courseSnapshot,lesson.ownerId,a.id,a.root)
+ const manages=meeting.meeting?meeting.manages:a.academic||lesson.ownerId===a.id
  if(write&&!manages)throw new ApiError(403,'Only the organizer or academic leadership can manage this class / Gestion réservée à l’organisateur ou à la direction')
- if(!manages){const course=lesson.courseId&&await prisma.course.findFirst({where:{id:lesson.courseId,...await remoteCourseScope(a)},select:{id:true}});if(!course)throw new ApiError(403,'Class access denied / Accès au cours refusé')}
+ if(meeting.meeting&&!meeting.allowed)throw new ApiError(403,'Meeting invitation required / Invitation à la réunion requise')
+ if(!meeting.meeting&&!manages){const course=lesson.courseId&&await prisma.course.findFirst({where:{id:lesson.courseId,...await remoteCourseScope(a)},select:{id:true}});if(!course)throw new ApiError(403,'Class access denied / Accès au cours refusé')}
  return{lesson,manages}
 }
-export async function lessonWritable(a:RemoteActor,lesson:{academicYear:string;term:string}){assertAcademicPeriodOpen(await academicPeriodAccess(prisma,a.reference),lesson.academicYear,lesson.term)}
+export async function lessonWritable(a:RemoteActor,lesson:{academicYear:string;term:string}){if(lesson.term===MEETING_TERM)return;assertAcademicPeriodOpen(await academicPeriodAccess(prisma,a.reference),lesson.academicYear,lesson.term)}
 export async function classroomToken(a:RemoteActor,id:string){
  const {lesson,manages}=await lessonAccess(a,id)
- if(a.role==='PARENT'&&!a.teacherProfile&&!a.academic)throw new ApiError(403,'Parents follow resources and schedules; video access is for enrolled learners / Accès vidéo réservé aux élèves inscrits')
+ if(!meetingSnapshot(lesson.courseSnapshot)&&a.role==='PARENT'&&!a.teacherProfile&&!a.academic)throw new ApiError(403,'Parents follow resources and schedules; video access is for enrolled learners / Accès vidéo réservé aux élèves inscrits')
  if(!videoConfigured())throw new ApiError(503,'KCS video is not configured yet / La vidéo KCS n’est pas encore configurée')
  if(lesson.blockedUserIds.includes(a.id))throw new ApiError(403,'Removed from this class / Accès à ce cours retiré')
  if(lesson.status!=='LIVE'||Date.now()>lesson.endsAt.getTime()+15*60000)throw new ApiError(409,'This class is not live / Ce cours n’est pas en direct')
@@ -87,6 +90,8 @@ export async function authorizeMedia(token:string){
  ])
  if(!lesson||!user||lesson.status!=='LIVE'||lesson.endsAt.getTime()+15*60000<Date.now()||lesson.blockedUserIds.includes(user.id)||user.passwordChangedAt&&user.passwordChangedAt.getTime()>Number(claims.iat||0)*1000)throw new ApiError(403,'Classroom authorization denied')
  await assertAccountAccess(user.id)
+ const meeting=meetingPermission(lesson.courseSnapshot,lesson.ownerId,user.id,user.role==='ADMIN'&&user.email.toLowerCase()===(process.env.SUPERADMIN_EMAIL||'').toLowerCase())
+ if(meeting.meeting){if(!meeting.allowed)throw new ApiError(403,'Meeting invitation required');return}
  const leadership=user.role==='ADMIN'&&user.email.toLowerCase()===(process.env.SUPERADMIN_EMAIL||'').toLowerCase()||user.permissions.some(p=>['nexus:principal-workspace','nexus:senior-teacher-workspace'].includes(p))||lesson.ownerId===user.id
  if(!leadership&&!lesson.course?.enrollments.length)throw new ApiError(403,'Classroom enrollment required')
  // A live, authorized class is controlled by its organizer, independently of the schoolwide continuity notice.

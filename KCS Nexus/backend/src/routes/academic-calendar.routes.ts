@@ -1,3 +1,4 @@
+import {reopeningMetadata,resolvePeriodReopenings} from '../utils/periodReopenings.js';
 import {freezeAnnualPlacements} from '../services/annualPlacementSnapshot.service.js'
 import {invalidateOrbitSharedDirectory} from '../services/orbitSharedDirectory.js'
 import { closeAcademicPeriod } from '../services/academicPeriodClosure.service.js'
@@ -98,8 +99,14 @@ academicCalendarRouter.get('/reopenings', requireSuperAdmin(), asyncHandler(asyn
     prisma.auditLog.findMany({ where: { targetType: 'AcademicPeriodReopening' }, select: { id: true, action: true, metadata: true, createdAt: true }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }),
   ]);
   const latest = new Map<string, typeof events[number]>();
-  for (const e of events) { const m = e.metadata as any; latest.set(m.academicYear+'::'+m.term+'::'+m.teacherUserId, e); }
-  return success(res, { teachers, grants: [...latest.values()].filter(e => e.action === 'ACADEMIC_PERIOD_REOPENED') });
+  for (const e of events) { const m = reopeningMetadata(e.metadata); if(m) latest.set(m.academicYear+'::'+m.term+'::'+m.teacherUserId, {...e,metadata:m}); }
+  const directives=[...latest.values()].map(e=>{
+    const m=reopeningMetadata(e.metadata)!;
+    const effectiveEnabled=m.teacherUserId==='*'?e.action==='ACADEMIC_PERIOD_REOPENED':resolvePeriodReopenings(events,m.teacherUserId).find(d=>d.academicYear===m.academicYear&&d.term===m.term)?.enabled===true;
+    return {...e,effectiveEnabled};
+  });
+  return success(res, {teachers,grants:directives.filter(e=>e.effectiveEnabled),revocations:directives.filter(e=>!e.effectiveEnabled)});
+
 }));
 academicCalendarRouter.post('/reopen-period', requireSuperAdmin(), asyncHandler(async (req: AuthenticatedRequest, res) => {
   const tr = (fr: string, en: string) => req.get('x-ui-language') === 'en' ? en : fr;
@@ -113,18 +120,22 @@ academicCalendarRouter.post('/reopen-period', requireSuperAdmin(), asyncHandler(
   const teacherIds = input.allTeachers ? ['*'] : [...new Set(input.teacherUserIds)];
   if (!input.allTeachers && await prisma.teacherProfile.count({where: {userId: {in: teacherIds}}}) !== teacherIds.length) throw new ApiError(400, tr('La sélection contient un enseignant inconnu.', 'The selection contains an unknown teacher.'));
   const actorId = await databaseActorId(req.user!.sub);
+  const calendars=await academicCalendars({strict:true});
   const result = await prisma.$transaction(async tx => {
     await lockAcademicYears(tx, [input.academicYear], true);
-    const access = await academicPeriodAccess(tx);
+    const access = await academicPeriodAccess(tx,undefined,calendars);
     if (!(access.calendars ?? []).some(c => c.name === input.academicYear)) throw new ApiError(409, tr('Année scolaire non publiée.', 'This school year is not published.'));
     if (input.enabled && !academicPeriodIsReadOnly(access, input.academicYear, input.term)) throw new ApiError(409, tr('Cette période est déjà ouverte.', 'This period is already open.'));
+    const last=await tx.auditLog.findFirst({where:{targetType:'AcademicPeriodReopening',metadata:{path:['academicYear'],equals:input.academicYear}},orderBy:{createdAt:'desc'},select:{createdAt:true}});
+    const createdAt=new Date(Math.max(Date.now(),(last?.createdAt.getTime()??0)+1));
     await tx.auditLog.createMany({ data: teacherIds.map(teacherUserId => ({
+      createdAt,
       actorId, action: input.enabled ? 'ACADEMIC_PERIOD_REOPENED' : 'ACADEMIC_PERIOD_REOPENING_REVOKED',
       targetType: 'AcademicPeriodReopening', targetId: input.academicYear+'::'+input.term+'::'+teacherUserId,
       metadata: { academicYear: input.academicYear, term: input.term, teacherUserId, reason: input.reason },
     })) });
     return { academicYear: input.academicYear, term: input.term, affectedTeachers: teacherIds, enabled: input.enabled };
-  });
+  },{timeout:15000,maxWait:10000});
   return success(res, result, tr('Dérogation enregistrée. La clôture générale reste inchangée.', 'Permission saved. The general closure remains unchanged.'));
 }));
 
