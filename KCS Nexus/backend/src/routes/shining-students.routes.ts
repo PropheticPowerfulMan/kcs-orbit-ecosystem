@@ -154,7 +154,7 @@ shiningStudentsRouter.post('/generate', requireAdmin(), asyncHandler(async (req:
     include: scheduleInclude,
     orderBy: [{ date: 'asc' }, { division: 'asc' }],
   })
-  const language=req.get('Accept-Language')?.toLowerCase().startsWith('en')?'en':'fr'
+  const language=(req.get('x-ui-language')||req.get('Accept-Language')||'fr').toLowerCase().startsWith('en')?'en':'fr'
   const parents=[...new Map(created.flatMap(item=>item.student.parentLinks.map(link=>[link.parent.id,link.parent]as const))).values()]
   const familyTargets=await familyEmailRecipients(parents,undefined,true)
   for(const item of created){

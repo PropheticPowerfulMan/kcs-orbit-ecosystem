@@ -2,6 +2,7 @@ import { canonicalAcademicTerm } from "./academicCycle.js";
 
 export type AcademicPeriodAccess = {
   canManageClosedPeriods?: boolean;
+  reopeningDecisions?: Array<{academicYear:string;term:string;enabled:boolean}>;
   reopenedPeriods?: Array<{ academicYear: string; term: string }>;
   calendars?: Array<{
     name: string;
@@ -30,6 +31,8 @@ export const quarterTerms = [
 const termName = (term: string) => canonicalAcademicTerm(term) ?? term;
 export function academicPeriodHasReopening(access: AcademicPeriodAccess, year: string, term: string) {
   const current = termName(term);
+  const decision = access.reopeningDecisions?.find(item=>item.academicYear===year&&termName(item.term)===current);
+  if(decision)return decision.enabled;
   const quarter = quarterTerms.indexOf(current);
   const semester = quarter < 0 ? current : quarter < 2 ? 'Semester 1' : 'Semester 2';
   return (access.reopenedPeriods ?? []).some(item => item.academicYear === year
@@ -215,7 +218,7 @@ export function closedGradebookChanged(
 
 export function academicEntryPeriod(access: AcademicPeriodAccess, year: string) {
   const workflow = [quarterTerms[0], quarterTerms[1], 'Semester 1', quarterTerms[2], quarterTerms[3], 'Semester 2', 'Annual final']
-  const globalAccess = { ...access, canManageClosedPeriods: false, reopenedPeriods: [] };
+  const globalAccess = { ...access, canManageClosedPeriods: false, reopenedPeriods: [], reopeningDecisions: [] };
   const pendingClosureTerm = workflow.find(term => !academicPeriodIsReadOnly(globalAccess, year, term)) ?? null
   const activeEntryTerm = pendingClosureTerm === 'Semester 1' ? quarterTerms[1]
     : pendingClosureTerm === 'Semester 2' ? quarterTerms[3] : pendingClosureTerm
@@ -243,7 +246,7 @@ export function futureGradebookChanged(previous: unknown, next: unknown, access:
   ].map(key => key.slice(key.lastIndexOf('::') + 2)))]
     .filter(candidate => /^\d{4}-\d{4}$/.test(candidate) && Number(candidate.slice(0, 4)) > Number(year.slice(0, 4)));
   if (futureYears.length && closedGradebookChanged(previous, next, {
-    ...access, canManageClosedPeriods: false, reopenedPeriods: [],
+    ...access, canManageClosedPeriods: false, reopenedPeriods: [], reopeningDecisions: [],
     closedPeriods: futureYears.map(academicYear => ({ academicYear, term: 'Annual final' })),
   })) return true;
   for (const field of ['advancedGradebookByCycle', 'advancedGradebookByCourse', 'gradebookColumnsByCourse']) {
@@ -259,7 +262,7 @@ export function futureGradebookChanged(previous: unknown, next: unknown, access:
   return closedGradebookChanged(previous, next, {
     ...access,
     canManageClosedPeriods: false,
-    reopenedPeriods: [],
+    reopenedPeriods: [], reopeningDecisions: [],
     closedPeriods: futureGradebookPeriods(access, year).map(term => ({ academicYear: year, term })),
   });
 }

@@ -29,7 +29,7 @@ class DiskMediaStorage implements multer.StorageEngine{
   req.once('aborted',aborted)
   const meter=new Transform({transform(chunk:Buffer,_encoding,done){
    size+=chunk.length
-   if(size>limit)return done(new ApiError(413,tr(req,file.mimetype.startsWith('video/')?'Une vidéo ne peut pas dépasser 500 Mo.':'Une image ne peut pas dépasser 10 Mo.',file.mimetype.startsWith('video/')?'A video must not exceed 500 MB.':'An image must not exceed 10 MB.')))
+   if(size>limit)return done(new ApiError(413,tr(req,file.mimetype.startsWith('video/')?'Une vidéo ne peut pas dépasser 500 Mo.':'Une image ne peut pas dépasser 17 Mo.',file.mimetype.startsWith('video/')?'A video must not exceed 500 MB.':'An image must not exceed 17 MB.')))
    if(size-lastCheck>=32*1024*1024){lastCheck=size;void assertMediaUploadSpace(reserveBytes,req.get('x-ui-language')).then(()=>done(null,chunk),error=>done(error));return}
    done(null,chunk)
   }})
@@ -40,7 +40,7 @@ class DiskMediaStorage implements multer.StorageEngine{
 const parser=multer({storage:new DiskMediaStorage(),limits:{fileSize:MAX_VIDEO_UPLOAD_BYTES+1,files:1,fields:12,fieldSize:65536,parts:14},fileFilter:(_req,file,callback)=>supportedMediaType(file.originalname,file.mimetype)?callback(null,true):callback(new ApiError(415,'Unsupported media type. Use JPG, PNG, WebP, GIF, MP4 or WebM.'))}).single('file')
 
 export function mediaUploadMiddleware(req:Request,res:Response,next:NextFunction){
- parser(req,res,error=>next(error instanceof multer.MulterError&&error.code==='LIMIT_FILE_SIZE'?new ApiError(413,tr(req,'Limite : 500 Mo par vidéo et 10 Mo par image.','Limit: 500 MB per video and 10 MB per image.')):error))
+ parser(req,res,error=>next(error instanceof multer.MulterError&&error.code==='LIMIT_FILE_SIZE'?new ApiError(413,tr(req,'Limite : 500 Mo par vidéo et 17 Mo par image.','Limit: 500 MB per video and 17 MB per image.')):error))
 }
 export async function validateDiskMedia(file:Express.Multer.File){
  const descriptor=await open(file.path,'r');try{const buffer=Buffer.alloc(16),read=await descriptor.read(buffer,0,buffer.length,0);return file.size<=mediaUploadLimit(file.mimetype)&&validateMediaUpload({...file,buffer:buffer.subarray(0,read.bytesRead)})}finally{await descriptor.close()}

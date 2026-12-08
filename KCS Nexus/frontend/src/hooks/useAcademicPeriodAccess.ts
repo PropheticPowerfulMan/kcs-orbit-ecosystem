@@ -4,6 +4,7 @@ import { useAuthStore } from "@/store/authStore";
 
 type Access = {
   canManageClosedPeriods?: boolean;
+  reopeningDecisions?: Array<{academicYear:string;term:string;enabled:boolean}>;
   reopenedPeriods?: Array<{ academicYear: string; term: string }>;
   activeAcademicYear: string | null;
   activeEntryTerm?: string | null;
@@ -41,8 +42,9 @@ export function isAcademicPeriodReadOnly(
       ? "Semester 1"
       : "Semester 2"
     : normalized;
-  if (access.canManageClosedPeriods || (access.reopenedPeriods ?? []).some(period =>
-    period.academicYear === year && ["Annual final", normalized, semester].includes(period.term.replace(/Trimester/gi, "Quarter")))) return false;
+  const decision=access.reopeningDecisions?.find(item=>item.academicYear===year&&item.term.replace(/Trimester/gi,'Quarter')===normalized);
+  if (access.canManageClosedPeriods || (decision ? decision.enabled : (access.reopenedPeriods ?? []).some(period =>
+    period.academicYear === year && ["Annual final", normalized, semester].includes(period.term.replace(/Trimester/gi, "Quarter"))))) return false;
   return access.closedPeriods.some(
     (period) =>
       period.academicYear === year &&

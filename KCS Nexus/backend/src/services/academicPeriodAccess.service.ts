@@ -1,3 +1,4 @@
+import {resolvePeriodReopenings} from '../utils/periodReopenings.js';
 import { Prisma } from "@prisma/client";
 import { prisma } from "../config/prisma.js";
 import { ApiError } from "../utils/api.js";
@@ -30,15 +31,11 @@ export async function academicPeriodAccess(
       select: { metadata: true, createdAt: true, action: true }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     }) : Promise.resolve([]),
   ]);
-  const latest = new Map<string, { academicYear: string; term: string; teacherUserId: string; enabled: boolean }>();
-  for (const row of grants) {
-    const m = row.metadata as { academicYear: string; term: string; teacherUserId: string };
-    if (m.teacherUserId === actorId || m.teacherUserId === '*') latest.set(m.academicYear + '::' + m.term + '::' + m.teacherUserId,
-      { ...m, enabled: row.action === 'ACADEMIC_PERIOD_REOPENED' });
-  }
+  const reopeningDecisions = actorId ? resolvePeriodReopenings(grants,actorId) : [];
   const access: AcademicPeriodAccess = {
     canManageClosedPeriods: actorId === "configured-superadmin",
-    reopenedPeriods: [...latest.values()].filter(item => item.enabled).map(({ academicYear, term }) => ({ academicYear, term })),
+    reopeningDecisions,
+    reopenedPeriods: reopeningDecisions.filter(item => item.enabled).map(({ academicYear, term }) => ({ academicYear, term })),
     calendars: calendars.map((calendar) => ({
       name: calendar.name,
       startDate: calendar.startDate,
@@ -52,7 +49,7 @@ export async function academicPeriodAccess(
       closedAt: row.createdAt.toISOString(),
     })),
   };
-  return { ...access, ...academicEntryPeriod({ ...access, canManageClosedPeriods: false, reopenedPeriods: [] }, access.activeAcademicYear || ''), closureMode: 'MANUAL_OR_AUTOMATIC_AFTER_7_DAYS' as const };
+  return { ...access, ...academicEntryPeriod({ ...access, canManageClosedPeriods: false, reopenedPeriods: [], reopeningDecisions: [] }, access.activeAcademicYear || ''), closureMode: 'MANUAL_OR_AUTOMATIC_AFTER_7_DAYS' as const };
 }
 export async function lockAcademicYears(
   db: Prisma.TransactionClient,

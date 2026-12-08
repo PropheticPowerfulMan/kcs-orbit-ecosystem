@@ -78,6 +78,7 @@ app.post('/api/learning/media-webhook',express.raw({type:'application/webhook+js
 app.get('/api/learning/media-authorize',asyncHandler(async(req,res)=>{await authorizeMedia(req.get('X-KCS-Classroom-Token')||'');return res.status(204).end()}))
 app.use(express.json({ limit: '8mb' }))
 app.use(express.urlencoded({ extended: true }))
+morgan.token('url',req=>{const url=(req as {originalUrl?:string}).originalUrl||req.url||'/';return url.includes('/learning/resource-media/')?url.split('?')[0]:url})
 app.use(morgan(env.NODE_ENV === 'production' ? 'combined' : 'dev'))
 // Approved election profiles are rendered on the school's separate election origin.
 app.use('/api/uploads/elections',(_req,res,next)=>{res.setHeader('Cross-Origin-Resource-Policy','cross-origin');next()})

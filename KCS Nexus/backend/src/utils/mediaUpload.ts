@@ -1,6 +1,6 @@
 import path from 'node:path'
 
-export const MAX_MEDIA_UPLOAD_BYTES = 10 * 1024 * 1024
+export const MAX_MEDIA_UPLOAD_BYTES = 17 * 1024 * 1024
 export const MAX_VIDEO_UPLOAD_BYTES = 500 * 1024 * 1024
 export const mediaUploadLimit = (mime:string) => mime.startsWith('video/') ? MAX_VIDEO_UPLOAD_BYTES : MAX_MEDIA_UPLOAD_BYTES
 

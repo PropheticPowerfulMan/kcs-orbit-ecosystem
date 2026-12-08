@@ -89,7 +89,7 @@ export default function AcademicPeriodClosurePanel({
       )}
       <div className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
         {terms.map((term) => {
-          const readOnly = isAcademicPeriodReadOnly(access ? { ...access, canManageClosedPeriods: false, reopenedPeriods: [] } : null, year, term);
+          const readOnly = isAcademicPeriodReadOnly(access ? { ...access, canManageClosedPeriods: false, reopenedPeriods: [], reopeningDecisions: [] } : null, year, term);
           return (
             <article
               key={term}

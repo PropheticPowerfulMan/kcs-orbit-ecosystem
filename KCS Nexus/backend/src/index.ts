@@ -1,3 +1,4 @@
+import {startLearningVideoCleanup} from './routes/learning-videos.routes.js'
 import {startValueWordWorker} from './services/valueWord.service.js'
 import {prepareAnnualPromotionReviews} from './services/annualPromotionReview.service.js'
 import {startJuryWorkers} from './jury/worker.js'
@@ -28,6 +29,7 @@ const start = async () => {
     startAcademicAutoClosureWorker()
     void prepareAnnualPromotionReviews().catch(error=>console.error('[annual-review]',error instanceof Error?error.message:'Review unavailable'))
     startMediaUploadCleanup()
+    startLearningVideoCleanup()
     startSentinelStaffAttendanceSync()
     startRegistryMirrorReconciliation()
     if(process.env.JURY_ENABLED==='true')startJuryWorkers()
