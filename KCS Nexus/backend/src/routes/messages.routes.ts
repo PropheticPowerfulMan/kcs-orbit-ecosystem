@@ -1,9 +1,10 @@
+import { validateCommunicationFiles } from '../utils/messageAttachments.js'
 import { mailboxDirection } from '../utils/messageMailbox.js'
 import {hasDisciplineWorkspaceAccess,DISCIPLINE_WORKSPACE_PERMISSION} from '../utils/staffWorkspace.js'
 import {Prisma} from '@prisma/client'
 import {familyEmailRecipients} from '../services/familyEmailRecipients.js'
 import { queueMessageBatch } from '../services/messageBatch.js'
-import { Router } from 'express'
+import { Router, type RequestHandler } from 'express'
 import multer from 'multer'
 import { z } from 'zod'
 import { prisma } from '../config/prisma.js'
@@ -11,8 +12,6 @@ import { env } from '../config/env.js'
 import { authenticate, type AuthenticatedRequest } from '../middleware/auth.js'
 import { ApiError, asyncHandler, success } from '../utils/api.js'
 import { getRouteParam } from '../utils/request.js'
-import { sendSchoolMail } from '../utils/mail.js'
-import { sendSchoolSms } from '../utils/sms.js'
 
 export const messagesRouter = Router()
 const trackingPixel = Buffer.from('R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=', 'base64')
@@ -31,7 +30,17 @@ const messageSchema = z.object({ recipientId: z.string().min(1), subject: z.stri
 const jsonArray = (value: unknown) => typeof value === 'string' ? JSON.parse(value) : value
 const parentDeliverySchema = z.object({ recipientIds: z.preprocess(jsonArray, z.array(z.string().min(1)).min(1).max(10000)), channels: z.preprocess(jsonArray, z.array(z.enum(['email','sms','nexus'])).min(1)), subject: z.string().min(2).max(160), body: z.string().min(1).max(10000), requestId: z.string().min(8).max(128).optional(), language: z.enum(['fr','en']).optional() })
 const attachmentTypes = new Set(['application/pdf','application/msword','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.ms-excel','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','text/plain','text/csv','image/jpeg','image/png','image/webp','audio/mpeg','audio/mp4','audio/ogg','audio/webm','audio/wav','audio/x-wav','video/mp4','video/webm','video/quicktime','video/ogg'])
-const attachmentUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 26214400, files: 1 }, fileFilter: (_req, file, cb) => attachmentTypes.has(file.mimetype) ? cb(null, true) : cb(new ApiError(400, 'Unsupported attachment type')) })
+const attachmentUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 26214400, files: 8 }, fileFilter: (_req, file, cb) => attachmentTypes.has(file.mimetype) ? cb(null, true) : cb(new ApiError(400, 'Type de pièce jointe non pris en charge. / Unsupported attachment type.')) })
+const receiveCommunicationFiles = attachmentUpload.fields([{ name: 'attachment', maxCount: 8 }, { name: 'attachments', maxCount: 8 }])
+const uploadCommunicationFiles: RequestHandler = (req, res, next) => receiveCommunicationFiles(req, res, (error: unknown) => {
+ if (error instanceof multer.MulterError) return next(new ApiError(error.code === 'LIMIT_FILE_SIZE' ? 413 : 400, 'Maximum 8 fichiers et 25 Mo au total. / Maximum 8 files and 25 MB in total.'))
+ return next(error)
+})
+const requestFiles = (req: AuthenticatedRequest) => {
+ const fields = req.files as Record<string, Express.Multer.File[]> | undefined
+ return validateCommunicationFiles([...(fields?.attachment ?? []), ...(fields?.attachments ?? [])])
+}
+const fileMetadata = { orderBy: { position: 'asc' as const }, select: { attachment: { select: { id: true, name: true, mime: true, size: true } } } }
 const broadcastSchema = z.object({ requestId: z.string().min(8).max(128).optional(), audience: z.enum(['ALL','PARENTS','STUDENTS','TEACHERS','STAFF','GRADE_9_12_FAMILIES']), subject: z.string().min(2).max(160), body: z.string().min(1).max(10000), language: z.enum(['fr','en']).optional() })
 const messageLink = (role: string) => role === 'PARENT' ? '/portal/parent/messages' : role === 'STUDENT' ? '/portal/student/messages' : role === 'TEACHER' ? '/portal/teacher/messages' : role === 'STAFF' ? '/portal/staff/messages' : '/admin/communications'
 
@@ -127,7 +136,7 @@ messagesRouter.get('/', asyncHandler(async (req: AuthenticatedRequest, res) => {
   const [page, total] = await Promise.all([
     prisma.internalMessage.findMany({
       where,
-      select: { id: true, senderId: true, recipientId: true, subject: true, body: true, attachmentName: true, attachmentMime: true, attachmentSize: true, targetRole: true, readAt: true, priority: true, channel: true, createdAt: true, sender: { select: { id: true, firstName: true, middleName: true, lastName: true, role: true, email: true, phone: true } }, recipient: { select: { id: true, firstName: true, middleName: true, lastName: true, role: true, email: true, phone: true } } },
+      select: { id: true, senderId: true, recipientId: true, subject: true, body: true, attachmentLinks: fileMetadata, attachmentName: true, attachmentMime: true, attachmentSize: true, targetRole: true, readAt: true, priority: true, channel: true, createdAt: true, sender: { select: { id: true, firstName: true, middleName: true, lastName: true, role: true, email: true, phone: true } }, recipient: { select: { id: true, firstName: true, middleName: true, lastName: true, role: true, email: true, phone: true } } },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: limit + 1,
       ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
@@ -222,8 +231,9 @@ messagesRouter.get('/parent-contacts', asyncHandler(async (req: AuthenticatedReq
   }), superAdmin ? 'All communication recipients loaded' : 'Parent communication recipients loaded')
 }))
 
-messagesRouter.post('/parent-delivery', attachmentUpload.single('attachment'), asyncHandler(async (req: AuthenticatedRequest, res) => {
+messagesRouter.post('/parent-delivery', uploadCommunicationFiles, asyncHandler(async (req: AuthenticatedRequest, res) => {
   if (!canManageParentCommunications(req)) throw new ApiError(403, 'Super Administrator or Teacher permissions required')
+  const attachments = requestFiles(req)
   const data = parentDeliverySchema.parse(req.body)
   const senderId = await resolveMessageActorId(req)
   const recipientIds = [...new Set(data.recipientIds)]
@@ -265,68 +275,35 @@ messagesRouter.post('/parent-delivery', attachmentUpload.single('attachment'), a
     if (parent.phone) allTargets.push({ userId: parent.id, name: contactName(parent), email: null, phone: parent.phone, relationship: 'PARENT' })
     for (const contact of official?.familyContacts ?? []) if (contact.phone) allTargets.push({ userId: parent.id, name: contactName(contact) || contactName(parent), email: null, phone: contact.phone, relationship: contact.kind || 'FAMILY_CONTACT' })
   }
-  const result = await queueMessageBatch({ senderId, subject: data.subject, body: data.body, recipients: deliveryParents.map((parent) => ({ id: parent.id, role: parent.role, name: [parent.lastName, parent.middleName, parent.firstName].filter(Boolean).join(' ') })), targets: allTargets, channels: externalChannels, attachment: req.file, requestId: data.requestId, language: data.language, personalizeParents: false, intent: { recipientIds: [...recipientIds].sort() } })
+  const result = await queueMessageBatch({ senderId, subject: data.subject, body: data.body, recipients: deliveryParents.map((parent) => ({ id: parent.id, role: parent.role, name: [parent.lastName, parent.middleName, parent.firstName].filter(Boolean).join(' ') })), targets: allTargets, channels: externalChannels, attachments, requestId: data.requestId, language: data.language, personalizeParents: false, intent: { recipientIds: [...recipientIds].sort() } })
   return success(res, { ...result, channels:data.channels, delivery:result.delivery.map(row=>({...row,...(data.channels.includes('nexus')?{nexus:{sent:true,reason:'NEXUS_INBOX_STORED'}}:{})})), requestedRecipients: recipientIds.length, skippedRecipients: skippedRecipientIds.length }, nexusOnly?'Message enregistré dans les comptes Nexus des destinataires ; aucun e-mail ni SMS envoyé. / Message stored in recipient Nexus accounts; no email or SMS sent.':'Communication recorded for every valid recipient; selected external delivery safely queued', 201)
 }))
 
-messagesRouter.post('/', attachmentUpload.single('attachment'), asyncHandler(async (req: AuthenticatedRequest, res) => {
-  const data = messageSchema.parse(req.body)
-  const senderId = await resolveMessageActorId(req)
-  const recipient = await prisma.user.findUnique({ where: { id: data.recipientId }, select: { id: true, role: true, permissions: true, email: true, phone: true, firstName: true, middleName: true, lastName: true, accountBlockedAt: true } })
-  if (!recipient || recipient.accountBlockedAt) throw new ApiError(404, 'Active recipient not found')
-  if ((req.user!.role === 'parent' || req.user!.role === 'student') && !['ADMIN', 'STAFF', 'TEACHER'].includes(recipient.role)&&!hasDisciplineWorkspaceAccess(recipient)) {
-    throw new ApiError(403, 'Parents and students may only contact authorized school staff.')
-  }
-  const { language = 'fr', deliveryMode, requestId, ...messageData } = data
-  // A learner chooses external delivery explicitly; the durable outbox remains
-  // separate from the private Nexus message and never expands to family contacts.
-  if (req.user!.role === 'student') {
-    const email = recipient.email?.trim() || ''
-    if (deliveryMode === 'NEXUS_EMAIL' && (!email || /@(?:[^@]+\.)?invalid$/i.test(email)))
-      throw new ApiError(409, language === 'fr' ? 'Ce contact ne possède pas d’adresse e-mail scolaire disponible. Choisissez Nexus uniquement.' : 'This contact has no available school email address. Choose Nexus only.')
-    const result = await queueMessageBatch({ senderId, subject: data.subject, body: data.body,
-      recipients: [{ id: recipient.id, role: recipient.role, name: contactName(recipient) }],
-      targets: deliveryMode === 'NEXUS_EMAIL' ? [{ userId: recipient.id, name: contactName(recipient), email, phone: null }] : [],
-      channels: deliveryMode === 'NEXUS_EMAIL' ? ['email'] : [], attachment: req.file, requestId, language,
-      intent: { recipientIds: [recipient.id], deliveryMode: deliveryMode || 'NEXUS_ONLY' } })
-    const messageIdLog = result.batchId
-    const log = await prisma.auditLog.findUnique({where:{id:messageIdLog},select:{metadata:true}})
-    // The batch is idempotent. Its message id is stored with the result, including
-    // Nexus-only batches which do not have a correspondence row.
-    const metadata = log?.metadata as Record<string,any>|null
-    const storedId = metadata?.messageIds?.[recipient.id]
-    const created = storedId ? await prisma.internalMessage.findUnique({where:{id:storedId},select:{id:true,senderId:true,recipientId:true,subject:true,body:true,createdAt:true,readAt:true,attachmentName:true,attachmentMime:true,attachmentSize:true,sender:{select:{id:true,firstName:true,middleName:true,lastName:true,role:true}},recipient:{select:{id:true,firstName:true,middleName:true,lastName:true,role:true}}}}) : null
-    if(!created) throw new ApiError(500,'The saved message could not be loaded. Retry the same request.')
-    return success(res,{...created,hasAttachment:Boolean(created.attachmentName),emailQueued:result.emailQueued,deliveryMode:deliveryMode||'NEXUS_ONLY'},language==='fr'?(result.emailQueued?'Message Nexus enregistré ; e-mail mis en file d’envoi.':'Message enregistré dans Nexus uniquement. Aucun e-mail envoyé.'):(result.emailQueued?'Nexus message saved; email queued for delivery.':'Message saved in Nexus only. No email sent.'),201)
-  }
-  const emailBody = data.body
-  const familyTargets = req.user!.sub === 'configured-superadmin' && recipient.role === 'PARENT'
-    ? (await familyEmailRecipients([recipient])).get(recipient.id) ?? []
-    : null
-  if (familyTargets && !familyTargets.length) throw new ApiError(409, 'No valid registered family email. Update the parent contacts before sending.')
-  const message = await prisma.$transaction(async (tx) => {
-    const created = await tx.internalMessage.create({ data: { ...messageData, body: emailBody, senderId, attachmentName: req.file?.originalname, attachmentMime: req.file?.mimetype, attachmentSize: req.file?.size, attachmentData: req.file?.buffer }, include: { sender: true, recipient: true } })
-    await tx.notification.create({ data: { userId: data.recipientId, title: data.subject, message: data.body, type: 'MESSAGE', link: messageLink(recipient.role) } })
-    if (familyTargets) await tx.correspondenceLog.createMany({ data: familyTargets.map(target => ({
-      channel: 'EMAIL', status: 'QUEUED', subject: data.subject, body: emailBody,
-      senderId, recipientName: target.name, recipientEmail: target.email, recipientPhone: target.phone,
-      metadata: { mailQueueVersion: 1, internalMessageId: created.id, recipientId: recipient.id,
-        relationship: target.relationship, attempts: 0, nextAttemptAt: new Date().toISOString(), priority: 'HIGH', language },
-    })) })
-    return created
-  })
-  const delivery = req.user!.sub === 'configured-superadmin'
-    ? await Promise.all([
-        familyTargets ? Promise.resolve({ sent: false, queued: true, recipients: familyTargets.length, reason: 'QUEUED' }) : sendSchoolMail({ to: recipient.email, replyTo: env.SCHOOL_EMAIL, subject: data.subject, text: emailBody, language, attachments: req.file ? [{ filename: req.file.originalname, content: req.file.buffer, contentType: req.file.mimetype }] : undefined, branded: true }).catch(() => ({ sent: false as const, reason: 'SMTP_SEND_FAILED' as const })),
-        sendSchoolSms(recipient.phone, `${data.subject}\n\n${data.body}`, { brand: false }).catch(() => ({ sent: false as const, reason: 'SMS_SEND_FAILED' as const })),
-      ])
-    : []
-  const { attachmentData: _attachmentData, ...safeMessage } = message
-  return success(res, { ...safeMessage, hasAttachment: Boolean(message.attachmentName), delivery, ...(familyTargets ? { emailQueued: familyTargets.length } : {}) }, familyTargets ? 'Message recorded; all registered family emails safely queued' : 'Message sent', 201)
+messagesRouter.post('/', uploadCommunicationFiles, asyncHandler(async (req: AuthenticatedRequest, res) => {
+ const files = requestFiles(req)
+ const data = messageSchema.parse(req.body)
+ const senderId = await resolveMessageActorId(req)
+ const recipient = await prisma.user.findUnique({ where: { id: data.recipientId }, select: { id: true, role: true, permissions: true, email: true, phone: true, firstName: true, middleName: true, lastName: true, accountBlockedAt: true } })
+ if (!recipient || recipient.accountBlockedAt) throw new ApiError(404, 'Active recipient not found')
+ if (['parent', 'student'].includes(req.user!.role) && !['ADMIN', 'STAFF', 'TEACHER'].includes(recipient.role) && !hasDisciplineWorkspaceAccess(recipient)) throw new ApiError(403, 'Parents and students may only contact authorized school staff.')
+ const superAdmin = req.user!.sub === 'configured-superadmin'
+ const external = superAdmin || (req.user!.role === 'student' && data.deliveryMode === 'NEXUS_EMAIL')
+ if (external && recipient.role !== 'PARENT' && (!recipient.email || /@(?:[^@]+\.)?invalid$/i.test(recipient.email))) throw new ApiError(409, 'Adresse e-mail indisponible. Choisissez Nexus uniquement. / Email unavailable. Choose Nexus only.')
+ const targets = superAdmin && recipient.role === 'PARENT'
+  ? ((await familyEmailRecipients([recipient])).get(recipient.id) ?? []).map(t => ({ userId: recipient.id, name: t.name, email: t.email, phone: t.phone, relationship: t.relationship }))
+  : external ? [{ userId: recipient.id, name: contactName(recipient), email: recipient.email, phone: recipient.phone }] : []
+ if (superAdmin && recipient.role === 'PARENT' && !targets.length) throw new ApiError(409, 'No valid registered family email. Update the parent contacts before sending.')
+ const result = await queueMessageBatch({ senderId, subject: data.subject, body: data.body, recipients: [{ id: recipient.id, role: recipient.role, name: contactName(recipient) }], targets, channels: external ? (superAdmin ? ['email', 'sms'] : ['email']) : [], attachments: files, requestId: data.requestId, language: data.language, personalizeParents: false, intent: { recipientIds: [recipient.id], deliveryMode: data.deliveryMode || (external ? 'NEXUS_EMAIL' : 'NEXUS_ONLY') } })
+ const log = await prisma.auditLog.findUnique({ where: { id: result.batchId }, select: { metadata: true } })
+ const id = (log?.metadata as Record<string, any> | null)?.messageIds?.[recipient.id]
+ const message = id ? await prisma.internalMessage.findUnique({ where: { id }, select: { id: true, senderId: true, recipientId: true, subject: true, body: true, createdAt: true, readAt: true, attachmentName: true, attachmentMime: true, attachmentSize: true, attachmentLinks: fileMetadata, sender: { select: { id: true, firstName: true, middleName: true, lastName: true, role: true } }, recipient: { select: { id: true, firstName: true, middleName: true, lastName: true, role: true } } } }) : null
+ if (!message) throw new ApiError(500, 'The saved message could not be loaded. Retry the same request.')
+ return success(res, { ...message, hasAttachment: Boolean(message.attachmentName), emailQueued: result.emailQueued, delivery: result.delivery, deliveryMode: external ? 'NEXUS_EMAIL' : 'NEXUS_ONLY' }, external ? 'Message recorded; email safely queued. / Message enregistré ; e-mail mis en attente.' : 'Message enregistré dans Nexus uniquement. / Message saved in Nexus only.', 201)
 }))
 
-messagesRouter.post('/broadcast', attachmentUpload.single('attachment'), asyncHandler(async (req: AuthenticatedRequest, res) => {
+messagesRouter.post('/broadcast', uploadCommunicationFiles, asyncHandler(async (req: AuthenticatedRequest, res) => {
   if (req.user!.sub !== 'configured-superadmin') throw new ApiError(403, 'Super Administrator permissions required')
+  const attachments = requestFiles(req)
   const data = broadcastSchema.parse(req.body)
   const senderId = await resolveMessageActorId(req)
   const roleMap = { PARENTS: ['PARENT'], STUDENTS: ['STUDENT'], TEACHERS: ['TEACHER'], STAFF: ['ADMIN','STAFF','TEACHER'], ALL: ['ADMIN','STAFF','TEACHER','STUDENT','PARENT'] } as const
@@ -340,7 +317,7 @@ messagesRouter.post('/broadcast', attachmentUpload.single('attachment'), asyncHa
   const recipients = users.map((user) => ({ id: user.id, role: user.role, name: [user.lastName, user.middleName, user.firstName].filter(Boolean).join(' ') }))
   const families=await familyEmailRecipients(users.filter(user=>user.role==='PARENT'),undefined,true)
   const emailTargets=users.flatMap((user,index)=>user.role==='PARENT'?(families.get(user.id)??[]).map(target=>({userId:user.id,name:target.name,email:target.email,phone:target.phone})): [{userId:user.id,name:recipients[index].name,email:user.email,phone:user.phone}])
-  const result = await queueMessageBatch({ senderId, subject: data.subject, body: data.body, recipients, targets:emailTargets, channels: ['email'], attachment: req.file, requestId: data.requestId, language: data.language, personalizeParents: false, intent: { audience: data.audience } })
+  const result = await queueMessageBatch({ senderId, subject: data.subject, body: data.body, recipients, targets:emailTargets, channels: ['email'], attachments, requestId: data.requestId, language: data.language, personalizeParents: false, intent: { audience: data.audience } })
   return success(res, { ...result, recipients: users.length, audience: data.audience, emailMissing: users.filter(user=>user.role==='PARENT'?!(families.get(user.id)?.length):!user.email).length, estimatedMinutes: Math.ceil(result.emailQueued / 60) }, 'Communication recorded for every recipient and email delivery safely queued', 201)
 }))
 
@@ -366,16 +343,19 @@ messagesRouter.patch('/:id/read', asyncHandler(async (req: AuthenticatedRequest,
   const actorId = await resolveMessageActorId(req)
   const existing = await prisma.internalMessage.findFirst({ where: { id, recipientId: actorId } })
   if (!existing) throw new ApiError(404, 'Message not found')
-  const message = await prisma.internalMessage.update({ where: { id }, data: { readAt: existing.readAt ?? new Date() }, include: { sender: true, recipient: true } })
-  const { attachmentData: _attachmentData, ...safeMessage } = message
-  return success(res, { ...safeMessage, hasAttachment: Boolean(message.attachmentName) })
+  const message = await prisma.internalMessage.update({ where: { id }, data: { readAt: existing.readAt ?? new Date() }, select: { id: true, senderId: true, recipientId: true, subject: true, body: true, createdAt: true, readAt: true, attachmentName: true, attachmentMime: true, attachmentSize: true, attachmentLinks: fileMetadata, sender: { select: { id: true, firstName: true, middleName: true, lastName: true, role: true } }, recipient: { select: { id: true, firstName: true, middleName: true, lastName: true, role: true } } } })
+  return success(res, { ...message, hasAttachment: Boolean(message.attachmentName) })
 }))
-messagesRouter.get('/:id/attachment', asyncHandler(async (req: AuthenticatedRequest, res) => {
+messagesRouter.get(['/:id/attachment', '/:id/attachments/:attachmentId'], asyncHandler(async (req: AuthenticatedRequest, res) => {
   const actorId = await resolveMessageActorId(req)
-  const message = await prisma.internalMessage.findUnique({ where: { id: getRouteParam(req.params.id) }, include: { sharedAttachment: true } })
+  const message = await prisma.internalMessage.findUnique({ where: { id: getRouteParam(req.params.id) }, include: { sharedAttachment: true, attachmentLinks: { orderBy: { position: 'asc' }, include: { attachment: true } } } })
   if (!message) throw new ApiError(404, 'Message not found')
   if (message.senderId !== actorId && message.recipientId !== actorId) throw new ApiError(403, 'Access denied')
-  const attachmentData = message.attachmentData ?? message.sharedAttachment?.data
+  const requestedFileId = req.params.attachmentId ? getRouteParam(req.params.attachmentId) : ''
+  const file = requestedFileId ? message.attachmentLinks.find(link => link.attachmentId === requestedFileId)?.attachment : null
+  if (requestedFileId && !file) throw new ApiError(404, 'Attachment not found')
+  if (file) { message.attachmentName = file.name; message.attachmentMime = file.mime; message.attachmentSize = file.size }
+  const attachmentData = file?.data ?? message.attachmentData ?? message.sharedAttachment?.data
   if (!attachmentData || !message.attachmentName || !message.attachmentMime) throw new ApiError(404, 'No attachment')
   const disposition = message.attachmentMime.startsWith("audio/") || message.attachmentMime.startsWith("video/") || message.attachmentMime.startsWith("image/") ? "inline" : "attachment"
   res.type(message.attachmentMime).set("Content-Disposition", disposition + "; filename*=UTF-8''" + encodeURIComponent(message.attachmentName)).set("Content-Length", String(message.attachmentSize || attachmentData.length)).set("Cache-Control", "private, max-age=300").set("X-Content-Type-Options", "nosniff")

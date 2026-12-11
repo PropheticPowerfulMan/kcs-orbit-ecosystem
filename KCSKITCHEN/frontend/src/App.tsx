@@ -1,3 +1,4 @@
+import ManualButton from './ManualButton'
 import {useDashboardPortrait} from './useDashboardPortrait'
 import TransactionManagement from './TransactionManagement'
 import { createPortal } from 'react-dom'
@@ -606,7 +607,7 @@ function Shell({ user, onLogout }: { user: User; onLogout: () => void }) {
     </aside>
     <CurrencyDisplayProvider userKey={user.userId}>
     <main className="workspace" data-kitchen-workspace>
-      <header><button ref={menuButtonRef} className="menu-button" aria-expanded={open} aria-controls="kitchen-navigation" aria-label={lang === 'fr' ? 'Ouvrir le menu' : 'Open navigation'} onClick={() => setOpen(true)}><Menu /></button><button className="collapse-button" onClick={() => setCollapsed(value => !value)} aria-label="Toggle navigation">{collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}</button><img className="header-logo" src="./images/kcs-emblem.jpg" alt="Kinshasa Christian School"/><div><span className="eyebrow">KCS KITCHEN · {t.live}</span><h1>{page === 'school-dues' ? t.schoolDues : page === 'manager-inbox' ? t.managerInbox : t[page]}</h1></div><div className="header-actions"><InstallAppButton lang={lang} compact /><div className="status-pill"><ShieldCheck /> {t.verified}</div></div></header>
+      <header><button ref={menuButtonRef} className="menu-button" aria-expanded={open} aria-controls="kitchen-navigation" aria-label={lang === 'fr' ? 'Ouvrir le menu' : 'Open navigation'} onClick={() => setOpen(true)}><Menu /></button><button className="collapse-button" onClick={() => setCollapsed(value => !value)} aria-label="Toggle navigation">{collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}</button><img className="header-logo" src="./images/kcs-emblem.jpg" alt="Kinshasa Christian School"/><div><span className="eyebrow">KCS KITCHEN · {t.live}</span><h1>{page === 'school-dues' ? t.schoolDues : page === 'manager-inbox' ? t.managerInbox : t[page]}</h1></div><div className="header-actions"><ManualButton app="kitchen" role={['KITCHEN_ADMIN','CASHIER','FINANCE','AUDITOR'].includes(user.role)?user.role.toLowerCase():'consumer'} language={lang} base={import.meta.env.BASE_URL}/><InstallAppButton lang={lang} compact /><div className="status-pill"><ShieldCheck /> {t.verified}</div></div></header>
       <div className="page-body">
         <KitchenPageHeading page={page} lang={lang} user={user} title={page==='school-dues'?t.schoolDues:page==='manager-inbox'?t.managerInbox:t[page]}/>
         <ExchangeRateCard lang={lang} compact />

@@ -1,0 +1,200 @@
+[
+  {
+    "app": "nexus",
+    "role": "teacher",
+    "language": "en",
+    "roleLabel": "Teacher & Main Teacher",
+    "edition": "2026.12 / 10-12-2026",
+    "file": "documents/nexus-teacher-en-fe5208340df4.pdf",
+    "downloadName": "KCS-Nexus-AI-teacher-Manual-EN.pdf",
+    "sha256": "fe5208340df4eaa5a363f515a1939218de24b0ab9c50bb9201109aa21726fd5a",
+    "pages": 69
+  },
+  {
+    "app": "nexus",
+    "role": "teacher",
+    "language": "fr",
+    "roleLabel": "Enseignant et main teacher",
+    "edition": "2026.12 / 10-12-2026",
+    "file": "documents/nexus-teacher-fr-9949fd76d1b6.pdf",
+    "downloadName": "KCS-Nexus-AI-teacher-Manual-FR.pdf",
+    "sha256": "9949fd76d1b6dc9c45865d01ed62f3fdf7c80ab342d3efa68ccb884e43fb68e7",
+    "pages": 68
+  },
+  {
+    "app": "nexus",
+    "role": "student",
+    "language": "en",
+    "roleLabel": "Student",
+    "edition": "2026.12 / 10-12-2026",
+    "file": "documents/nexus-student-en-31989ea47373.pdf",
+    "downloadName": "KCS-Nexus-AI-student-Manual-EN.pdf",
+    "sha256": "31989ea47373dea3fa07afc0d8579bc90c2b2fe5396a4e9bb4b5dec41a280bd8",
+    "pages": 57
+  },
+  {
+    "app": "nexus",
+    "role": "student",
+    "language": "fr",
+    "roleLabel": "Élève",
+    "edition": "2026.12 / 10-12-2026",
+    "file": "documents/nexus-student-fr-6dfef6dc88b1.pdf",
+    "downloadName": "KCS-Nexus-AI-student-Manual-FR.pdf",
+    "sha256": "6dfef6dc88b1f22f3dd0ef7c0dd7f35fac7ef1ca038cffe2ea52cd387e6e4a88",
+    "pages": 57
+  },
+  {
+    "app": "nexus",
+    "role": "parent",
+    "language": "en",
+    "roleLabel": "Parent & Guardian",
+    "edition": "2026.12 / 10-12-2026",
+    "file": "documents/nexus-parent-en-fccd6549e3f2.pdf",
+    "downloadName": "KCS-Nexus-AI-parent-Manual-EN.pdf",
+    "sha256": "fccd6549e3f2640358a58a0bf1a6ddf7cd68fd04758511f60ffdcaeae0807b43",
+    "pages": 52
+  },
+  {
+    "app": "nexus",
+    "role": "parent",
+    "language": "fr",
+    "roleLabel": "Parent et responsable familial",
+    "edition": "2026.12 / 10-12-2026",
+    "file": "documents/nexus-parent-fr-bd696713a762.pdf",
+    "downloadName": "KCS-Nexus-AI-parent-Manual-FR.pdf",
+    "sha256": "bd696713a7622b093890bd5d077534c03e915119007f810ff9ac5b9901f68958",
+    "pages": 52
+  },
+  {
+    "app": "nexus",
+    "role": "principal",
+    "language": "en",
+    "roleLabel": "Principal",
+    "edition": "2026.12 / 10-12-2026",
+    "file": "documents/nexus-principal-en-5ebe47538299.pdf",
+    "downloadName": "KCS-Nexus-AI-principal-Manual-EN.pdf",
+    "sha256": "5ebe47538299f0cd9f66a9920f5be3b40e33b2ced7fa5c2acb8d35050a86a85c",
+    "pages": 65
+  },
+  {
+    "app": "nexus",
+    "role": "principal",
+    "language": "fr",
+    "roleLabel": "Principal",
+    "edition": "2026.12 / 10-12-2026",
+    "file": "documents/nexus-principal-fr-c38100707add.pdf",
+    "downloadName": "KCS-Nexus-AI-principal-Manual-FR.pdf",
+    "sha256": "c38100707adde64eb4b72914c1e3725a68981e4ae27d8a180c3b803d209d95ab",
+    "pages": 65
+  },
+  {
+    "app": "nexus",
+    "role": "senior",
+    "language": "en",
+    "roleLabel": "Senior Teacher · ST",
+    "edition": "2026.12 / 10-12-2026",
+    "file": "documents/nexus-senior-en-b576cf68b394.pdf",
+    "downloadName": "KCS-Nexus-AI-senior-Manual-EN.pdf",
+    "sha256": "b576cf68b39430433e791d510f476a67da0e240b9a602ba016e206dc1a5aa7b0",
+    "pages": 49
+  },
+  {
+    "app": "nexus",
+    "role": "senior",
+    "language": "fr",
+    "roleLabel": "Senior Teacher · ST",
+    "edition": "2026.12 / 10-12-2026",
+    "file": "documents/nexus-senior-fr-5b632dd4ba6f.pdf",
+    "downloadName": "KCS-Nexus-AI-senior-Manual-FR.pdf",
+    "sha256": "5b632dd4ba6ff0aad391d46dcf170f3cdc6e450e426a53e538c4d17a1b809a43",
+    "pages": 49
+  },
+  {
+    "app": "nexus",
+    "role": "discipline",
+    "language": "en",
+    "roleLabel": "Director of Discipline",
+    "edition": "2026.12 / 10-12-2026",
+    "file": "documents/nexus-discipline-en-f80e30547cbf.pdf",
+    "downloadName": "KCS-Nexus-AI-discipline-Manual-EN.pdf",
+    "sha256": "f80e30547cbfe4c0afb07422276eecb176cbf6be236a57cf2791e78b507704ce",
+    "pages": 41
+  },
+  {
+    "app": "nexus",
+    "role": "discipline",
+    "language": "fr",
+    "roleLabel": "Directeur de discipline",
+    "edition": "2026.12 / 10-12-2026",
+    "file": "documents/nexus-discipline-fr-26fff0c6bc9e.pdf",
+    "downloadName": "KCS-Nexus-AI-discipline-Manual-FR.pdf",
+    "sha256": "26fff0c6bc9ec23be4e01d0c6b6e60fdd5071da0e5f4e24490f84fb510f1cd46",
+    "pages": 41
+  },
+  {
+    "app": "nexus",
+    "role": "staff",
+    "language": "en",
+    "roleLabel": "Administrative Staff",
+    "edition": "2026.12 / 10-12-2026",
+    "file": "documents/nexus-staff-en-e9f08bd0d8a9.pdf",
+    "downloadName": "KCS-Nexus-AI-staff-Manual-EN.pdf",
+    "sha256": "e9f08bd0d8a99d9f4355c7277cf96aeb610fbb27819fe7c1f7b703b6e8d230db",
+    "pages": 45
+  },
+  {
+    "app": "nexus",
+    "role": "staff",
+    "language": "fr",
+    "roleLabel": "Personnel administratif",
+    "edition": "2026.12 / 10-12-2026",
+    "file": "documents/nexus-staff-fr-f0ee1d2bbb7c.pdf",
+    "downloadName": "KCS-Nexus-AI-staff-Manual-FR.pdf",
+    "sha256": "f0ee1d2bbb7c86e3063b8992ac1cb5534b7fb6795eb742adcb2a6c7e4749c46d",
+    "pages": 45
+  },
+  {
+    "app": "nexus",
+    "role": "media",
+    "language": "en",
+    "roleLabel": "Media",
+    "edition": "2026.12 / 10-12-2026",
+    "file": "documents/nexus-media-en-eed0311906db.pdf",
+    "downloadName": "KCS-Nexus-AI-media-Manual-EN.pdf",
+    "sha256": "eed0311906db618f40c638c213a6a99a7461de46f813b233f4c2fc4969f601ff",
+    "pages": 27
+  },
+  {
+    "app": "nexus",
+    "role": "media",
+    "language": "fr",
+    "roleLabel": "Media",
+    "edition": "2026.12 / 10-12-2026",
+    "file": "documents/nexus-media-fr-a31e243e7669.pdf",
+    "downloadName": "KCS-Nexus-AI-media-Manual-FR.pdf",
+    "sha256": "a31e243e7669adc7133afadda6f379a880b8704eae1832bf389a4355b5b3af0e",
+    "pages": 27
+  },
+  {
+    "app": "nexus",
+    "role": "admin",
+    "language": "en",
+    "roleLabel": "SuperAdministrator",
+    "edition": "2026.12 / 10-12-2026",
+    "file": "documents/nexus-admin-en-3a63cdd35f51.pdf",
+    "downloadName": "KCS-Nexus-AI-admin-Manual-EN.pdf",
+    "sha256": "3a63cdd35f51ceabb1fce9c4c1429ecde268da3864843499368789a252783bfa",
+    "pages": 94
+  },
+  {
+    "app": "nexus",
+    "role": "admin",
+    "language": "fr",
+    "roleLabel": "Superadministrateur",
+    "edition": "2026.12 / 10-12-2026",
+    "file": "documents/nexus-admin-fr-ee10cb8ca322.pdf",
+    "downloadName": "KCS-Nexus-AI-admin-Manual-FR.pdf",
+    "sha256": "ee10cb8ca3224d020abe4974fbf331735a51435ca578e484e5fd63c51ab827d4",
+    "pages": 94
+  }
+]

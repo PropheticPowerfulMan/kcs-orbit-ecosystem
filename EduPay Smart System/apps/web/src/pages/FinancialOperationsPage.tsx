@@ -1035,6 +1035,7 @@ function buildBeneficiaryNotes(form: ExpenseFormState) {
 export function FinancialOperationsPage() {
   const { lang } = useI18n();
   const role = useAuthStore((state) => state.role);
+  const hrOnly=role==="HR_MANAGER";
   const canWrite = role !== "AUDITOR" && role !== "PARENT";
   const currency = useMemo(() => new Intl.NumberFormat(lang === "fr" ? "fr-FR" : "en-US", { style: "currency", currency: "USD" }), [lang]);
   const L = (fr: string, en: string) => lang === "fr" ? fr : en;
@@ -1054,7 +1055,7 @@ export function FinancialOperationsPage() {
     })));
   };
 
-  const [activeTab, setActiveTab] = useState<OperationTab>("expenses");
+  const [activeTab, setActiveTab] = useState<OperationTab>(hrOnly?"payroll":"expenses");
   const [activeDialog, setActiveDialog] = useState<OperationTab | null>(null);
   const [activeSubDialog, setActiveSubDialog] = useState<OperationSubDialog | null>(null);
   const [categories, setCategories] = useState<ExpenseCategory[]>([]);
@@ -1103,16 +1104,16 @@ export function FinancialOperationsPage() {
   useEffect(() => {
     let active = true;
     Promise.all([
-      api<ExpenseCategory[]>("/api/expenses/categories"),
-      api<Vendor[]>("/api/expenses/vendors"),
-      api<Budget[]>("/api/expenses/budgets"),
-      api<Expense[]>("/api/expenses"),
+      (hrOnly?Promise.resolve<ExpenseCategory[]>([]):api<ExpenseCategory[]>("/api/expenses/categories")),
+      (hrOnly?Promise.resolve<Vendor[]>([]):api<Vendor[]>("/api/expenses/vendors")),
+      (hrOnly?Promise.resolve<Budget[]>([]):api<Budget[]>("/api/expenses/budgets")),
+      (hrOnly?Promise.resolve<Expense[]>([]):api<Expense[]>("/api/expenses")),
       api<SalaryProfile[]>("/api/expenses/payroll/profiles"),
       api<EmployeeObligation[]>("/api/expenses/employee-finance/obligations"),
       api<PayrollRun[]>("/api/expenses/payroll/runs"),
-      api<AccountingEntry[]>("/api/expenses/accounting-entries"),
-      api<CashflowEntry[]>("/api/expenses/cashflow-entries"),
-      api<ExpenseOverview>("/api/expenses/overview")
+      (hrOnly?Promise.resolve<AccountingEntry[]>([]):api<AccountingEntry[]>("/api/expenses/accounting-entries")),
+      (hrOnly?Promise.resolve<CashflowEntry[]>([]):api<CashflowEntry[]>("/api/expenses/cashflow-entries")),
+      (hrOnly?Promise.resolve<ExpenseOverview>(EMPTY_EXPENSE_OVERVIEW):api<ExpenseOverview>("/api/expenses/overview"))
     ])
       .then(([nextCategories, nextVendors, nextBudgets, nextExpenses, nextSalaryProfiles, nextEmployeeObligations, nextPayrollRuns, nextAccountingEntries, nextCashflowEntries, nextOverview]) => {
         if (!active) return;
@@ -1397,14 +1398,16 @@ export function FinancialOperationsPage() {
   }, [expenses]);
 
   async function refreshOverview() {
-    const nextOverview = await api<ExpenseOverview>("/api/expenses/overview");
+    if(hrOnly)return;
+    const nextOverview = await (hrOnly?Promise.resolve<ExpenseOverview>(EMPTY_EXPENSE_OVERVIEW):api<ExpenseOverview>("/api/expenses/overview"));
     setOverview(nextOverview);
   }
 
   async function refreshLedgers() {
+    if(hrOnly)return;
     const [nextAccountingEntries, nextCashflowEntries] = await Promise.all([
-      api<AccountingEntry[]>("/api/expenses/accounting-entries"),
-      api<CashflowEntry[]>("/api/expenses/cashflow-entries")
+      (hrOnly?Promise.resolve<AccountingEntry[]>([]):api<AccountingEntry[]>("/api/expenses/accounting-entries")),
+      (hrOnly?Promise.resolve<CashflowEntry[]>([]):api<CashflowEntry[]>("/api/expenses/cashflow-entries"))
     ]);
     setAccountingEntries(nextAccountingEntries);
     setCashflowEntries(nextCashflowEntries);
@@ -1416,6 +1419,7 @@ export function FinancialOperationsPage() {
   }
 
   function openOperationsModule(module: OperationTab) {
+    if(hrOnly&&module!=="payroll")return;
     setActiveTab(module);
     setActiveDialog(module);
     setActiveSubDialog(null);
@@ -2711,7 +2715,8 @@ export function FinancialOperationsPage() {
       tone: "border-amber-300/20 bg-amber-500/10 text-amber-100"
     }
   ];
-  const activeModule = operationModules.find((module) => module.value === activeDialog);
+  const visibleOperationModules=hrOnly?operationModules.filter(module=>module.value==="payroll"):operationModules;
+  const activeModule = visibleOperationModules.find((module) => module.value === activeDialog);
   const handleCloseOperationsDialog = () => {
     setActiveSubDialog(null);
 
@@ -2753,16 +2758,17 @@ export function FinancialOperationsPage() {
               <p className="text-xs uppercase tracking-[0.16em] text-ink-dim">{L("Étapes en attente", "Pending steps")}</p>
               <p className="mt-1 font-display text-xl font-bold text-white sm:text-2xl">{safeOverview.expenses.pendingApprovalSteps}</p>
             </div>
-            <button onClick={printOperationsReport} className="inline-flex items-center justify-center gap-2 rounded-2xl border border-brand-300/25 bg-brand-500/10 px-4 py-3 text-sm font-semibold text-white hover:bg-brand-500/20">
+            {!hrOnly&&<button onClick={printOperationsReport} className="inline-flex items-center justify-center gap-2 rounded-2xl border border-brand-300/25 bg-brand-500/10 px-4 py-3 text-sm font-semibold text-white hover:bg-brand-500/20">
               <Printer className="h-4 w-4" /> {L("PDF / Imprimer", "PDF / Print")}
-            </button>
-            <button onClick={exportOperationsWorkbook} className="inline-flex items-center justify-center gap-2 rounded-2xl border border-cyan-300/25 bg-cyan-400/10 px-4 py-3 text-sm font-semibold text-white hover:bg-cyan-400/20">
+            </button>}
+            {!hrOnly&&<button onClick={exportOperationsWorkbook} className="inline-flex items-center justify-center gap-2 rounded-2xl border border-cyan-300/25 bg-cyan-400/10 px-4 py-3 text-sm font-semibold text-white hover:bg-cyan-400/20">
               <Download className="h-4 w-4" /> {L("Exporter le pack Excel", "Export Excel pack")}
-            </button>
+            </button>}
           </div>
         </div>
       </section>
 
+      {!hrOnly&&<>
       <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <div className="card glass border border-white/10 shadow-lg">
           <div className="flex items-start justify-between gap-4">
@@ -2805,9 +2811,10 @@ export function FinancialOperationsPage() {
           </div>
         </div>
       </section>
-
+      </>}
+      {hrOnly&&<section className="card glass"><h2 className="text-xl font-semibold">{L("Employés et paie","Employees and payroll")}</h2><p>{salaryProfiles.length} {L("profils salariaux","salary profiles")} · {employeeObligations.length} {L("engagements employés","employee obligations")} · {payrollRuns.length} {L("lots de paie","payroll runs")}</p></section>}
       <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {operationModules.map((module) => {
+        {visibleOperationModules.map((module) => {
           const Icon = module.icon;
           return (
             <button

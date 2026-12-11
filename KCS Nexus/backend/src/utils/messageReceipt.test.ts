@@ -20,3 +20,11 @@ test('mailbox redirect destinations come only from exact known provider domains'
  assert.equal(receiptMailbox('family@school.example'),null)
  assert.equal(receiptMailbox(null),null)
 })
+
+test('acknowledgement binds every attached document, including the second file',()=>{
+ const bundle={...row,metadata:{...row.metadata,messageAttachments:[{name:'letter.pdf',sha256:'a'.repeat(64),bytes:12},{name:'schedule.pdf',sha256:'b'.repeat(64),bytes:15}]}}
+ const token=messageReceiptToken(bundle,'synthetic-secret')!;assert.equal(verifyMessageReceipt(bundle,token,'synthetic-secret'),true)
+ const changed={...bundle,metadata:{...bundle.metadata,messageAttachments:[bundle.metadata.messageAttachments[0],{...bundle.metadata.messageAttachments[1],sha256:'c'.repeat(64)}]}}
+ assert.equal(verifyMessageReceipt(changed,token,'synthetic-secret'),false)
+ assert.equal(verifyMessageReceipt({...bundle,metadata:{...bundle.metadata,messageAttachments:[bundle.metadata.messageAttachments[0]]}},token,'synthetic-secret'),false)
+})

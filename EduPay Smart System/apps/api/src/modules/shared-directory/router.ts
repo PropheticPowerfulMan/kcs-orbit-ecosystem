@@ -1,6 +1,6 @@
 import { NextFunction, Request, Response, Router } from "express";
 import { z } from "zod";
-import { authGuard, AuthenticatedRequest } from "../../middlewares/auth";
+import { authGuard, authorize, AuthenticatedRequest } from "../../middlewares/auth";
 import { deleteOrbitTeacher, orbitRegistryIsEnabled, readOrbitSharedOptions, syncOrbitRegistryMirror, updateOrbitTeacher } from "../../integrations/orbitRegistry";
 import { prisma } from "../../prisma";
 import { notifyStandaloneEntityChange } from "../notifications/entityChange";
@@ -156,9 +156,9 @@ function serializeSharedStudent(student: {
   };
 }
 
-sharedDirectoryRouter.use(authGuard);
+sharedDirectoryRouter.use(authGuard,authorize("ADMIN","ACCOUNTANT"));
 
-sharedDirectoryRouter.post("/reset-access/:entityType/:id", async (req: AuthenticatedRequest, res) => {
+sharedDirectoryRouter.post("/reset-access/:entityType/:id", denyEntityMutation, async (req: AuthenticatedRequest, res) => {
   const entityType = z.enum(["parent", "student", "employee"]).parse(req.params.entityType);
   if (!env.SAVANEX_API_URL || !env.KCS_ORBIT_API_KEY) {
     return res.status(503).json({ message: "Le service central de réinitialisation des accès est indisponible." });

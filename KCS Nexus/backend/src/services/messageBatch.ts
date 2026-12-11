@@ -1,3 +1,4 @@
+import { validateCommunicationFiles, communicationFileManifest } from '../utils/messageAttachments.js'
 import { personalizeParentCorrespondence } from '../utils/parentCorrespondence.js'
 import { createHash, randomUUID } from 'node:crypto'
 import { Prisma } from '@prisma/client'
@@ -33,13 +34,16 @@ const messageLink = (role: string) => role === 'PARENT' ? '/portal/parent/messag
 
 export async function queueMessageBatch(input: {
   senderId: string; subject: string; body: string; recipients: Recipient[]; targets: Target[];
-  channels: Channel[]; attachment?: Attachment; requestId?: string; intent: unknown; language?: 'fr' | 'en'; personalizeParents?: boolean
+  channels: Channel[]; attachment?: Attachment; attachments?: Attachment[]; requestId?: string; intent: unknown; language?: 'fr' | 'en'; personalizeParents?: boolean
 }): Promise<MessageBatchResult> {
+  const files = validateCommunicationFiles(input.attachments ?? (input.attachment ? [input.attachment] : []))
+  const primary = files[0]
+  const extraManifest = files.length > 1 ? { attachments: communicationFileManifest(files) } : {}
   const targets = uniqueMessageTargets(input.targets)
   const requestId = input.requestId || randomUUID()
   const batchId = 'message-batch-' + createHash('sha256').update(input.senderId + ':' + requestId).digest('hex')
-  const requestHash = createHash('sha256').update(JSON.stringify({ intent: input.intent, subject: input.subject, body: input.body, language: input.language ?? 'en', personalizeParents: Boolean(input.personalizeParents), channels: [...input.channels].sort(), attachment: input.attachment ? { name: input.attachment.originalname, mime: input.attachment.mimetype, hash: createHash('sha256').update(input.attachment.buffer).digest('hex') } : null })).digest('hex')
-  const legacyRequestHash = createHash('sha256').update(JSON.stringify({ intent: input.intent, subject: input.subject, body: input.body, channels: [...input.channels].sort(), attachment: input.attachment ? { name: input.attachment.originalname, mime: input.attachment.mimetype, hash: createHash('sha256').update(input.attachment.buffer).digest('hex') } : null })).digest('hex')
+  const requestHash = createHash('sha256').update(JSON.stringify({ intent: input.intent, subject: input.subject, body: input.body, language: input.language ?? 'en', personalizeParents: Boolean(input.personalizeParents), channels: [...input.channels].sort(), attachment: primary ? { name: primary.originalname, mime: primary.mimetype, hash: createHash('sha256').update(primary.buffer).digest('hex') } : null, ...extraManifest })).digest('hex')
+  const legacyRequestHash = createHash('sha256').update(JSON.stringify({ intent: input.intent, subject: input.subject, body: input.body, channels: [...input.channels].sort(), attachment: primary ? { name: primary.originalname, mime: primary.mimetype, hash: createHash('sha256').update(primary.buffer).digest('hex') } : null, ...extraManifest })).digest('hex')
   const replay = async () => {
     const record = await prisma.auditLog.findUnique({ where: { id: batchId }, select: { metadata: true } })
     if (!record) return null
@@ -73,11 +77,14 @@ export async function queueMessageBatch(input: {
       // This unique claim and every delivery row commit together. A retried click
       // returns the original batch instead of creating duplicate communications.
       await tx.auditLog.create({ data: { id: batchId, actorId: input.senderId, action: 'MESSAGE_BATCH_QUEUED', targetType: 'MessageBatch', targetId: batchId, metadata: { requestHash, personalizationVersion: 1, result, messageIds: Object.fromEntries(ids) } as unknown as Prisma.InputJsonValue } })
-      const attachment = input.attachment ? await tx.messageAttachment.create({ data: { name: input.attachment.originalname, mime: input.attachment.mimetype, size: input.attachment.size, data: input.attachment.buffer }, select: { id: true } }) : null
+      const storedFiles: { id: string }[] = []
+      for (const file of files) storedFiles.push(await tx.messageAttachment.create({ data: { name: file.originalname, mime: file.mimetype, size: file.size, data: file.buffer }, select: { id: true } }))
+      const attachment = storedFiles[0]
       for (let start = 0; start < input.recipients.length; start += 400) {
         const recipients = input.recipients.slice(start, start + 400)
-        const created = await tx.internalMessage.createMany({ data: recipients.map((recipient) => ({ id: ids.get(recipient.id)!, senderId: input.senderId, recipientId: recipient.id, subject: input.subject, body: parentBody(recipient.id, recipient.name), ...(input.attachment && attachment ? { attachmentName: input.attachment.originalname, attachmentMime: input.attachment.mimetype, attachmentSize: input.attachment.size, sharedAttachmentId: attachment.id } : {}) })) })
+        const created = await tx.internalMessage.createMany({ data: recipients.map((recipient) => ({ id: ids.get(recipient.id)!, senderId: input.senderId, recipientId: recipient.id, subject: input.subject, body: parentBody(recipient.id, recipient.name), ...(primary && attachment ? { attachmentName: primary.originalname, attachmentMime: primary.mimetype, attachmentSize: primary.size, sharedAttachmentId: attachment.id } : {}) })) })
         if (created.count !== recipients.length) throw new ApiError(500, 'The complete recipient batch could not be recorded.')
+        if (storedFiles.length) await tx.internalMessageAttachment.createMany({ data: recipients.flatMap(recipient => storedFiles.map((file, position) => ({ id: randomUUID(), messageId: ids.get(recipient.id)!, attachmentId: file.id, position }))) })
         await tx.notification.createMany({ data: recipients.map((recipient) => ({ userId: recipient.id, title: input.subject, message: parentBody(recipient.id, recipient.name), type: 'MESSAGE', link: messageLink(recipient.role) })) })
       }
       const logs = targets.flatMap((target, index) => input.channels.filter(channel => delivery[index][channel]).map((channel) => {

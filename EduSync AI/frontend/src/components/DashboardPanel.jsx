@@ -1,3 +1,4 @@
+import ManualButton from './ManualButton';
 import {useDashboardPortrait} from '../useDashboardPortrait';
 import InternationalPhoneInput from "./InternationalPhoneInput";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -454,7 +455,7 @@ export default function DashboardPanel() {
         {error && <p className="error-text app-error">{error}</p>}
         {notice && <p className="notice-text app-error">{notice}</p>}
 
-        <section className="mobile-status">
+        <ManualButton app="edusync" role={user?.role||'staff'} language={document.documentElement.lang==='fr'?'fr':'en'} base={import.meta.env.BASE_URL}/><section className="mobile-status">
           <article className="status-story">
             <span>{announcements.length}</span>
             <p>Announcements</p>

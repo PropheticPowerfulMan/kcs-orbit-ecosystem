@@ -1,3 +1,5 @@
+import {useAuthStore} from '../store/auth';
+import {canCancelPayment} from '../utils/roleCapabilities';
 import { uiText, uiStatus } from "../uiText";
 import DateSelect from '../components/DateSelect';
 import { useMemo, useState, useEffect, useRef, type FormEvent } from "react";
@@ -1805,6 +1807,8 @@ function ReceiptA5Preview({ receipt, compact = false }: { receipt: PaymentRecord
 
 /* --- Page principale ------------------------------------------------------ */
 export function PaymentsPage() {
+  const paymentRole=useAuthStore(s=>s.role);
+  const canCancel=canCancelPayment(paymentRole);
   const { t, lang } = useI18n();
   const L = (fr: string, en: string) => lang === "fr" ? fr : en;
   const [view, setView]                     = useState<View>("form");
@@ -2491,7 +2495,7 @@ export function PaymentsPage() {
   };
 
   const cancelPayment = async (payment: PaymentRecord) => {
-    if (payment.status === "CANCELLED") return;
+    if (!canCancel||payment.status === "CANCELLED") return;
     const reason = window.prompt(`Motif d'annulation du paiement ${payment.transactionNumber}`, "Erreur de saisie ou paiement enregistré par erreur");
     if (reason === null) return;
 
@@ -2515,8 +2519,7 @@ export function PaymentsPage() {
     }
   };
 
-  const changeStatus = (id: string, status: PaymentRecord["status"]) =>
-    setPayments((prev) => prev.map((p) => (p.id === id ? { ...p, status } : p)));
+
 
   const setField = <K extends keyof FormState>(k: K, v: FormState[K]) => {
     setForm((prev) => ({ ...prev, [k]: v }));
@@ -2950,22 +2953,11 @@ export function PaymentsPage() {
                         >
                           <ExcelIcon className="w-3.5 h-3.5" />
                         </button>
-                        <select
-                          value={uiStatus(p.status)}
-                          onChange={(e) => changeStatus(p.id, e.target.value as PaymentRecord["status"])}
-                          disabled={p.status === "CANCELLED"}
-                          className="text-xs rounded px-1.5 py-1 bg-slate-700 border-slate-600 text-white"
-                          title={L("Changer le statut", "Change status")}
-                        >
-                          {p.status === "CANCELLED" ? <option value="CANCELLED">{L("Annule","Cancelled")}</option> : null}
-                          {STATUS_OPTIONS.map((o) => (
-                            <option key={o.value} value={o.value}>{uiText(o.label)}</option>
-                          ))}
-                        </select>
+                        <span className="text-xs">{uiStatus(p.status)}</span>
                         <button
                           title={L("Annuler ce paiement et recalculer les compteurs", "Cancel this payment and recalculate totals")}
                           onClick={() => void cancelPayment(p)}
-                          disabled={p.status === "CANCELLED"}
+                          disabled={!canCancel||p.status === "CANCELLED"}
                           className="p-1.5 rounded bg-red-500/20 text-red-400 hover:bg-red-500/40 transition-colors disabled:cursor-not-allowed disabled:opacity-40"
                         >
                           <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">

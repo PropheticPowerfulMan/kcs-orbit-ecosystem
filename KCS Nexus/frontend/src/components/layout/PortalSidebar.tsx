@@ -1,3 +1,4 @@
+import ManualButton from '../shared/ManualButton'
 import { Video, Mail, Sunrise } from 'lucide-react'
 import JuryWorkspaceLauncher from '@/components/shared/JuryWorkspaceLauncher'
 import './portalSidebar.css'
@@ -422,6 +423,7 @@ const PortalSidebar = ({ badges = {} }: PortalSidebarProps) => {
         className={isMobile ? 'nexus-mobile-menu-actions nexus-sidebar-tools' : 'nexus-sidebar-tools min-h-0 space-y-1 overflow-y-auto border-t border-gray-100 p-3 dark:border-kcs-blue-800'}
         style={!isMobile ? { height: desktopActionHeight, flex: `0 0 ${desktopActionHeight}px` } : undefined}
       >
+        <ManualButton app="nexus" role={disciplineWorkspace?'discipline':seniorWorkspace?'senior':mediaAccount?'media':activeRole==='admin'&&user.id!=='configured-superadmin'?'principal':activeRole} language={language} base={import.meta.env.BASE_URL}/>
         {!mediaAccount && (
           <div
             className={`mb-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-[11px] font-bold leading-4 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950/35 dark:text-emerald-200 ${isMobile ? '' : 'touch-none cursor-ns-resize select-none'}`}

@@ -9,16 +9,6 @@ const classSchema = z.object({
   level: z.string().min(1)
 });
 
-const schoolSections = [
-  ...Array.from({ length: 3 }, (_v, index) => {
-    const name = `K${index + 3}`;
-    return { id: `section-${name.toLowerCase()}`, name, level: "Kindergarten", schoolId: "demo" };
-  }),
-  ...Array.from({ length: 12 }, (_v, index) => {
-    const grade = index + 1;
-    return { id: `section-grade-${grade}`, name: `Grade ${grade}`, level: "Grade", schoolId: "demo" };
-  })
-];
 
 export const classRouter = Router();
 classRouter.use(authGuard);
@@ -40,8 +30,8 @@ classRouter.post("/", authorize("ADMIN", "ACCOUNTANT"), async (req: Authenticate
     });
     res.status(201).json(result);
   } catch (error) {
-    console.error("DB unavailable on class create", error);
-    res.status(201).json({ id: `demo-class-${Date.now()}`, ...payload, schoolId: req.user!.schoolId });
+    console.error("Class creation was not confirmed");
+    res.status(503).json({code:"CLASS_SAVE_UNAVAILABLE",message:"Création non confirmée. Actualisez avant de réessayer. / Creation not confirmed. Refresh before retrying."});
   }
 });
 
@@ -52,7 +42,7 @@ classRouter.get("/", authorize("ADMIN", "ACCOUNTANT", "PARENT"), async (req: Aut
       return res.json(mirrored.classes);
     } catch (error) {
       console.error("Orbit unavailable on class list", error);
-      return res.json([]);
+      return res.status(503).json({code:"CLASS_REGISTRY_UNAVAILABLE",message:"Registre des classes indisponible. / Class registry unavailable."});
     }
   }
 
@@ -61,7 +51,7 @@ classRouter.get("/", authorize("ADMIN", "ACCOUNTANT", "PARENT"), async (req: Aut
     if (rows.length === 0) return res.json([]);
     return res.json(rows);
   } catch (error) {
-    console.error("DB unavailable on class list, returning school sections", error);
-    return res.json(schoolSections);
+    console.error("Class register temporarily unavailable");
+    return res.status(503).json({code:"CLASS_REGISTRY_UNAVAILABLE",message:"Registre des classes indisponible. / Class registry unavailable."});
   }
 });

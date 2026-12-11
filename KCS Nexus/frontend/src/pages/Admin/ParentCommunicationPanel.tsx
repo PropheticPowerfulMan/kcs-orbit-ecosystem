@@ -116,7 +116,13 @@ export default function ParentCommunicationPanel() {
   const [channels, setChannels] = useState<Array<'email' | 'sms' | 'nexus'>>(isTeacher?['nexus']:['email','sms'])
   const [subject, setSubject] = useState('')
   const [body, setBody] = useState('')
-  const [attachment, setAttachment] = useState<File | null>(null)
+  const [attachments, setAttachments] = useState<File[]>([])
+  const attachmentInput = useRef<HTMLInputElement>(null)
+  const addAttachments = (files: File[]) => {
+    const next = [...attachments, ...files]
+    if (next.length > 8 || next.reduce((sum, file) => sum + file.size, 0) > 25 * 1024 * 1024) { setNotice(language === 'fr' ? 'Maximum 8 fichiers et 25 Mo au total.' : 'Maximum 8 files and 25 MB in total.'); return }
+    setAttachments(next); deliveryIntent.current = null
+  }
   const [history, setHistory] = useState<any[]>(() => cachedCommunication?.history ?? [])
   const [historyCursor, setHistoryCursor] = useState('')
   const [historyHasMore, setHistoryHasMore] = useState(true)
@@ -314,7 +320,7 @@ export default function ParentCommunicationPanel() {
     setBusy(true)
     setNotice('')
     try {
-      const signature = JSON.stringify({ recipients: [...selectedParents].sort(), channels: [...channels].sort(), subject: subject.trim(), body: body.trim(), attachment: attachment ? [attachment.name, attachment.size, attachment.lastModified] : null })
+      const signature = JSON.stringify({ recipients: [...selectedParents].sort(), channels: [...channels].sort(), subject: subject.trim(), body: body.trim(), attachment: attachments.map(file => [file.name, file.size, file.lastModified]) })
       if (deliveryIntent.current?.signature !== signature) deliveryIntent.current = { signature, requestId: crypto.randomUUID() }
       const formData = new FormData()
       formData.append('requestId', deliveryIntent.current!.requestId)
@@ -323,7 +329,7 @@ export default function ParentCommunicationPanel() {
       formData.append('channels', JSON.stringify(channels))
       formData.append('subject', subject.trim())
       formData.append('body', body.trim())
-      if (attachment) formData.append('attachment', attachment)
+      attachments.forEach(file => formData.append('attachments', file))
       const response = await messagesAPI.deliverToParents(formData)
       const data = response.data?.data
       const delivery = Array.isArray(data?.delivery) ? data.delivery : []
@@ -336,7 +342,7 @@ export default function ParentCommunicationPanel() {
       deliveryIntent.current = null
       setSubject('')
       setBody('')
-      setAttachment(null)
+      setAttachments([])
       setSelectedParents([])
       await load()
     } catch (error: any) {
@@ -370,7 +376,7 @@ export default function ParentCommunicationPanel() {
   return (
     <div className="space-y-6" data-communications-workspace>
       <header className="nexus-workspace-heading"><Mail size={34}/><div><span className="nexus-workspace-kicker">KCS ORBIT · {language==='fr'?'Communication institutionnelle':'Institutional communications'}</span><h2>{language==='fr'?'Un message précis, les bons destinataires':'A precise message, the right recipients'}</h2><p className="mt-2 max-w-3xl text-sm">{language==='fr'?'Ciblez les familles et les entités, préparez votre message et consultez l’historique des échanges et de leur livraison.':'Target families and identities, prepare your message and review correspondence and delivery history.'}</p></div></header>
-      <nav className={"communications-workspace-tabs"+(isSuperAdmin?" has-receipts":"")} role="tablist" aria-label={language==='fr'?'Espaces de communication':'Communication workspaces'}>{[['communication-recipients',language==='fr'?'Destinataires':'Recipients',selectedParents.length],['communication-compose',language==='fr'?'Rédiger et envoyer':'Compose and send',attachment?1:0],['communication-history',language==='fr'?'Messages et historique':'Messages and history',historyTotal],...(isSuperAdmin?[['communication-receipts',language==='fr'?'Accusés de réception':'Receipt tracking',receiptCount??'…']]:[])].map(([key,label,count])=><button key={key} type="button" role="tab" id={String(key)+'-tab'} aria-controls={String(key)} aria-selected={workspaceStep===key} tabIndex={workspaceStep===key?0:-1} onClick={()=>setWorkspaceStep(String(key))} onKeyDown={event=>{const tabs=Array.from(event.currentTarget.parentElement!.querySelectorAll<HTMLButtonElement>('[role=tab]')),i=tabs.indexOf(event.currentTarget),next=event.key==='ArrowRight'?(i+1)%tabs.length:event.key==='ArrowLeft'?(i+tabs.length-1)%tabs.length:event.key==='Home'?0:event.key==='End'?tabs.length-1:-1;if(next>=0){event.preventDefault();tabs[next].click();tabs[next].focus()}}}><span>{label}</span><b>{count}</b></button>)}</nav>
+      <nav className={"communications-workspace-tabs"+(isSuperAdmin?" has-receipts":"")} role="tablist" aria-label={language==='fr'?'Espaces de communication':'Communication workspaces'}>{[['communication-recipients',language==='fr'?'Destinataires':'Recipients',selectedParents.length],['communication-compose',language==='fr'?'Rédiger et envoyer':'Compose and send',attachments.length],['communication-history',language==='fr'?'Messages et historique':'Messages and history',historyTotal],...(isSuperAdmin?[['communication-receipts',language==='fr'?'Accusés de réception':'Receipt tracking',receiptCount??'…']]:[])].map(([key,label,count])=><button key={key} type="button" role="tab" id={String(key)+'-tab'} aria-controls={String(key)} aria-selected={workspaceStep===key} tabIndex={workspaceStep===key?0:-1} onClick={()=>setWorkspaceStep(String(key))} onKeyDown={event=>{const tabs=Array.from(event.currentTarget.parentElement!.querySelectorAll<HTMLButtonElement>('[role=tab]')),i=tabs.indexOf(event.currentTarget),next=event.key==='ArrowRight'?(i+1)%tabs.length:event.key==='ArrowLeft'?(i+tabs.length-1)%tabs.length:event.key==='Home'?0:event.key==='End'?tabs.length-1:-1;if(next>=0){event.preventDefault();tabs[next].click();tabs[next].focus()}}}><span>{label}</span><b>{count}</b></button>)}</nav>
       {isSuperAdmin&&workspaceStep==='communication-receipts'&&<section id="communication-receipts" role="tabpanel" aria-labelledby="communication-receipts-tab"><EmailReceiptTracking language={language} onCount={setReceiptCount}/></section>}
       {notice ? <div className="rounded-2xl border border-kcs-blue-200 bg-kcs-blue-50 p-4 text-sm font-semibold text-kcs-blue-800 dark:border-kcs-blue-700 dark:bg-kcs-blue-900/60 dark:text-kcs-blue-100">{notice}</div> : null}
       {usingCachedData ? <div className="flex flex-col gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm font-semibold text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-100 sm:flex-row sm:items-center sm:justify-between">
@@ -429,8 +435,12 @@ export default function ParentCommunicationPanel() {
           </div>
           <input className={fieldClass + ' mt-4'} aria-label={c.subject} value={subject} onChange={(event) => setSubject(event.target.value)} placeholder={c.subject} />
           <textarea className={fieldClass + ' mt-3 min-h-44 resize-y'} aria-label={c.exactMessage} value={body} onChange={(event) => setBody(event.target.value)} placeholder={c.exactMessage} />
-          <label className="mt-3 flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-kcs-blue-300 p-3 text-sm font-bold text-kcs-blue-700 dark:text-kcs-blue-200"><Paperclip size={18}/>{attachment?.name||c.attachDocument}<input type="file" className="sr-only" accept=".pdf,.doc,.docx,.xls,.xlsx,.txt,.csv,image/*,audio/*,video/mp4,video/webm,video/quicktime" onChange={event=>{const file=event.target.files?.[0];if(file&&file.size>25*1024*1024){setNotice(c.fileTooLarge);return}setAttachment(file||null)}}/></label><AudioRecorder language={language} disabled={busy} onRecorded={setAttachment}/>
-          {attachment?<button type="button" className="mt-2 text-xs font-bold text-red-600" onClick={()=>setAttachment(null)}>{c.removeAttachment}</button>:null}
+          <div className="mt-3 rounded-2xl border border-dashed border-kcs-blue-300 p-4 dark:border-kcs-blue-600">
+ <input ref={attachmentInput} type="file" multiple hidden accept=".pdf,.doc,.docx,.xls,.xlsx,.txt,.csv,image/jpeg,image/png,image/webp,audio/*,video/mp4,video/webm,video/quicktime" onChange={event => { addAttachments(Array.from(event.target.files || [])); event.target.value = '' }}/>
+ <button type="button" className={primaryButton} disabled={busy} onClick={() => attachmentInput.current?.click()}><Paperclip size={18}/>{language === 'fr' ? 'Ajouter des pièces jointes' : 'Add attachments'}</button>
+ <p className="mt-2 text-xs text-gray-600 dark:text-gray-200">{attachments.length}/8 · {(attachments.reduce((sum, file) => sum + file.size, 0) / 1048576).toFixed(1)} / 25 {language === 'fr' ? 'Mo au total — documents, images, audio ou vidéo. Tous les fichiers seront joints au même e-mail et accessibles dans Nexus.' : 'MB total — documents, images, audio or video. All files will be attached to the same email and available in Nexus.'}</p>
+ <ul className="mt-3 space-y-2">{attachments.map((file, index) => <li key={index} className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-kcs-blue-200 p-3 dark:border-kcs-blue-700"><span className="min-w-0 break-words text-sm font-semibold dark:text-white">{file.name} <small className="font-normal">({(file.size / 1048576).toFixed(2)} {language === 'fr' ? 'Mo' : 'MB'})</small></span><button type="button" disabled={busy} className="shrink-0 rounded-lg border border-red-400 px-3 py-2 text-xs font-bold text-red-700 dark:text-red-200" aria-label={(language === 'fr' ? 'Retirer ' : 'Remove ') + file.name} onClick={() => { setAttachments(current => current.filter((_, i) => i !== index)); deliveryIntent.current = null }}>{language === 'fr' ? 'Retirer' : 'Remove'}</button></li>)}</ul>
+ </div><AudioRecorder language={language} disabled={busy} onRecorded={file => addAttachments([file])}/>
           <p className="my-3 text-xs text-gray-500 dark:text-gray-300">{c.copyStored}</p>
           <button className={primaryButton + ' w-full'} disabled={busy || !selectedParents.length} onClick={() => void send()}><Send size={18} />{busy ? c.sending : c.sendTo(selectedParents.length)}</button>
         </section>

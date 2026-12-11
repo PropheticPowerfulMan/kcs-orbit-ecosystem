@@ -247,6 +247,16 @@ async function generateReceiptPdf(data: {
   });
 }
 
+async function receiptPdfBytes(receipt: { pdfBase64: string; paymentId: string; receiptNumber: string; schoolId: string }) {
+  const bytes = Buffer.from(receipt.pdfBase64, "base64");
+  if (bytes.subarray(0,5).toString() === "%PDF-") return bytes;
+  // Earlier tuition-engine editions store a structured allocation manifest in this field.
+  // Preserve that audit data and render the actual saved payment rather than serving JSON as PDF.
+  const payment = await prisma.payment.findFirst({where:{id:receipt.paymentId,schoolId:receipt.schoolId},include:{parent:true,students:true,school:true}});
+  if (!payment) throw new Error("Receipt payment unavailable");
+  return generateReceiptPdf({receiptId:receipt.receiptNumber,schoolName:payment.school.name,paymentSubjectName:payment.students.map(s=>s.fullName).join(" / ") || payment.parent?.fullName || "",parentName:payment.parent?.fullName || "",students:payment.students.map(s=>s.fullName),amount:Number(payment.amount),reason:payment.reason,date:payment.createdAt.toISOString()});
+}
+
 function generateReceiptPng() {
   const png = new PNG({ width: 900, height: 500 });
   for (let y = 0; y < png.height; y += 1) {
@@ -553,7 +563,7 @@ paymentRouter.get("/verify/:transactionNumber/receipt/pdf", async (req, res) => 
       where: { payment: { transactionNumber: req.params.transactionNumber } }
     });
     if (!receipt) return res.status(404).json({ message: "Recu introuvable" });
-    const buffer = Buffer.from(receipt.pdfBase64, "base64");
+    const buffer = await receiptPdfBytes(receipt);
     res.setHeader("Content-Type", "application/pdf");
     res.setHeader("Content-Disposition", `attachment; filename=${receipt.receiptNumber}.pdf`);
     return res.send(buffer);
@@ -632,8 +642,8 @@ paymentRouter.post("/", authorize("ADMIN", "ACCOUNTANT"), async (req: Authentica
     if (!parent && parentId) {
       parent = await prisma.parent.findFirst({ where: { id: parentId, schoolId: req.user!.schoolId } });
     }
-    if (!parentId) {
-      throw new Error("Parent introuvable pour ce paiement");
+    if (!parentId || !parent) {
+      return res.status(404).json({ message: "Parent introuvable dans cet établissement. / Parent not found in this school." });
     }
     if (payload.paymentCategory === "TUITION") {
       const parentStudents = await prisma.student.findMany({
@@ -700,6 +710,10 @@ paymentRouter.post("/", authorize("ADMIN", "ACCOUNTANT"), async (req: Authentica
           client: tx
         });
       }
+      const receiptNumber = "REC-" + created.transactionNumber;
+      const school = await tx.school.findUniqueOrThrow({where:{id:req.user!.schoolId},select:{name:true}});
+      const pdf = await generateReceiptPdf({receiptId:receiptNumber,schoolName:school.name,paymentSubjectName:created.students.map(s=>s.fullName).join(" / ") || created.parent?.fullName || "",parentName:created.parent?.fullName || "",students:created.students.map(s=>s.fullName),amount:Number(created.amount),reason:created.reason,date:created.createdAt.toISOString()});
+      await tx.receipt.create({data:{schoolId:req.user!.schoolId,paymentId:created.id,receiptNumber,pdfBase64:pdf.toString("base64"),pngBase64:generateReceiptPng().toString("base64")}});
       return created;
     });
 
@@ -740,27 +754,9 @@ paymentRouter.post("/", authorize("ADMIN", "ACCOUNTANT"), async (req: Authentica
       notificationStatus
     });
   } catch (dbErr) {
-    if (process.env.NODE_ENV === "production") {
-      console.error("Payment creation failed", dbErr);
-      return res.status(503).json({ message: "Payment service temporarily unavailable" });
-    }
-    // Demo mode — no DB available
-    return res.status(201).json({
-      payment: {
-        id: `demo-${Date.now()}`,
-        transactionNumber: txNumber,
-        parentFullName: payload.parentFullName,
-        studentNames: [],
-        paymentSubjectName: payload.studentDisplayName?.trim() || payload.parentFullName,
-        reason: payload.reason,
-        amount: payload.amount,
-        amountInWords: `${amountToWords(payload.amount, "fr")} dollars americains`,
-        method: payload.method,
-        status: payload.status,
-        createdAt: new Date().toISOString()
-      },
-      notificationStatus: { dashboard: "SIMULATED", email: "SIMULATED", sms: "SIMULATED" }
-    });
+    console.error("Payment creation failed", dbErr);
+    if ((dbErr as {code?:string}).code === "P2002") return res.status(409).json({code:"PAYMENT_ALREADY_REGISTERED",message:"Cette référence existe déjà. Consultez le registre. / This reference already exists. Check the register."});
+    return res.status(503).json({code:"PAYMENT_NOT_CONFIRMED",message:"Paiement non confirmé. Consultez le registre avant de réessayer. / Payment not confirmed. Check the register before retrying."});
   }
 });
 
@@ -782,8 +778,8 @@ paymentRouter.get("/", authorize("ADMIN", "ACCOUNTANT", "PARENT"), async (req: A
 
     return res.json(payments.map((payment) => serializePayment(payment)));
   } catch (error) {
-    console.error("DB unavailable on payment list, returning empty list", error);
-    return res.json([]);
+    console.error("Payment register temporarily unavailable");
+    return res.status(503).json({code:"PAYMENT_REGISTER_UNAVAILABLE",message:"Registre des paiements momentanément indisponible. / Payment register is temporarily unavailable."});
   }
 });
 
@@ -844,17 +840,17 @@ paymentRouter.post("/:id/receipt/printed", authorize("ADMIN", "ACCOUNTANT", "PAR
   }
 });
 
-paymentRouter.get("/:id/receipt/pdf", authorize("ADMIN", "ACCOUNTANT", "PARENT"), async (req, res) => {
-  const receipt = await prisma.receipt.findFirst({ where: { paymentId: req.params.id } });
+paymentRouter.get("/:id/receipt/pdf", authorize("ADMIN", "ACCOUNTANT", "PARENT"), async (req: AuthenticatedRequest, res) => {
+  const receipt = await prisma.receipt.findFirst({ where: { paymentId: req.params.id, schoolId: req.user!.schoolId, payment: { schoolId: req.user!.schoolId, ...(req.user!.role === "PARENT" ? { parent: { userId: req.user!.sub } } : {}) } } });
   if (!receipt) return res.status(404).json({ message: "Recu introuvable" });
-  const buffer = Buffer.from(receipt.pdfBase64, "base64");
+  const buffer = await receiptPdfBytes(receipt);
   res.setHeader("Content-Type", "application/pdf");
   res.setHeader("Content-Disposition", `attachment; filename=${receipt.receiptNumber}.pdf`);
   return res.send(buffer);
 });
 
-paymentRouter.get("/:id/receipt/png", authorize("ADMIN", "ACCOUNTANT", "PARENT"), async (req, res) => {
-  const receipt = await prisma.receipt.findFirst({ where: { paymentId: req.params.id } });
+paymentRouter.get("/:id/receipt/png", authorize("ADMIN", "ACCOUNTANT", "PARENT"), async (req: AuthenticatedRequest, res) => {
+  const receipt = await prisma.receipt.findFirst({ where: { paymentId: req.params.id, schoolId: req.user!.schoolId, payment: { schoolId: req.user!.schoolId, ...(req.user!.role === "PARENT" ? { parent: { userId: req.user!.sub } } : {}) } } });
   if (!receipt) return res.status(404).json({ message: "Recu introuvable" });
   const buffer = Buffer.from(receipt.pngBase64, "base64");
   res.setHeader("Content-Type", "image/png");

@@ -1,3 +1,5 @@
+import {canVisitFinancePage,homeForRole,accountAdministrators} from './utils/roleCapabilities';
+import ManualButton from './components/ManualButton';
 import { useI18n } from "./i18n";
 import { uiText } from "./uiText";
 import { Suspense, lazy, useEffect } from "react";
@@ -11,6 +13,8 @@ import { STAFF_ROLES, useAuthStore } from "./store/auth";
 import type { Role } from "./store/auth";
 import { warmAllStaffRoutes } from "./utils/staffRouteWarmup";
 
+const StaffAccountsPage=lazy(()=>import('./pages/StaffAccountsPage').then(m=>({default:m.StaffAccountsPage})));
+const ReadOnlyPaymentsPage=lazy(()=>import('./pages/ReadOnlyPaymentsPage').then(m=>({default:m.ReadOnlyPaymentsPage})));
 const loadAIAssistantPage = () => import("./pages/AIAssistantPage");
 const loadFinanceDashboardPage = () => import("./pages/FinanceDashboardPage");
 const loadFinancialOperationsPage = () => import("./pages/FinancialOperationsPage");
@@ -46,13 +50,10 @@ function withPageLoader(element: React.ReactNode) {
   return <Suspense fallback={<PageLoadingFallback />}>{element}</Suspense>;
 }
 
-function getHomePathByRole(role: Role | null) {
-  if (!role) return "/login";
-  if (role === "EMPLOYEE") return "/employee";
-  return role === "PARENT" ? "/parent" : "/";
-}
+const getHomePathByRole=homeForRole;
 
 function ProtectedLayout() {
+  const {lang}=useI18n();
   const {pathname}=useLocation();
   const refined=["/reports","/messages","/parent-payments","/students","/employees","/parents"].includes(pathname);
   const role = useAuthStore((s) => s.role);
@@ -76,6 +77,7 @@ function ProtectedLayout() {
         <Sidebar />
         <section className={"ep-workspace min-w-0 flex-1"+(refined?" ep-admin-refined":"")} data-finance-page={pathname}>
           <DashboardGreeting />
+          <ManualButton app="edupay" role={role||''} language={lang} base={import.meta.env.BASE_URL}/>
           <Outlet />
         </section>
       </main>
@@ -92,7 +94,8 @@ function ProtectedRoute() {
 
 function RoleRoute({ allowedRoles }: { allowedRoles: Role[] }) {
   const role = useAuthStore((s) => s.role);
-  if (!role || !allowedRoles.includes(role)) {
+  const {pathname}=useLocation();
+  if (!role || !allowedRoles.includes(role)||!canVisitFinancePage(role,pathname)) {
     return <Navigate to={getHomePathByRole(role)} replace />;
   }
   return <Outlet />;
@@ -106,6 +109,7 @@ function RoleHome() {
   if (role === "EMPLOYEE") {
     return <Navigate to="/employee" replace />;
   }
+  if(role==='CASHIER'||role==='HR_MANAGER')return <Navigate to={homeForRole(role)} replace/>;
   if (role && STAFF_ROLES.includes(role)) {
     return withPageLoader(<FinanceDashboardPage />);
   }
@@ -147,7 +151,7 @@ export function App() {
           <Route element={<RoleRoute allowedRoles={STAFF_ROLES} />}>
             <Route path="operations" element={withPageLoader(<FinancialOperationsPage />)} />
             <Route path="reports" element={withPageLoader(<ReportsPage />)} />
-            <Route path="payments" element={withPageLoader(<PaymentsPage />)} />
+            <Route path="payments" element={withPageLoader(role==='AUDITOR'?<ReadOnlyPaymentsPage/>:<PaymentsPage />)} />
             <Route path="bank-transfers" element={withPageLoader(<BankTransferVerificationPage />)} />
             <Route path="messages" element={withPageLoader(<MessagesPage />)} />
             <Route path="parent-payments" element={withPageLoader(<FinanceParentAdminPage />)} />
@@ -156,6 +160,7 @@ export function App() {
             <Route path="ai" element={withPageLoader(<AIAssistantPage />)} />
             <Route path="parents" element={withPageLoader(<ParentsManagementPage />)} />
           </Route>
+          <Route element={<RoleRoute allowedRoles={accountAdministrators}/>}><Route path="accounts" element={withPageLoader(<StaffAccountsPage/>)}/></Route>
           <Route element={<RoleRoute allowedRoles={["PARENT"]} />}>
             <Route path="parent" element={withPageLoader(<FinanceParentPage />)} />
             <Route path="parent/bank-transfers" element={withPageLoader(<BankTransferVerificationPage />)} />

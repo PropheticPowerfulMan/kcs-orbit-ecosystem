@@ -1,0 +1,134 @@
+[
+  {
+    "app": "eduplanner",
+    "role": "teacher",
+    "language": "en",
+    "roleLabel": "Teacher",
+    "edition": "2026.12 / 10-12-2026",
+    "file": "documents/eduplanner-teacher-en-826ad0a32de8.pdf",
+    "downloadName": "KCS-eduplanner-teacher-Manual-EN.pdf",
+    "sha256": "826ad0a32de83782f12bec3b640c95b355ef60865ae382c5bf6513dfb1fe7406",
+    "pages": 15
+  },
+  {
+    "app": "eduplanner",
+    "role": "teacher",
+    "language": "fr",
+    "roleLabel": "Enseignant",
+    "edition": "2026.12 / 10-12-2026",
+    "file": "documents/eduplanner-teacher-fr-8bb3d16ae867.pdf",
+    "downloadName": "KCS-eduplanner-teacher-Manual-FR.pdf",
+    "sha256": "8bb3d16ae867230a51d539af097f361d4ed951d32df261003a90290eda5a20cf",
+    "pages": 15
+  },
+  {
+    "app": "eduplanner",
+    "role": "administrator",
+    "language": "en",
+    "roleLabel": "Administrator",
+    "edition": "2026.12 / 10-12-2026",
+    "file": "documents/eduplanner-administrator-en-4d2b0f753239.pdf",
+    "downloadName": "KCS-eduplanner-administrator-Manual-EN.pdf",
+    "sha256": "4d2b0f7532398348ec82f10963274e5f25ceff18ec5b74f9661c5d9211f37cca",
+    "pages": 15
+  },
+  {
+    "app": "eduplanner",
+    "role": "administrator",
+    "language": "fr",
+    "roleLabel": "Administrateur",
+    "edition": "2026.12 / 10-12-2026",
+    "file": "documents/eduplanner-administrator-fr-54ccc89b2c58.pdf",
+    "downloadName": "KCS-eduplanner-administrator-Manual-FR.pdf",
+    "sha256": "54ccc89b2c586f1c622a287d03b83d95abaf6d45d3df272a84787cf22408e3b5",
+    "pages": 15
+  },
+  {
+    "app": "eduplanner",
+    "role": "principal",
+    "language": "en",
+    "roleLabel": "Principal",
+    "edition": "2026.12 / 10-12-2026",
+    "file": "documents/eduplanner-principal-en-e835aaeeeea6.pdf",
+    "downloadName": "KCS-eduplanner-principal-Manual-EN.pdf",
+    "sha256": "e835aaeeeea6bbdf7cccc5d82670c9eced34be70a7a1af8eadf7eef5263d2ba1",
+    "pages": 15
+  },
+  {
+    "app": "eduplanner",
+    "role": "principal",
+    "language": "fr",
+    "roleLabel": "Principal",
+    "edition": "2026.12 / 10-12-2026",
+    "file": "documents/eduplanner-principal-fr-6a1c77e9d505.pdf",
+    "downloadName": "KCS-eduplanner-principal-Manual-FR.pdf",
+    "sha256": "6a1c77e9d5053caf6536f1f1cc25f6979af5a684c87b3316e5f9e8c31d271daa",
+    "pages": 15
+  },
+  {
+    "app": "eduplanner",
+    "role": "senior",
+    "language": "en",
+    "roleLabel": "Senior Teacher - ST",
+    "edition": "2026.12 / 10-12-2026",
+    "file": "documents/eduplanner-senior-en-952c97f37c96.pdf",
+    "downloadName": "KCS-eduplanner-senior-Manual-EN.pdf",
+    "sha256": "952c97f37c96c10e75f8e98256ef2e6c36baa38e4ae18371cd675d0037157288",
+    "pages": 15
+  },
+  {
+    "app": "eduplanner",
+    "role": "senior",
+    "language": "fr",
+    "roleLabel": "Senior Teacher - ST",
+    "edition": "2026.12 / 10-12-2026",
+    "file": "documents/eduplanner-senior-fr-c0655ab64416.pdf",
+    "downloadName": "KCS-eduplanner-senior-Manual-FR.pdf",
+    "sha256": "c0655ab6441644be1233ac7e278ae5b69fe16a6b22771b042ab17fcbebd8d1d9",
+    "pages": 15
+  },
+  {
+    "app": "eduplanner",
+    "role": "vice-principal",
+    "language": "en",
+    "roleLabel": "Vice Principal",
+    "edition": "2026.12 / 10-12-2026",
+    "file": "documents/eduplanner-vice-principal-en-ee86a0aec58a.pdf",
+    "downloadName": "KCS-eduplanner-vice-principal-Manual-EN.pdf",
+    "sha256": "ee86a0aec58aaf0a5f4097f65671f7f7825d82ba2b929e7e4e08a8ca4e00e2e6",
+    "pages": 15
+  },
+  {
+    "app": "eduplanner",
+    "role": "vice-principal",
+    "language": "fr",
+    "roleLabel": "Vice-principal",
+    "edition": "2026.12 / 10-12-2026",
+    "file": "documents/eduplanner-vice-principal-fr-9e40de446a41.pdf",
+    "downloadName": "KCS-eduplanner-vice-principal-Manual-FR.pdf",
+    "sha256": "9e40de446a41e7ade1765a291c27a5a3af849b1909cfdd69f2ac7527e7a07934",
+    "pages": 15
+  },
+  {
+    "app": "eduplanner",
+    "role": "head-of-department",
+    "language": "en",
+    "roleLabel": "Head of department",
+    "edition": "2026.12 / 10-12-2026",
+    "file": "documents/eduplanner-head-of-department-en-5ae3cc033276.pdf",
+    "downloadName": "KCS-eduplanner-head-of-department-Manual-EN.pdf",
+    "sha256": "5ae3cc033276e29a713b2e43bf8519f2bdbe8dda5cdb23ec0e61e146e1c3ffb0",
+    "pages": 15
+  },
+  {
+    "app": "eduplanner",
+    "role": "head-of-department",
+    "language": "fr",
+    "roleLabel": "Chef de département",
+    "edition": "2026.12 / 10-12-2026",
+    "file": "documents/eduplanner-head-of-department-fr-7600540b353b.pdf",
+    "downloadName": "KCS-eduplanner-head-of-department-Manual-FR.pdf",
+    "sha256": "7600540b353bc8bf4798af97a129537f78a6ee2af68e96393d608e03d55436d1",
+    "pages": 15
+  }
+]

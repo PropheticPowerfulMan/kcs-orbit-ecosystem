@@ -1,3 +1,4 @@
+import {credentialFingerprint} from '../../middlewares/auth';
 import { Router } from "express";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
@@ -14,7 +15,7 @@ import { resolveCurrentParent } from "../parents/currentParent";
 type StaffRole = "SUPER_ADMIN" | "OWNER" | "ADMIN" | "FINANCIAL_MANAGER" | "ACCOUNTANT" | "CASHIER" | "HR_MANAGER" | "AUDITOR" | "PARENT" | "EMPLOYEE";
 
 function generateAccessCode(role: StaffRole) {
-  const suffix = Math.random().toString(36).slice(2, 8).toUpperCase();
+  const suffix = crypto.randomBytes(6).toString('hex').toUpperCase();
   return `ACC-${role.slice(0, 3)}-${suffix}`;
 }
 
@@ -65,8 +66,9 @@ const resetPasswordSchema = z.object({
 });
 
 
-function buildToken(user: { id: string; role: StaffRole; schoolId: string }) {
-  return jwt.sign({ sub: user.id, role: user.role, schoolId: user.schoolId }, env.JWT_SECRET, {
+async function buildToken(user: { id: string; role: StaffRole; schoolId: string }) {
+  const credentials=await prisma.user.findUniqueOrThrow({where:{id:user.id},select:{passwordHash:true}});
+  return jwt.sign({ sub: user.id, role: user.role, schoolId: user.schoolId,credentialVersion:credentialFingerprint(credentials.passwordHash) }, env.JWT_SECRET, {
     expiresIn: env.JWT_EXPIRES_IN as any
   });
 }
@@ -506,7 +508,9 @@ authRouter.post("/register", authGuard, authorize("SUPER_ADMIN", "OWNER", "ADMIN
     }
 
     const payload = parsed.data;
-  const hash = await bcrypt.hash(payload.password, 10);
+    const actor=(req as AuthenticatedRequest).user!;
+    if(payload.schoolId!==actor.schoolId||actor.role==='ADMIN'&&['SUPER_ADMIN','OWNER'].includes(payload.role))return res.status(403).json({message:'Attribution non autorisée. / Role assignment denied.'});
+  const hash = await bcrypt.hash(payload.password, 12);
 
   const user = await prisma.user.create({
     data: {
@@ -551,7 +555,7 @@ authRouter.post("/login", loginLimiter, async (req, res) => {
       const ok = await bcrypt.compare(payload.password, user.passwordHash);
       if (ok) {
         await verifyInstitutionalAccess([user.id,user.email,user.accessCode]);
-        const token = buildToken({ id: user.id, role: user.role, schoolId: user.schoolId });
+        const token = await buildToken({ id: user.id, role: user.role, schoolId: user.schoolId });
         const parent = await resolveParentForUser(user);
         return res.json({
           token,
@@ -578,7 +582,7 @@ authRouter.post("/login", loginLimiter, async (req, res) => {
         mustChangePassword: externalUser.mustChangePassword
       });
       await verifyInstitutionalAccess([resolved.user.id,resolved.user.email,resolved.user.accessCode]);
-        const token = buildToken({ id: resolved.user.id, role: resolved.user.role, schoolId: resolved.user.schoolId });
+        const token = await buildToken({ id: resolved.user.id, role: resolved.user.role, schoolId: resolved.user.schoolId });
       return res.json({
         token,
         role: resolved.user.role,
@@ -601,7 +605,7 @@ authRouter.post("/login", loginLimiter, async (req, res) => {
         phone: externalUser.phone
       });
       await verifyInstitutionalAccess([resolved.user.id,resolved.user.email,resolved.user.accessCode]);
-        const token = buildToken({ id: resolved.user.id, role: resolved.user.role, schoolId: resolved.user.schoolId });
+        const token = await buildToken({ id: resolved.user.id, role: resolved.user.role, schoolId: resolved.user.schoolId });
       return res.json({
         token,
         role: resolved.user.role,
@@ -696,7 +700,7 @@ authRouter.post("/recover-admin-password", recoveryLimiter, async (req, res) => 
 
   const email = payload.email.trim().toLowerCase();
   const user = await prisma.user.findUnique({ where: { email } });
-  if (!user || user.role !== "ADMIN") {
+  if (!user || !["ADMIN","SUPER_ADMIN","OWNER"].includes(user.role)) {
     return res.status(404).json({ message: "Compte administrateur introuvable." });
   }
 

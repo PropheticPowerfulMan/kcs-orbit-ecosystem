@@ -1,4 +1,6 @@
+import {documentaryHeritage} from '../data/documentHeritage.js'
 export const publicLibrary=[
+ ...documentaryHeritage,
  {id:'reference:first-book-algebra.pdf',title:'A First Book in Algebra',author:'Wallace C. Boyden',file:'first-book-algebra.pdf',scope:'LIBRARY',reference:true},
  {id:'reference:history-of-mathematics.pdf',title:'A History of Mathematics',author:'Florian Cajori',file:'history-of-mathematics.pdf',scope:'LIBRARY',reference:true},
  {id:'reference:euclid-elements.pdf',title:'The Elements of Euclid',author:'Euclid · John Casey',file:'euclid-elements.pdf',scope:'LIBRARY',reference:true},
