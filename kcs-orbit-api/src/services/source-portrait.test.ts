@@ -1,0 +1,5 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {sourcePortraitFields} from './source-portrait';
+test('ordinary source snapshots cannot erase, replace or resurrect an official photo',()=>{for(const payload of [{},{photoData:null},{photoData:''},{photoData:'old-image'},{photoData:'   '},{photoSource:'SAVANEX'}])assert.deepEqual(sourcePortraitFields(payload,'SNAPSHOT'),{})})
+test('only explicit validated source photo commands change an existing portrait',()=>{assert.deepEqual(sourcePortraitFields({},'REMOVE'),{photoData:null,photoSource:null});assert.deepEqual(sourcePortraitFields({photoData:'new'},'REPLACE'),{photoData:'new'});assert.deepEqual(sourcePortraitFields({photoData:''},'REPLACE'),{});assert.deepEqual(sourcePortraitFields({photoData:'new'},'UNKNOWN'),{})})
+
+test('legacy durable events remain compatible during a rolling deployment',()=>{assert.deepEqual(sourcePortraitFields({photoData:'legacy-accepted'}),{photoData:'legacy-accepted'});assert.deepEqual(sourcePortraitFields({photoData:''}),{})});

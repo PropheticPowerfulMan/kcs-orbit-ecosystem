@@ -1,3 +1,4 @@
+import { sourcePortraitFields } from '../services/source-portrait';
 import {deletedRegistryIdentifiers,staleSourceRegistryReplay} from '../services/registry-deletion';
 import { AppSlug, Prisma, SyncDirection, SyncStatus } from "@prisma/client";
 import {
@@ -689,8 +690,7 @@ export async function ingestSavanexStudent(req: Request, res: Response) {
         classId: terminalPlacement ? terminalPlacement.classId : classId,
         parentId,
         organizationId,
-        photoData,
-        photoSource
+        ...sourcePortraitFields(payload, ((rawBody.metadata as {portraitAction?:string;portraitProtocol?:number}|undefined)?.portraitAction ?? ((rawBody.metadata as {portraitProtocol?:number}|undefined)?.portraitProtocol===2?'SNAPSHOT':undefined)))
       }
     })
     : await tx.student.create({
@@ -905,7 +905,7 @@ export async function ingestSavanexParent(req: Request, res: Response) {
   const parent = targetParentId
     ? await prisma.parent.update({
       where: { id: targetParentId },
-      data: { fullName, firstName, middleName, lastName, phone, email, physicalAddress, mustChangePassword: mustChangePassword ?? false, photoData, photoSource, ...(familyContacts !== undefined ? { familyContacts: familyContacts as never } : {}), ...(additionalEmails !== undefined ? { additionalEmails: [...new Set((additionalEmails as string[]).map(email => email.trim().toLowerCase()))] } : {}), organizationId }
+      data: { fullName, firstName, middleName, lastName, phone, email, physicalAddress, mustChangePassword: mustChangePassword ?? false, ...sourcePortraitFields(payload, ((rawBody.metadata as {portraitAction?:string;portraitProtocol?:number}|undefined)?.portraitAction ?? ((rawBody.metadata as {portraitProtocol?:number}|undefined)?.portraitProtocol===2?'SNAPSHOT':undefined))), ...(familyContacts !== undefined ? { familyContacts: familyContacts as never } : {}), ...(additionalEmails !== undefined ? { additionalEmails: [...new Set((additionalEmails as string[]).map(email => email.trim().toLowerCase()))] } : {}), organizationId }
     })
     : await prisma.parent.create({
       data: { fullName, firstName, middleName, lastName, phone, email, physicalAddress, mustChangePassword: mustChangePassword ?? false, photoData, photoSource, ...(familyContacts !== undefined ? { familyContacts: familyContacts as never } : {}), ...(additionalEmails !== undefined ? { additionalEmails: [...new Set((additionalEmails as string[]).map(email => email.trim().toLowerCase()))] } : {}), organizationId }
@@ -996,7 +996,7 @@ export async function ingestSavanexTeacher(req: Request, res: Response) {
   const teacher = existingLink
     ? await prisma.teacher.update({
       where: { id: existingLink.nexusEntityId },
-      data: { fullName, firstName, middleName, lastName, phone, email, physicalAddress, subject, employeeId, employeeType, department, jobTitle, mustChangePassword: mustChangePassword ?? false, photoData, photoSource, organizationId }
+      data: { fullName, firstName, middleName, lastName, phone, email, physicalAddress, subject, employeeId, employeeType, department, jobTitle, mustChangePassword: mustChangePassword ?? false, ...sourcePortraitFields(payload, ((rawBody.metadata as {portraitAction?:string;portraitProtocol?:number}|undefined)?.portraitAction ?? ((rawBody.metadata as {portraitProtocol?:number}|undefined)?.portraitProtocol===2?'SNAPSHOT':undefined))), organizationId }
     })
     : await prisma.teacher.create({
       data: { fullName, firstName, middleName, lastName, phone, email, physicalAddress, subject, employeeId, employeeType, department, jobTitle, mustChangePassword: mustChangePassword ?? false, photoData, photoSource, organizationId }

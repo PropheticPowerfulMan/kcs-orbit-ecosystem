@@ -51,7 +51,7 @@ academyRouter.post(
             where: { id: req.user!.sub },
             include: { teacherProfile: true, studentProfile: true },
           });
-    const applicationWorkspace = selectedAcademicWorkspace(user, req.user!.sub === "configured-superadmin", req.header("X-Nexus-Academic-Workspace"));
+    const applicationWorkspace = selectedAcademicWorkspace(user, req.user!.sub === "configured-superadmin" || Boolean(user?.role === "ADMIN" && process.env.SUPERADMIN_EMAIL && user.email.toLowerCase() === process.env.SUPERADMIN_EMAIL.trim().toLowerCase()), req.header("X-Nexus-Academic-Workspace"));
     const isTeacher =
       user?.role === "TEACHER" ||
       (user?.role === "STAFF" && Boolean(user.teacherProfile));

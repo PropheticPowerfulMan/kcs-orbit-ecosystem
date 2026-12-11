@@ -1,3 +1,5 @@
+from django.db import transaction
+from .worker import wake_outbox_worker
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
@@ -54,8 +56,15 @@ def ecosystem_employees_view(request):
     if request.method=='GET':
         rows=Teacher.objects.select_related('user').filter(is_active=True).order_by('user__last_name','user__first_name')
         return Response(TeacherSerializer(rows,many=True).data)
-    serializer=TeacherCreateSerializer(data=request.data);serializer.is_valid(raise_exception=True)
-    teacher=serializer.save();delivery=finalize_teacher_creation(teacher)
+    silent_import = request.headers.get('x-kcs-import-mode') == 'silent'
+    serializer=TeacherCreateSerializer(data=request.data, context={'legacy_import': silent_import});serializer.is_valid(raise_exception=True)
+    teacher=serializer.save()
+    if silent_import:
+        sync_teacher(teacher)
+        delivery = []
+    else:
+        delivery=finalize_teacher_creation(teacher)
+    transaction.on_commit(wake_outbox_worker)
     data=serializer.to_representation(teacher);data.update(credentialDelivery=[item.__dict__ for item in delivery])
     return Response(data,status=201)
 
@@ -81,7 +90,10 @@ def ecosystem_employee_detail_view(request,pk):
     serializer = TeacherSerializer(teacher, data=payload, partial=True)
     serializer.is_valid(raise_exception=True)
     teacher = serializer.save()
-    sync_teacher(teacher)
+    sync_teacher(teacher, portrait_action=('REPLACE' if payload.get('photo_data') else 'REMOVE') if 'photo_data' in payload else None)
+    transaction.on_commit(wake_outbox_worker)
+    if request.headers.get('x-kcs-import-mode') == 'silent':
+        return Response(TeacherSerializer(teacher).data)
     subject = 'Mise ' + chr(0x00e0) + ' jour de votre dossier employ' + chr(0x00e9) + ' KCS'
     body = (
         f'Bonjour {teacher.full_name or teacher.user.username},' + chr(10) * 2

@@ -12,3 +12,9 @@ export async function cachedOfficialPortraits(owner:string,ids:string[],kind='st
  const photos=new Map<string,string>();if(!owner||!('indexedDB'in globalThis))return photos;
  const db=await open();try{await new Promise<void>((resolve,reject)=>{const tx=db.transaction('portraits','readonly'),store=tx.objectStore('portraits');for(const id of ids){const request=store.get(owner+':'+kind+':'+id);request.onsuccess=()=>{if(request.result?.photo)photos.set(id,request.result.photo)}}tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error)});}finally{db.close()}return photos;
 }
+
+/** A lightweight/offline roster omits photos. Omission is not a deletion. */
+export function preserveOfficialPortraits<T extends {id:string;photoData?:string|null}>(rows:T[],previous:T[]):T[]{
+ const known=new Map(previous.filter(row=>row.photoData!==undefined).map(row=>[row.id,row.photoData]))
+ return rows.map(row=>row.photoData===undefined&&known.has(row.id)?{...row,photoData:known.get(row.id)}:row)
+}

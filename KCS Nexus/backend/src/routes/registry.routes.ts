@@ -1,3 +1,4 @@
+import { withOfficialPhotoPreview } from '../services/officialPhotoPreview.js'
 import { applyConfirmedRegistryDeletions } from '../services/registryMirror.service.js'
 import { Router, type Response } from 'express'
 import bcrypt from 'bcryptjs'
@@ -350,7 +351,7 @@ registryRouter.get('/directory', authenticate, asyncHandler(async (req, res) => 
     const requireFresh = ['1', 'true', 'yes'].includes(String(req.query.requireFresh ?? '').toLowerCase())
     const force = requireFresh || ['1', 'true', 'yes'].includes(String(req.query.force ?? '').toLowerCase())
     const orbitData = await getSharedDirectoryFromOrbit(force, requireFresh)
-    return success(res, req.query.compact === '1' ? { ...orbitData, parents: orbitData.parents.map(({photoData, ...parent}) => parent), students: orbitData.students.map(({photoData, ...student}) => student), teachers: orbitData.teachers.map(({photoData, ...teacher}) => teacher) } : orbitData, 'Shared directory loaded from Orbit')
+    return success(res, req.query.compact === '1' ? { ...orbitData, parents: await Promise.all(orbitData.parents.map(withOfficialPhotoPreview)), students: await Promise.all(orbitData.students.map(withOfficialPhotoPreview)), teachers: await Promise.all(orbitData.teachers.map(withOfficialPhotoPreview)) } : orbitData, 'Shared directory loaded from Orbit')
   }
 
   throw new ApiError(503, 'Le registre Orbit est requis pour garantir des effectifs identiques dans tout l’écosystème.')

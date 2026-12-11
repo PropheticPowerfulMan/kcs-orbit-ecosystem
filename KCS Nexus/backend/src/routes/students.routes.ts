@@ -1,3 +1,4 @@
+import { withOfficialPhotoPreview } from '../services/officialPhotoPreview.js'
 import {filterAcademicPayload} from '../services/academicVisibility.service.js'
 import {hasNumericGpa} from '../utils/academicGpa.js'
 import {reportCardAttendanceSummaries} from '../services/reportCardAttendanceSnapshot.service.js'
@@ -468,7 +469,8 @@ studentsRouter.get('/', authenticate, requireRoles('admin', 'staff'), asyncHandl
   res.setHeader('Cache-Control', 'private, no-store, no-cache, must-revalidate')
   if (orbitRegistryIsEnabled()) {
     const directory = await getSharedDirectoryFromOrbit(req.query.refresh === 'true')
-    const orbitProfiles = orbitStudentsToProfiles(directory).filter((student) => String(student.status || 'active').toLowerCase() === 'active')
+    const listDirectory = req.query.compact === '1' ? { ...directory, students: await Promise.all(directory.students.map(withOfficialPhotoPreview)), parents: await Promise.all(directory.parents.map(withOfficialPhotoPreview)) } : directory
+    const orbitProfiles = orbitStudentsToProfiles(listDirectory).filter((student) => String(student.status || 'active').toLowerCase() === 'active')
     // Orbit owns identity/class placement, while Nexus owns attendance and academic
     // evidence. Merge both sources so an entity "View" never loses the presence
     // recorded by teachers merely because the directory came from Orbit.

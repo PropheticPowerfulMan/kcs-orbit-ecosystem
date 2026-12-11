@@ -1,3 +1,4 @@
+from apps.integration.portrait_changes import OfficialPortraitUpdateMixin, prepare_official_portrait_change
 from rest_framework import serializers
 from .models import Teacher
 from .services import apply_teacher_status
@@ -13,7 +14,7 @@ def _generate_employee_id() -> str:
     return Teacher._meta.get_field('employee_id').default()
 
 
-class TeacherSerializer(serializers.ModelSerializer):
+class TeacherSerializer(OfficialPortraitUpdateMixin, serializers.ModelSerializer):
     full_name = serializers.CharField(source='user.get_full_name', read_only=True)
     email = serializers.EmailField(source='user.email', read_only=True)
     first_name = serializers.CharField(write_only=True, required=False, allow_blank=True)
@@ -21,6 +22,7 @@ class TeacherSerializer(serializers.ModelSerializer):
     last_name = serializers.CharField(write_only=True, required=False, allow_blank=True)
     user_email = serializers.EmailField(write_only=True, required=False, allow_blank=True)
     phone = serializers.CharField(write_only=True, required=False, allow_blank=True)
+    address = serializers.CharField(write_only=True, required=False, allow_blank=True)
     avatar = serializers.ImageField(source='user.avatar', read_only=True)
     contact_phone = serializers.CharField(source='user.phone', read_only=True)
     kcs_card_id = serializers.CharField(source='user.kcs_card_id', read_only=True)
@@ -48,7 +50,7 @@ class TeacherSerializer(serializers.ModelSerializer):
             'base_salary', 'pay_frequency', 'supervisor_name', 'emergency_contact_name',
             'emergency_contact_relationship', 'emergency_contact_phone', 'emergency_contact_phone_secondary',
             'marital_status', 'spouse_full_name', 'spouse_phone', 'spouse_occupation', 'children', 'full_name', 'email', 'first_name', 'middle_name', 'last_name',
-            'user_email', 'phone', 'avatar', 'contact_phone',
+            'user_email', 'phone', 'address', 'avatar', 'contact_phone',
             'kcs_card_id', 'access_code', 'photo_data', 'photo_source',
             'left_fingerprint_data', 'right_fingerprint_data',
             'has_photo', 'has_biometrics',
@@ -70,12 +72,14 @@ class TeacherSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError('Cette adresse e-mail est déjà attribuée à une autre entité.')
         return normalized
     def update(self, instance, validated_data):
+        prepare_official_portrait_change(instance, validated_data)
         user_data = validated_data.pop('user', {})
         first_name = validated_data.pop('first_name', None)
         middle_name = validated_data.pop('middle_name', None)
         last_name = validated_data.pop('last_name', None)
         user_email = validated_data.pop('user_email', None)
         phone = validated_data.pop('phone', None)
+        address = validated_data.pop('address', None)
         photo_data = user_data.get('photo_data')
         photo_source = user_data.get('photo_source')
 
@@ -108,6 +112,9 @@ class TeacherSerializer(serializers.ModelSerializer):
         if phone is not None:
             instance.user.phone = phone
             user_update_fields.append('phone')
+        if address is not None:
+            instance.user.address = address
+            user_update_fields.append('address')
         if photo_data is not None:
             instance.user.photo_data = photo_data
             user_update_fields.append('photo_data')
@@ -132,6 +139,7 @@ class TeacherSerializer(serializers.ModelSerializer):
             'last_name': instance.user.last_name,
             'user_email': instance.user.email,
             'phone': instance.user.phone,
+            'address': instance.user.address,
         })
         return data
 
@@ -142,7 +150,7 @@ class TeacherSerializer(serializers.ModelSerializer):
         return bool(obj.user.left_fingerprint_data or obj.user.right_fingerprint_data)
 
 
-class TeacherCreateSerializer(serializers.ModelSerializer):
+class TeacherCreateSerializer(OfficialPortraitUpdateMixin, serializers.ModelSerializer):
     user = UserCreateSerializer()
 
     class Meta:
@@ -216,7 +224,7 @@ class TeacherCreateSerializer(serializers.ModelSerializer):
         user_data['role'] = 'teacher' if employee_type == Teacher.EMPLOYEE_TYPE_TEACHER else 'employee'
         user_serializer = UserCreateSerializer(
             data=user_data,
-            context={'allow_institutional_email_override': True},
+            context={'allow_institutional_email_override': not self.context.get('legacy_import'), 'legacy_import': bool(self.context.get('legacy_import'))},
         )
         user_serializer.is_valid(raise_exception=True)
         user = user_serializer.save()
@@ -256,7 +264,7 @@ class TeacherCreateSerializer(serializers.ModelSerializer):
         }
 
 
-class TeacherDetailSerializer(serializers.ModelSerializer):
+class TeacherDetailSerializer(OfficialPortraitUpdateMixin, serializers.ModelSerializer):
     user = UserMeSerializer(read_only=True)
 
     class Meta:
