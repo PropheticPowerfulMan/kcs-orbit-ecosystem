@@ -1,3 +1,4 @@
+import {canVisitFinancePage,accountAdministrators} from '../utils/roleCapabilities';
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Search,
@@ -151,7 +152,8 @@ export function Sidebar() {
     media.addEventListener("change", sync);
     return () => media.removeEventListener("change", sync);
   }, [isMobileNavOpen]);
-  const visible = links.filter((l) =>
+  if(role&&accountAdministrators.includes(role))links.push({to:"/accounts",label:L("Comptes et rôles EduPay","EduPay accounts and roles"),icon:<Users className="h-4 w-4" aria-hidden="true"/>});
+  const visible = links.filter(l=>canVisitFinancePage(role,l.to)).filter((l) =>
     l.label
       .normalize("NFD")
       .replace(/[\u0300-\u036f]/g, "")

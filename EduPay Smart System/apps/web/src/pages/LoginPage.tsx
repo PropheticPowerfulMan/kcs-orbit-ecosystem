@@ -405,7 +405,7 @@ export function LoginPage() {
             </button>
           </form>
           <p className="ep-login-reassurance"><ShieldCheck size={17} /> {L("Vos identifiants personnels. Votre espace KCS.", "Your personal credentials. Your KCS workspace.")}</p>
-          <div className="ep-login-school"><strong>{schoolBranding.schoolName}</strong><span>{schoolBranding.tagline}</span></div>
+          <div className="ep-login-school"><strong>{schoolBranding.schoolName}</strong><span>{lang === 'fr' ? schoolBranding.tagline : 'Smart school payments'}</span></div>
         </section>
       </main>
       <footer className="ep-login-footer">© {new Date().getFullYear()} {schoolBranding.schoolName} · {L("Tous droits réservés.", "All rights reserved.")}</footer>

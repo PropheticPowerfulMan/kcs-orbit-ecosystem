@@ -1,3 +1,4 @@
+import {staffAccountsRouter} from './modules/auth/staffAccounts';
 import cors from "cors";
 import express from "express";
 import helmet from "helmet";
@@ -87,6 +88,7 @@ app.get("/health", async (_req, res) => {
 });
 
 app.use("/api/auth", authRouter);
+app.use("/api/staff-accounts", staffAccountsRouter);
 app.use("/api/parents", parentRouter);
 app.use("/api/students", studentRouter);
 app.use("/api/payments", paymentRouter);

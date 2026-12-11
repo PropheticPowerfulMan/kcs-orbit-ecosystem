@@ -1,0 +1,134 @@
+[
+  {
+    "app": "edusync",
+    "role": "admin",
+    "language": "en",
+    "roleLabel": "Administrator",
+    "edition": "2026.12 / 10-12-2026",
+    "file": "documents/edusync-admin-en-9ec87363e5f4.pdf",
+    "downloadName": "KCS-edusync-admin-Manual-EN.pdf",
+    "sha256": "9ec87363e5f44be27bce8173837bd36c3e55a0eb9906cd8a65be59886fd9e95f",
+    "pages": 10
+  },
+  {
+    "app": "edusync",
+    "role": "admin",
+    "language": "fr",
+    "roleLabel": "Administrateur",
+    "edition": "2026.12 / 10-12-2026",
+    "file": "documents/edusync-admin-fr-ac0a1b5d1932.pdf",
+    "downloadName": "KCS-edusync-admin-Manual-FR.pdf",
+    "sha256": "ac0a1b5d19326621bdc24bb6918e13d9d31d811686a232a273aee39fad95b2ae",
+    "pages": 10
+  },
+  {
+    "app": "edusync",
+    "role": "teacher",
+    "language": "en",
+    "roleLabel": "Teacher",
+    "edition": "2026.12 / 10-12-2026",
+    "file": "documents/edusync-teacher-en-6b4d3ab2ae15.pdf",
+    "downloadName": "KCS-edusync-teacher-Manual-EN.pdf",
+    "sha256": "6b4d3ab2ae159269245b570ae0fb9c2f2ebd8894d7b2b8415e9c156ea82c2da1",
+    "pages": 10
+  },
+  {
+    "app": "edusync",
+    "role": "teacher",
+    "language": "fr",
+    "roleLabel": "Enseignant",
+    "edition": "2026.12 / 10-12-2026",
+    "file": "documents/edusync-teacher-fr-3237e3ca1b80.pdf",
+    "downloadName": "KCS-edusync-teacher-Manual-FR.pdf",
+    "sha256": "3237e3ca1b8027d3854e7deb5db7b06acc81c52345d6f0e3160c0ef24299d3fb",
+    "pages": 10
+  },
+  {
+    "app": "edusync",
+    "role": "staff",
+    "language": "en",
+    "roleLabel": "Administrative staff",
+    "edition": "2026.12 / 10-12-2026",
+    "file": "documents/edusync-staff-en-88ab28bdc03f.pdf",
+    "downloadName": "KCS-edusync-staff-Manual-EN.pdf",
+    "sha256": "88ab28bdc03ff597ba5a573f99749448f148d36b15bdffa97bff371aca636476",
+    "pages": 10
+  },
+  {
+    "app": "edusync",
+    "role": "staff",
+    "language": "fr",
+    "roleLabel": "Personnel administratif",
+    "edition": "2026.12 / 10-12-2026",
+    "file": "documents/edusync-staff-fr-3e48dde9e6d5.pdf",
+    "downloadName": "KCS-edusync-staff-Manual-FR.pdf",
+    "sha256": "3e48dde9e6d5924976863b19613a6e6d33fb7169bf5d3dc8154064dec671eac7",
+    "pages": 10
+  },
+  {
+    "app": "edusync",
+    "role": "employee",
+    "language": "en",
+    "roleLabel": "Employee",
+    "edition": "2026.12 / 10-12-2026",
+    "file": "documents/edusync-employee-en-17ca05a8e936.pdf",
+    "downloadName": "KCS-edusync-employee-Manual-EN.pdf",
+    "sha256": "17ca05a8e9361bfae66a8046e44d0296ff589861e72ed3db24bb6452b2751113",
+    "pages": 10
+  },
+  {
+    "app": "edusync",
+    "role": "employee",
+    "language": "fr",
+    "roleLabel": "Employé",
+    "edition": "2026.12 / 10-12-2026",
+    "file": "documents/edusync-employee-fr-6fab3f466fb0.pdf",
+    "downloadName": "KCS-edusync-employee-Manual-FR.pdf",
+    "sha256": "6fab3f466fb091b8b4d492c3186501b4c1893142f034aa4565632dabd839b87a",
+    "pages": 10
+  },
+  {
+    "app": "edusync",
+    "role": "parent",
+    "language": "en",
+    "roleLabel": "Parent",
+    "edition": "2026.12 / 10-12-2026",
+    "file": "documents/edusync-parent-en-d556025d050c.pdf",
+    "downloadName": "KCS-edusync-parent-Manual-EN.pdf",
+    "sha256": "d556025d050ccd3a0477362164a0447a124691e4390e4e113531954cedb4cbbe",
+    "pages": 10
+  },
+  {
+    "app": "edusync",
+    "role": "parent",
+    "language": "fr",
+    "roleLabel": "Parent",
+    "edition": "2026.12 / 10-12-2026",
+    "file": "documents/edusync-parent-fr-7eab8e8de15d.pdf",
+    "downloadName": "KCS-edusync-parent-Manual-FR.pdf",
+    "sha256": "7eab8e8de15d3e920c0531821ef16a3ecb9358df69f94da41e82e3da0eeeb7e1",
+    "pages": 10
+  },
+  {
+    "app": "edusync",
+    "role": "student",
+    "language": "en",
+    "roleLabel": "Learner",
+    "edition": "2026.12 / 10-12-2026",
+    "file": "documents/edusync-student-en-392a49536eb0.pdf",
+    "downloadName": "KCS-edusync-student-Manual-EN.pdf",
+    "sha256": "392a49536eb0b7f10e3ca8324597e9fe2e3f42b5067aee5550e3148ffeeac38e",
+    "pages": 10
+  },
+  {
+    "app": "edusync",
+    "role": "student",
+    "language": "fr",
+    "roleLabel": "Élève",
+    "edition": "2026.12 / 10-12-2026",
+    "file": "documents/edusync-student-fr-acd547dc7267.pdf",
+    "downloadName": "KCS-edusync-student-Manual-FR.pdf",
+    "sha256": "acd547dc7267e511e8012ec7f03c2accf8a922793b337dc266984cc60603b79e",
+    "pages": 10
+  }
+]

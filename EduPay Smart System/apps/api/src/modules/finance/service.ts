@@ -620,13 +620,13 @@ export async function ensureOfficialKcsCatalog(schoolId: string, client: DbClien
   return { academicYear, plans };
 }
 
-async function getTargetAcademicYear(schoolId: string, academicYearName?: string) {
-  const { academicYear, plans } = await ensureOfficialKcsCatalog(schoolId);
+async function getTargetAcademicYear(schoolId: string, academicYearName?: string, client: DbClient = prisma) {
+  const { academicYear, plans } = await ensureOfficialKcsCatalog(schoolId, client);
   if (!academicYearName || academicYearName === academicYear.name) {
     return { academicYear, plans };
   }
 
-  const selected = await prisma.academicYear.findFirst({
+  const selected = await client.academicYear.findFirst({
     where: { schoolId, name: academicYearName },
     include: { tuitionPlans: true }
   });
@@ -1426,8 +1426,8 @@ export function startAutomaticTuitionReminderScheduler(intervalMs = 60 * 60 * 10
   return () => clearInterval(timer);
 }
 
-export async function getParentFinancialSnapshot(input: { schoolId: string; parentId: string; academicYearName?: string; refreshOverdue?: boolean }) {
-  const { academicYear, plans } = await getTargetAcademicYear(input.schoolId, input.academicYearName);
+export async function getParentFinancialSnapshot(input: { schoolId: string; parentId: string; academicYearName?: string; refreshOverdue?: boolean }, client: DbClient = prisma) {
+  const { academicYear, plans } = await getTargetAcademicYear(input.schoolId, input.academicYearName, client);
   if (input.refreshOverdue) {
     await runOverdueTuitionReminderSweep({
       schoolId: input.schoolId,
@@ -1436,23 +1436,23 @@ export async function getParentFinancialSnapshot(input: { schoolId: string; pare
     });
   }
   const [parent, profile, assignments, discounts, debts, agreements, installments, alerts, payments, notificationLogs] = await Promise.all([
-    prisma.parent.findFirst({
+    client.parent.findFirst({
       where: { id: input.parentId, schoolId: input.schoolId },
       include: { students: { include: { class: true } } }
     }),
-    prisma.parentFinancialProfile.findFirst({
+    client.parentFinancialProfile.findFirst({
       where: { parentId: input.parentId, academicYearId: academicYear.id },
       include: { activeTuitionPlan: true, activeAgreement: true }
     }),
-    prisma.parentPlanAssignment.findMany({
+    client.parentPlanAssignment.findMany({
       where: { parentId: input.parentId, academicYearId: academicYear.id, isActive: true },
       include: { student: true, tuitionPlan: true, financialAgreement: true }
     }),
-    prisma.discount.findMany({
+    client.discount.findMany({
       where: { parentId: input.parentId, academicYearId: academicYear.id },
       orderBy: { effectiveDate: "desc" }
     }),
-    prisma.debt.findMany({
+    client.debt.findMany({
       where: { parentId: input.parentId },
       include: {
         academicYear: { select: { id: true, name: true } },
@@ -1460,20 +1460,20 @@ export async function getParentFinancialSnapshot(input: { schoolId: string; pare
       },
       orderBy: [{ academicYearId: "desc" }, { createdAt: "desc" }]
     }),
-    prisma.financialAgreement.findMany({
+    client.financialAgreement.findMany({
       where: { parentId: input.parentId },
       orderBy: { createdAt: "desc" }
     }),
-    prisma.paymentInstallment.findMany({
+    client.paymentInstallment.findMany({
       where: { parentId: input.parentId },
       include: { allocations: true, tuitionPlan: true, student: true }
     }),
-    prisma.financialAlert.findMany({
+    client.financialAlert.findMany({
       where: { parentId: input.parentId },
       orderBy: { createdAt: "desc" },
       take: 25
     }),
-    prisma.payment.findMany({
+    client.payment.findMany({
       where: { parentId: input.parentId, schoolId: input.schoolId },
       include: {
         receipt: true,
@@ -1486,7 +1486,7 @@ export async function getParentFinancialSnapshot(input: { schoolId: string; pare
       },
       orderBy: { createdAt: "asc" }
     }),
-    prisma.notificationLog.findMany({
+    client.notificationLog.findMany({
       where: { parentId: input.parentId, schoolId: input.schoolId },
       orderBy: { createdAt: "desc" },
       take: 50
@@ -4034,7 +4034,7 @@ export async function applyPaymentToFinanceLedger(input: {
     schoolId: input.schoolId,
     parentId: input.parentId,
     academicYearName: academicYear.name
-  });
+  }, client);
 
   await client.parentFinancialProfile.update({
     where: { id: profile.id },

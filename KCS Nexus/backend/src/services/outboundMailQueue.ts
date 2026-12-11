@@ -91,9 +91,12 @@ export async function processOutboundMailQueue() {
     if(shining){row.subject=shining.title;row.body=shining.body;await prisma.correspondenceLog.updateMany({where:{id:row.id,status:'QUEUED'},data:{subject:row.subject,body:row.body}})}
     const message = metadata.internalMessageId ? await prisma.internalMessage.findUnique({
       where: { id: metadata.internalMessageId },
-      select: { attachmentName: true, attachmentMime: true, attachmentData: true, sharedAttachment: { select: { data: true } } },
+      select: { attachmentName: true, attachmentMime: true, attachmentData: true, sharedAttachment: { select: { data: true } }, attachmentLinks: { orderBy: { position: 'asc' }, select: { attachment: { select: { name: true, mime: true, data: true, size: true } } } } },
     }) : null
     const attachmentData = message?.attachmentData ?? message?.sharedAttachment?.data
+    const mailFiles = message?.attachmentLinks?.length ? message.attachmentLinks.map(link => ({ filename: link.attachment.name, content: Buffer.from(link.attachment.data), contentType: link.attachment.mime })) : attachmentData && message?.attachmentName ? [{ filename: message.attachmentName, content: Buffer.from(attachmentData), contentType: message.attachmentMime ?? undefined }] : []
+    if (mailFiles.some(file => !file.content.length)) { await prisma.correspondenceLog.update({ where: { id: row.id }, data: { status: 'FAILED', failureReason: 'EMAIL_ATTACHMENT_MISSING' } }); continue }
+    const mailManifest = mailFiles.map(file => ({ name: file.filename, bytes: file.content.length, sha256: createHash('sha256').update(file.content).digest('hex') }))
     const certificateReceipt=Number((metadata as Record<string,unknown>).certificateReceiptVersion)===2
     const transcriptReceipt=Number((metadata as Record<string,unknown>).transcriptReceiptVersion)===2
     if ((row.reportCardId||transcriptReceipt||certificateReceipt) && (!attachmentData?.length || message?.attachmentMime !== 'application/pdf')) { await prisma.correspondenceLog.update({where:{id:row.id},data:{status:'FAILED',failureReason:certificateReceipt?'CERTIFICATE_PDF_ATTACHMENT_MISSING':transcriptReceipt?'TRANSCRIPT_PDF_ATTACHMENT_MISSING':'REPORT_CARD_PDF_ATTACHMENT_MISSING'}}); continue }
@@ -102,7 +105,7 @@ export async function processOutboundMailQueue() {
     if((row.reportCardId||transcriptReceipt||certificateReceipt)&&expectedHash&&expectedHash!==attachmentHash){await prisma.correspondenceLog.update({where:{id:row.id},data:{status:'FAILED',failureReason:certificateReceipt?'CERTIFICATE_PDF_INTEGRITY_MISMATCH':transcriptReceipt?'TRANSCRIPT_PDF_INTEGRITY_MISMATCH':'REPORT_CARD_PDF_INTEGRITY_MISMATCH'}});continue}
     if(message?.attachmentName&&!attachmentData?.length){await prisma.correspondenceLog.update({where:{id:row.id},data:{status:'FAILED',failureReason:'EMAIL_ATTACHMENT_MISSING'}});continue}
     if(!row.reportCardId&&!transcriptReceipt&&!certificateReceipt){
-      const extras={messageReceiptVersion:1,messageAttachmentName:attachmentData?.length?message?.attachmentName??null:null,messageAttachmentSha256:attachmentHash,messageAttachmentBytes:attachmentData?.length??null}
+      const extras={messageReceiptVersion:1,messageAttachmentName:attachmentData?.length?message?.attachmentName??null:null,messageAttachmentSha256:attachmentHash,messageAttachmentBytes:attachmentData?.length??null,messageAttachments:mailManifest}
       const leaseId=String((metadata as Record<string,unknown>).leaseId||'')
       const stamped=await prisma.$executeRaw(Prisma.sql`UPDATE "CorrespondenceLog" SET metadata=COALESCE(metadata,'{}'::jsonb)||${JSON.stringify(extras)}::jsonb WHERE id=${row.id} AND status='QUEUED' AND metadata->>'leaseId'=${leaseId}`)
       if(!stamped)continue
@@ -110,12 +113,12 @@ export async function processOutboundMailQueue() {
     }
     const receiptRow={...row,metadata}
     const language = metadata.language === 'en' ? 'en' : 'fr'
-    const attachmentNote = message?.attachmentName ? (language === 'fr' ? `\n\nDocument joint : ${message.attachmentName}. Disponible aussi dans votre boîte Nexus.` : `\n\nAttached document: ${message.attachmentName}. Also available in your Nexus inbox.`) : ''
+    const attachmentNote = mailFiles.length ? (language === 'fr' ? '\n\nDocuments joints : ' : '\n\nAttached documents: ') + mailFiles.map(f => f.filename).join(', ') : ''
     const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character] || character))
     const messageHtml = (row.body + attachmentNote).split(/\r?\n/).map((line) => line.trim() ? `<p style="margin:0 0 16px;line-height:1.72;color:#334155">${escapeHtml(line)}</p>` : '<div style="height:12px">&nbsp;</div>').join('')
     const trackingUrl = `${process.env.FRONTEND_URL?.replace(/\/$/, '') || ''}/api/messages/tracking/email/${encodeURIComponent(row.id)}.gif`
     const receiptUrl = certificateReceiptUrl(receiptRow,env.FRONTEND_URL,env.JWT_SECRET,language)||transcriptReceiptUrl(receiptRow,env.FRONTEND_URL,env.JWT_SECRET,language)||reportCardReceiptUrl(receiptRow,env.FRONTEND_URL,env.JWT_SECRET,language)||messageReceiptUrl(receiptRow,env.FRONTEND_URL,env.JWT_SECRET,language)
-    const receiptLabel=Number((metadata as any).certificateReceiptVersion)===2?(language==='fr'?'J’ai reçu le mail et le certificat PDF':'I received the email and attached certificate PDF'):transcriptReceipt?(language==='fr'?'J’ai reçu le mail et le relevé académique PDF':'I received the email and attached transcript PDF'):row.reportCardId?(language==='fr'?'J’ai reçu le mail et le bulletin PDF':'I received the email and attached report card PDF'):attachmentData?.length?(language==='fr'?'J’ai reçu le mail et sa pièce jointe':'I received the email and its attachment'):(language==='fr'?'J’ai bien reçu cet e-mail':'I received this email')
+    const receiptLabel=Number((metadata as any).certificateReceiptVersion)===2?(language==='fr'?'J’ai reçu le mail et le certificat PDF':'I received the email and attached certificate PDF'):transcriptReceipt?(language==='fr'?'J’ai reçu le mail et le relevé académique PDF':'I received the email and attached transcript PDF'):row.reportCardId?(language==='fr'?'J’ai reçu le mail et le bulletin PDF':'I received the email and attached report card PDF'):attachmentData?.length?(language==='fr'?'J’ai reçu le mail et toutes ses pièces jointes':'I received the email and all its attachments'):(language==='fr'?'J’ai bien reçu cet e-mail':'I received this email')
     const receiptText = receiptUrl ? '\n\n' + receiptLabel + ': ' + receiptUrl : ''
     const result = await sendSchoolMail({
       to: row.recipientEmail,
@@ -123,7 +126,7 @@ export async function processOutboundMailQueue() {
       subject: row.subject,
       text: row.body + attachmentNote + receiptText,
       html: `${messageHtml}${receiptUrl ? `<p style="margin:24px 0"><a href="${escapeHtml(receiptUrl)}" style="display:inline-block;padding:13px 20px;border-radius:10px;background:#086785;color:#fff;text-decoration:none;font-weight:bold">${receiptLabel}</a></p>` : ''}<img src="${trackingUrl}" width="1" height="1" alt="" style="display:block;width:1px;height:1px;border:0" />`,
-      attachments: attachmentData && message?.attachmentName ? [{ filename: message.attachmentName, content: Buffer.from(attachmentData), contentType: message.attachmentMime ?? undefined }] : undefined,
+      attachments: mailFiles.length ? mailFiles : undefined,
       branded: true,
       language,
     })

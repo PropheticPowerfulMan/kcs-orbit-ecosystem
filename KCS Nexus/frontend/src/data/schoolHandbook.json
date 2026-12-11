@@ -3,19 +3,19 @@
     "language": "en",
     "title": "KCS School Handbook",
     "pages": 22,
-    "bytes": 366407,
-    "sha256": "efddf41bb8abf9f71a7a272a4d41d84683c3b68b70d8c544f930abc56b0bbe18",
-    "file": "documents/handbooks/kcs-school-handbook-en-efddf41bb8ab.pdf",
+    "bytes": 368443,
+    "sha256": "7036eedf3f6604bfa09a8f9f2647c66b0204dc7d578375a1ed03f27c110dc26a",
+    "file": "documents/handbooks/kcs-school-handbook-en-7036eedf3f66.pdf",
     "cover": "documents/handbooks/kcs-school-handbook-en-efddf41bb8ab.webp",
     "downloadName": "KCS-School-Handbook-EN.pdf"
   },
   {
     "language": "fr",
-    "title": "Manuel de l’école KCS",
+    "title": "Manuel de l'école KCS",
     "pages": 25,
-    "bytes": 404004,
-    "sha256": "46e52717a4440f96365e54630ca6c771f48f60d782f9fce597fd916521c94b0a",
-    "file": "documents/handbooks/kcs-school-handbook-fr-46e52717a444.pdf",
+    "bytes": 406204,
+    "sha256": "f01d48141752bbf6ce7412679e1856721db9e3c08f6a03fb4637ebddd04bf547",
+    "file": "documents/handbooks/kcs-school-handbook-fr-f01d48141752.pdf",
     "cover": "documents/handbooks/kcs-school-handbook-fr-46e52717a444.webp",
     "downloadName": "KCS-School-Handbook-FR.pdf"
   }

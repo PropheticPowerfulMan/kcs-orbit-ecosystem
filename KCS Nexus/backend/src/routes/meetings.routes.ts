@@ -6,7 +6,7 @@ import {prisma} from '../config/prisma.js';
 import type {AuthenticatedRequest} from '../middleware/auth.js';
 import {ApiError,asyncHandler,success} from '../utils/api.js';
 import {academicCalendars} from '../services/reportAttendance.service.js';
-import {remoteActor,remoteCourseScope,remoteVideoStatus,lessonAccess,type RemoteActor} from '../services/remoteLearning.service.js';
+import {remoteActor,remoteCourseScope,remoteVideoStatus,remoteSettings,lessonAccess,type RemoteActor} from '../services/remoteLearning.service.js';
 import {MEETING_KIND,MEETING_TERM,MAX_MEETING_INVITEES,meetingSnapshot} from '../utils/meetingPolicy.js';
 const name=(u:{firstName:string;middleName:string|null;lastName:string})=>[u.lastName,u.middleName,u.firstName].filter(Boolean).join(' ');
 async function meetingDirectoryScope(a:RemoteActor):Promise<Prisma.UserWhereInput>{
@@ -34,8 +34,8 @@ export function registerMeetingRoutes(router:Router){
  router.get('/meetings',asyncHandler(async(req:AuthenticatedRequest,res)=>{
   const a=await remoteActor(req),input=z.object({page:z.coerce.number().int().min(1).max(10000).default(1),meetingId:z.string().uuid().optional()}).parse(req.query);
   const where:Prisma.RemoteLessonWhereInput={AND:[{courseSnapshot:{path:['kind'],equals:MEETING_KIND}},...(input.meetingId?[{id:input.meetingId}]:[]),...(a.root?[]:[{OR:[{ownerId:a.id},{courseSnapshot:{path:['participantIds'],array_contains:a.id}}]}])]};
-  const [settings,total,items]=await Promise.all([remoteVideoStatus(),prisma.remoteLesson.count({where}),prisma.remoteLesson.findMany({where,select:{id:true,title:true,instructions:true,startsAt:true,endsAt:true,status:true,ownerId:true,courseSnapshot:true,academicYear:true,blockedUserIds:true,resources:{select:{id:true,name:true,mime:true,createdAt:true}},_count:{select:{connections:true}}},orderBy:[{startsAt:'desc'},{id:'asc'}],skip:(input.page-1)*25,take:25})]);
-  return success(res,{videoStatus:settings,total,page:input.page,pages:Math.max(1,Math.ceil(total/25)),items:items.map(l=>({id:l.id,title:l.title,instructions:l.instructions,startsAt:l.startsAt,endsAt:l.endsAt,status:l.status,academicYear:l.academicYear,hostName:meetingSnapshot(l.courseSnapshot)?.hostName||'',inviteeCount:meetingSnapshot(l.courseSnapshot)?.participantIds.length||0,connectionCount:l._count.connections,resources:l.resources,canManage:a.root||l.ownerId===a.id,canJoin:!l.blockedUserIds.includes(a.id)}))});
+  const [settings,total,items,configuration]=await Promise.all([remoteVideoStatus(),prisma.remoteLesson.count({where}),prisma.remoteLesson.findMany({where,select:{id:true,title:true,instructions:true,startsAt:true,endsAt:true,status:true,ownerId:true,courseSnapshot:true,academicYear:true,blockedUserIds:true,resources:{select:{id:true,name:true,mime:true,createdAt:true}},_count:{select:{connections:true}}},orderBy:[{startsAt:'desc'},{id:'asc'}],skip:(input.page-1)*25,take:25}),remoteSettings()]);
+  return success(res,{videoStatus:settings,videoConfigured:configuration.videoConfigured,total,page:input.page,pages:Math.max(1,Math.ceil(total/25)),items:items.map(l=>({id:l.id,title:l.title,instructions:l.instructions,startsAt:l.startsAt,endsAt:l.endsAt,status:l.status,academicYear:l.academicYear,hostName:meetingSnapshot(l.courseSnapshot)?.hostName||'',inviteeCount:meetingSnapshot(l.courseSnapshot)?.participantIds.length||0,connectionCount:l._count.connections,resources:l.resources,canManage:a.root||l.ownerId===a.id,canJoin:!l.blockedUserIds.includes(a.id)}))});
  }));
  router.post('/meetings',asyncHandler(async(req:AuthenticatedRequest,res)=>{
   const a=await remoteActor(req),body=z.object({requestId:z.string().uuid(),title:z.string().trim().min(3).max(200),instructions:z.string().trim().max(10000).default(''),participantIds:z.array(z.string().min(1).max(100)).min(1).max(MAX_MEETING_INVITEES),startsAt:z.coerce.date(),endsAt:z.coerce.date()}).parse(req.body);

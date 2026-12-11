@@ -865,6 +865,7 @@ model MessageAttachment {
   data      Bytes
   createdAt DateTime          @default(now())
   messages  InternalMessage[]
+  messageLinks InternalMessageAttachment[]
 }
 
 model InternalMessage {
@@ -877,6 +878,7 @@ model InternalMessage {
   attachmentMime      String?
   attachmentSize      Int?
   attachmentData      Bytes?
+  attachmentLinks     InternalMessageAttachment[]
   sharedAttachmentId  String?
   sharedAttachment    MessageAttachment?    @relation(fields: [sharedAttachmentId], references: [id], onDelete: SetNull)
   targetRole          UserRole?
@@ -2691,4 +2693,16 @@ model ValueWordSettings {
  excludedIds String[] @default([])
  revision Int @default(1)
  updatedAt DateTime @updatedAt
+}
+
+model InternalMessageAttachment {
+ id String @id @default(cuid())
+ messageId String
+ attachmentId String
+ position Int
+ message InternalMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+ attachment MessageAttachment @relation(fields: [attachmentId], references: [id], onDelete: Restrict)
+ @@unique([messageId, attachmentId])
+ @@unique([messageId, position])
+ @@index([attachmentId])
 }
