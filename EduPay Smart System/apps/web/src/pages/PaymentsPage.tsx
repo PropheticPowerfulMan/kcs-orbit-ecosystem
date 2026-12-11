@@ -1048,10 +1048,7 @@ function printHtml(html: string) {
 
 async function printReceiptDocument(payment: PaymentRecord, lang: string) {
   const html = await buildReceiptHtml(payment, lang);
-  printHtml(html);
-  await api(`/api/payments/${payment.id}/receipt/printed`, { method: "POST" }).catch((error) => {
-    console.warn("Receipt print notification failed", error);
-  });
+  printHtmlDocument(html,{onPrint:()=>api(`/api/payments/${payment.id}/receipt/printed`,{method:"POST"}).catch(error=>{console.warn("Receipt print notification failed",error)})});
 }
 
 function exportReceiptExcel(payment: PaymentRecord, lang: string = "fr") {

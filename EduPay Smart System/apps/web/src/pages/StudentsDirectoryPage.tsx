@@ -10,7 +10,7 @@ import { SearchField } from "../components/SearchField";
 import { schoolBranding } from "../config/branding";
 import { api, getCachedApiResponse, peekApiResponse } from "../services/api";
 import { exportWorkbook } from "../utils/financeExcel";
-import { exportElementToPdf } from "../utils/pdfDocument";
+import { downloadHtmlPdf } from "../utils/pdfDocument";
 import { printHtmlDocument } from "../utils/printDocument";
 import { useI18n } from "../i18n";
 
@@ -772,23 +772,7 @@ async function mountStudentReportFrame(student: SharedDirectoryStudent, parent: 
 }
 
 async function exportStudentReportPdf(student: SharedDirectoryStudent, parent: SharedDirectoryParent | undefined, snapshot: StudentFinanceSnapshot | null, lang: UiLanguage) {
-  const frame = await mountStudentReportFrame(student, parent, snapshot, lang);
-
-  try {
-    const body = frame.contentDocument?.body;
-    if (!body) throw new Error("Document PDF élève introuvable.");
-
-    await exportElementToPdf(body, {
-      filename: `dossier-élève-${slugify(student.fullName)}-${new Date().toISOString().slice(0, 10)}.pdf`,
-      backgroundColor: "#ffffff",
-      width: Math.max(body.scrollWidth, 1024),
-      height: body.scrollHeight,
-      windowWidth: Math.max(body.scrollWidth, 1024),
-      windowHeight: body.scrollHeight,
-    });
-  } finally {
-    frame.remove();
-  }
+  return downloadHtmlPdf(buildStudentReportHtml({student,parent,snapshot,lang}),{filename:`dossier-eleve-${slugify(student.fullName)}-${new Date().toISOString().slice(0,10)}.pdf`});
 }
 
 function printStudentReport(student: SharedDirectoryStudent, parent: SharedDirectoryParent | undefined, snapshot: StudentFinanceSnapshot | null, lang: UiLanguage) {

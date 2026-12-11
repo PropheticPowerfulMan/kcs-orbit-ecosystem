@@ -1,6 +1,6 @@
 import { Router } from "express";
 import ExcelJS from "exceljs";
-import PDFDocument from "pdfkit";
+import {createFinancialDocument,finishFinancialDocument} from "../../utils/financialDocuments";
 import { prisma } from "../../prisma";
 import { authGuard, authorize, AuthenticatedRequest } from "../../middlewares/auth";
 
@@ -45,7 +45,7 @@ exportRouter.get("/report.pdf", authorize("ADMIN", "ACCOUNTANT"), async (req: Au
     _sum: { amount: true }
   });
 
-  const doc = new PDFDocument();
+  const doc = createFinancialDocument("Financial summary");
   const chunks: Buffer[] = [];
   doc.on("data", (d: Buffer) => chunks.push(d));
   doc.on("end", () => {
@@ -55,8 +55,11 @@ exportRouter.get("/report.pdf", authorize("ADMIN", "ACCOUNTANT"), async (req: Au
     res.send(buffer);
   });
 
-  doc.fontSize(18).text("EduPay Financial Report");
-  doc.moveDown();
-  doc.fontSize(12).text(`Total completed revenue: ${revenue._sum.amount || 0}`);
-  doc.end();
+  doc.font('Helvetica').fontSize(8).fillColor('#927b49').text('FINANCIAL SUMMARY');
+  doc.moveDown(.7);doc.font('Times-Bold').fontSize(27).fillColor('#203c49').text('Financial report');
+  doc.moveDown(.7);doc.font('Helvetica').fontSize(10).fillColor('#627a7c').text('Completed payment revenue recorded in EduPay.');
+  doc.moveDown(2);doc.font('Helvetica-Bold').fontSize(10).fillColor('#203c49').text('TOTAL COMPLETED REVENUE');
+  doc.moveDown(.6);doc.fontSize(30).fillColor('#295a4f').text('$ '+Number(revenue._sum.amount || 0).toFixed(2)+' USD');
+  doc.moveDown(1);doc.font('Helvetica').fontSize(9).fillColor('#627a7c').text('Generated: '+new Date().toISOString());
+  finishFinancialDocument(doc,'Financial summary','KCS / EduPay');
 });
