@@ -8,7 +8,8 @@
     "file": "documents/savanex-admin-en-99924dc6c723.pdf",
     "downloadName": "KCS-savanex-admin-Manual-EN.pdf",
     "sha256": "99924dc6c723ae35d40c4a7b833d4b3ed4bdab783bc3110df8068d9d6910f871",
-    "pages": 10
+    "pages": 10,
+    "cover": "covers/99924dc6c723ae35.webp"
   },
   {
     "app": "savanex",
@@ -19,7 +20,8 @@
     "file": "documents/savanex-admin-fr-1036087be4b0.pdf",
     "downloadName": "KCS-savanex-admin-Manual-FR.pdf",
     "sha256": "1036087be4b09015ded4abdecebc1d246d641c68d4852e6e0426859c44030e0b",
-    "pages": 10
+    "pages": 10,
+    "cover": "covers/1036087be4b09015.webp"
   },
   {
     "app": "savanex",
@@ -30,7 +32,8 @@
     "file": "documents/savanex-teacher-en-e91338601782.pdf",
     "downloadName": "KCS-savanex-teacher-Manual-EN.pdf",
     "sha256": "e913386017824a9e32c2219f910b9149c8d630d0132841f5d01f190883ec4879",
-    "pages": 10
+    "pages": 10,
+    "cover": "covers/e913386017824a9e.webp"
   },
   {
     "app": "savanex",
@@ -41,7 +44,8 @@
     "file": "documents/savanex-teacher-fr-a1192a808293.pdf",
     "downloadName": "KCS-savanex-teacher-Manual-FR.pdf",
     "sha256": "a1192a80829388301ec7bc2c594e605341a44228ea3f5c4b5c9b70b7b2df11fb",
-    "pages": 10
+    "pages": 10,
+    "cover": "covers/a1192a8082938830.webp"
   },
   {
     "app": "savanex",
@@ -52,7 +56,8 @@
     "file": "documents/savanex-staff-en-95a636c87aaa.pdf",
     "downloadName": "KCS-savanex-staff-Manual-EN.pdf",
     "sha256": "95a636c87aaa2ad0325245115967f3404f9ce905d15f076ac9f953d2ce004f0f",
-    "pages": 10
+    "pages": 10,
+    "cover": "covers/95a636c87aaa2ad0.webp"
   },
   {
     "app": "savanex",
@@ -63,7 +68,8 @@
     "file": "documents/savanex-staff-fr-38dca70b1db3.pdf",
     "downloadName": "KCS-savanex-staff-Manual-FR.pdf",
     "sha256": "38dca70b1db36851c8141a88624496333e7cdd87440544c67ecfc86cdf19c25b",
-    "pages": 10
+    "pages": 10,
+    "cover": "covers/38dca70b1db36851.webp"
   },
   {
     "app": "savanex",
@@ -74,7 +80,8 @@
     "file": "documents/savanex-employee-en-90d9c6c658c2.pdf",
     "downloadName": "KCS-savanex-employee-Manual-EN.pdf",
     "sha256": "90d9c6c658c2a578da0c0db020d80d40f8b75348586f6a497ed00d5546aed705",
-    "pages": 10
+    "pages": 10,
+    "cover": "covers/90d9c6c658c2a578.webp"
   },
   {
     "app": "savanex",
@@ -85,7 +92,8 @@
     "file": "documents/savanex-employee-fr-9ee579ff8dce.pdf",
     "downloadName": "KCS-savanex-employee-Manual-FR.pdf",
     "sha256": "9ee579ff8dce45d57aecf0f07c3ad07bd9ceb05dce0e4527d8d6412e4b7d94d2",
-    "pages": 10
+    "pages": 10,
+    "cover": "covers/9ee579ff8dce45d5.webp"
   },
   {
     "app": "savanex",
@@ -96,7 +104,8 @@
     "file": "documents/savanex-parent-en-89767946fa9c.pdf",
     "downloadName": "KCS-savanex-parent-Manual-EN.pdf",
     "sha256": "89767946fa9ce38530ed507a6e09dca5896e33ebee65e7d5c5a32f23645762af",
-    "pages": 10
+    "pages": 10,
+    "cover": "covers/89767946fa9ce385.webp"
   },
   {
     "app": "savanex",
@@ -107,7 +116,8 @@
     "file": "documents/savanex-parent-fr-418b818b2f7f.pdf",
     "downloadName": "KCS-savanex-parent-Manual-FR.pdf",
     "sha256": "418b818b2f7f5fe7f04eae2a478571a03f011ea13f4fc5cf189d2eebcc643b9f",
-    "pages": 10
+    "pages": 10,
+    "cover": "covers/418b818b2f7f5fe7.webp"
   },
   {
     "app": "savanex",
@@ -118,7 +128,8 @@
     "file": "documents/savanex-student-en-d8ae4d4e1b29.pdf",
     "downloadName": "KCS-savanex-student-Manual-EN.pdf",
     "sha256": "d8ae4d4e1b294b5fb442f064e3fe2bbc5be0eb1902da16b274c68116ebb4aae1",
-    "pages": 10
+    "pages": 10,
+    "cover": "covers/d8ae4d4e1b294b5f.webp"
   },
   {
     "app": "savanex",
@@ -129,6 +140,7 @@
     "file": "documents/savanex-student-fr-1d815e5ce1f4.pdf",
     "downloadName": "KCS-savanex-student-Manual-FR.pdf",
     "sha256": "1d815e5ce1f4391d07af7cb77146a4cb2be15d59ac8e0fe263667009311d0237",
-    "pages": 10
+    "pages": 10,
+    "cover": "covers/1d815e5ce1f4391d.webp"
   }
 ]

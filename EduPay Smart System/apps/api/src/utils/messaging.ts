@@ -326,6 +326,7 @@ async function parseSmsProviderResponse(response: Response) {
 
 export async function sendEmail(input: EmailInput): Promise<DeliveryStatus> {
   if (!input.to) return "SKIPPED";
+  if (/\.invalid\s*(?:>|,|$)/i.test(input.to.trim())) { const recipients=input.to.split(",").map(value=>value.trim()).filter(value=>value&&!/@[^@]*\.invalid>?$/i.test(value)); if (!recipients.length) return "SKIPPED"; input={...input,to:recipients.join(", ")}; }
   const normalizedInput = { ...input, subject: input.subject.normalize("NFC"), text: input.text.normalize("NFC"), html: input.html?.normalize("NFC") };
   const html = buildBrandedEmailHtml(normalizedInput);
 

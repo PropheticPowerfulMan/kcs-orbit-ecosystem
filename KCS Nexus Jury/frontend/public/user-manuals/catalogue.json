@@ -8,7 +8,8 @@
     "file": "documents/jury-admin-en-9fb655687309.pdf",
     "downloadName": "KCS-jury-admin-Manual-EN.pdf",
     "sha256": "9fb65568730969e7486b246ab6ee8d5be65bf126e17fe97725336ce532a9f34a",
-    "pages": 15
+    "pages": 15,
+    "cover": "covers/9fb65568730969e7.webp"
   },
   {
     "app": "jury",
@@ -19,7 +20,8 @@
     "file": "documents/jury-admin-fr-8dc232ed53d6.pdf",
     "downloadName": "KCS-jury-admin-Manual-FR.pdf",
     "sha256": "8dc232ed53d6b73f3ea267ca7b0eb442d5537485c72c738265cd09bb3ee901a4",
-    "pages": 15
+    "pages": 15,
+    "cover": "covers/8dc232ed53d6b73f.webp"
   },
   {
     "app": "jury",
@@ -30,7 +32,8 @@
     "file": "documents/jury-leadership-en-6f73c7691005.pdf",
     "downloadName": "KCS-jury-leadership-Manual-EN.pdf",
     "sha256": "6f73c7691005fb2ba82ba2642a422193e8f196df8805d57618d3cebbb7502450",
-    "pages": 15
+    "pages": 15,
+    "cover": "covers/6f73c7691005fb2b.webp"
   },
   {
     "app": "jury",
@@ -41,7 +44,8 @@
     "file": "documents/jury-leadership-fr-c3c489903ba0.pdf",
     "downloadName": "KCS-jury-leadership-Manual-FR.pdf",
     "sha256": "c3c489903ba0bd50613d0e19d3e8327a52c5b18fd12a152d19939fc6536f7367",
-    "pages": 15
+    "pages": 15,
+    "cover": "covers/c3c489903ba0bd50.webp"
   },
   {
     "app": "jury",
@@ -52,7 +56,8 @@
     "file": "documents/jury-teacher-en-9b343f112ff3.pdf",
     "downloadName": "KCS-jury-teacher-Manual-EN.pdf",
     "sha256": "9b343f112ff34b2dfcd0adc1087c9b81c22b0456b763a1849f318bbcbd090437",
-    "pages": 17
+    "pages": 17,
+    "cover": "covers/9b343f112ff34b2d.webp"
   },
   {
     "app": "jury",
@@ -63,7 +68,8 @@
     "file": "documents/jury-teacher-fr-376f96ed589c.pdf",
     "downloadName": "KCS-jury-teacher-Manual-FR.pdf",
     "sha256": "376f96ed589c012583843a2eab8693318a794462801b27d1a43b7ea1e6d85639",
-    "pages": 17
+    "pages": 17,
+    "cover": "covers/376f96ed589c0125.webp"
   },
   {
     "app": "jury",
@@ -74,7 +80,8 @@
     "file": "documents/jury-judge-en-291adbdd6ed1.pdf",
     "downloadName": "KCS-jury-judge-Manual-EN.pdf",
     "sha256": "291adbdd6ed15fa81be4980ca28d81d58d7cd20331105bdb042c812568eb8970",
-    "pages": 9
+    "pages": 9,
+    "cover": "covers/291adbdd6ed15fa8.webp"
   },
   {
     "app": "jury",
@@ -85,7 +92,8 @@
     "file": "documents/jury-judge-fr-3c336f7e6c6c.pdf",
     "downloadName": "KCS-jury-judge-Manual-FR.pdf",
     "sha256": "3c336f7e6c6c75012f8548e8f100e945e51cf7fd5c28ccf676c6d03f02eade72",
-    "pages": 9
+    "pages": 9,
+    "cover": "covers/3c336f7e6c6c7501.webp"
   },
   {
     "app": "jury",
@@ -96,7 +104,8 @@
     "file": "documents/jury-student-en-d3954cf7a489.pdf",
     "downloadName": "KCS-jury-student-Manual-EN.pdf",
     "sha256": "d3954cf7a489dd0143363669e62fdaa23591acb663f28a54064ad5d5ad6ce258",
-    "pages": 9
+    "pages": 9,
+    "cover": "covers/d3954cf7a489dd01.webp"
   },
   {
     "app": "jury",
@@ -107,7 +116,8 @@
     "file": "documents/jury-student-fr-31898c4e7b3a.pdf",
     "downloadName": "KCS-jury-student-Manual-FR.pdf",
     "sha256": "31898c4e7b3aeaa1aca7f3d0cb73e4f61cf0a3c8251abbebe6fe64b88ee0eeab",
-    "pages": 9
+    "pages": 9,
+    "cover": "covers/31898c4e7b3aeaa1.webp"
   },
   {
     "app": "jury",
@@ -118,7 +128,8 @@
     "file": "documents/jury-parent-en-526efd6e5ab4.pdf",
     "downloadName": "KCS-jury-parent-Manual-EN.pdf",
     "sha256": "526efd6e5ab4e44a3c1d9513fb562e0a6db56af2556b6b9bc8bf0fef404742de",
-    "pages": 9
+    "pages": 9,
+    "cover": "covers/526efd6e5ab4e44a.webp"
   },
   {
     "app": "jury",
@@ -129,6 +140,7 @@
     "file": "documents/jury-parent-fr-d99c02f16b2f.pdf",
     "downloadName": "KCS-jury-parent-Manual-FR.pdf",
     "sha256": "d99c02f16b2fe69d6a6b5fb88545889505de97564483cc4504517417da6833bd",
-    "pages": 9
+    "pages": 9,
+    "cover": "covers/d99c02f16b2fe69d.webp"
   }
 ]

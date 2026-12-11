@@ -8,7 +8,8 @@
     "file": "documents/nexus-teacher-en-fe5208340df4.pdf",
     "downloadName": "KCS-Nexus-AI-teacher-Manual-EN.pdf",
     "sha256": "fe5208340df4eaa5a363f515a1939218de24b0ab9c50bb9201109aa21726fd5a",
-    "pages": 69
+    "pages": 69,
+    "cover": "covers/fe5208340df4eaa5.webp"
   },
   {
     "app": "nexus",
@@ -19,7 +20,8 @@
     "file": "documents/nexus-teacher-fr-9949fd76d1b6.pdf",
     "downloadName": "KCS-Nexus-AI-teacher-Manual-FR.pdf",
     "sha256": "9949fd76d1b6dc9c45865d01ed62f3fdf7c80ab342d3efa68ccb884e43fb68e7",
-    "pages": 68
+    "pages": 68,
+    "cover": "covers/9949fd76d1b6dc9c.webp"
   },
   {
     "app": "nexus",
@@ -30,7 +32,8 @@
     "file": "documents/nexus-student-en-31989ea47373.pdf",
     "downloadName": "KCS-Nexus-AI-student-Manual-EN.pdf",
     "sha256": "31989ea47373dea3fa07afc0d8579bc90c2b2fe5396a4e9bb4b5dec41a280bd8",
-    "pages": 57
+    "pages": 57,
+    "cover": "covers/31989ea47373dea3.webp"
   },
   {
     "app": "nexus",
@@ -41,7 +44,8 @@
     "file": "documents/nexus-student-fr-6dfef6dc88b1.pdf",
     "downloadName": "KCS-Nexus-AI-student-Manual-FR.pdf",
     "sha256": "6dfef6dc88b1f22f3dd0ef7c0dd7f35fac7ef1ca038cffe2ea52cd387e6e4a88",
-    "pages": 57
+    "pages": 57,
+    "cover": "covers/6dfef6dc88b1f22f.webp"
   },
   {
     "app": "nexus",
@@ -52,7 +56,8 @@
     "file": "documents/nexus-parent-en-fccd6549e3f2.pdf",
     "downloadName": "KCS-Nexus-AI-parent-Manual-EN.pdf",
     "sha256": "fccd6549e3f2640358a58a0bf1a6ddf7cd68fd04758511f60ffdcaeae0807b43",
-    "pages": 52
+    "pages": 52,
+    "cover": "covers/fccd6549e3f26403.webp"
   },
   {
     "app": "nexus",
@@ -63,7 +68,8 @@
     "file": "documents/nexus-parent-fr-bd696713a762.pdf",
     "downloadName": "KCS-Nexus-AI-parent-Manual-FR.pdf",
     "sha256": "bd696713a7622b093890bd5d077534c03e915119007f810ff9ac5b9901f68958",
-    "pages": 52
+    "pages": 52,
+    "cover": "covers/bd696713a7622b09.webp"
   },
   {
     "app": "nexus",
@@ -74,7 +80,8 @@
     "file": "documents/nexus-principal-en-5ebe47538299.pdf",
     "downloadName": "KCS-Nexus-AI-principal-Manual-EN.pdf",
     "sha256": "5ebe47538299f0cd9f66a9920f5be3b40e33b2ced7fa5c2acb8d35050a86a85c",
-    "pages": 65
+    "pages": 65,
+    "cover": "covers/5ebe47538299f0cd.webp"
   },
   {
     "app": "nexus",
@@ -85,7 +92,8 @@
     "file": "documents/nexus-principal-fr-c38100707add.pdf",
     "downloadName": "KCS-Nexus-AI-principal-Manual-FR.pdf",
     "sha256": "c38100707adde64eb4b72914c1e3725a68981e4ae27d8a180c3b803d209d95ab",
-    "pages": 65
+    "pages": 65,
+    "cover": "covers/c38100707adde64e.webp"
   },
   {
     "app": "nexus",
@@ -96,7 +104,8 @@
     "file": "documents/nexus-senior-en-b576cf68b394.pdf",
     "downloadName": "KCS-Nexus-AI-senior-Manual-EN.pdf",
     "sha256": "b576cf68b39430433e791d510f476a67da0e240b9a602ba016e206dc1a5aa7b0",
-    "pages": 49
+    "pages": 49,
+    "cover": "covers/b576cf68b3943043.webp"
   },
   {
     "app": "nexus",
@@ -107,7 +116,8 @@
     "file": "documents/nexus-senior-fr-5b632dd4ba6f.pdf",
     "downloadName": "KCS-Nexus-AI-senior-Manual-FR.pdf",
     "sha256": "5b632dd4ba6ff0aad391d46dcf170f3cdc6e450e426a53e538c4d17a1b809a43",
-    "pages": 49
+    "pages": 49,
+    "cover": "covers/5b632dd4ba6ff0aa.webp"
   },
   {
     "app": "nexus",
@@ -118,7 +128,8 @@
     "file": "documents/nexus-discipline-en-f80e30547cbf.pdf",
     "downloadName": "KCS-Nexus-AI-discipline-Manual-EN.pdf",
     "sha256": "f80e30547cbfe4c0afb07422276eecb176cbf6be236a57cf2791e78b507704ce",
-    "pages": 41
+    "pages": 41,
+    "cover": "covers/f80e30547cbfe4c0.webp"
   },
   {
     "app": "nexus",
@@ -129,7 +140,8 @@
     "file": "documents/nexus-discipline-fr-26fff0c6bc9e.pdf",
     "downloadName": "KCS-Nexus-AI-discipline-Manual-FR.pdf",
     "sha256": "26fff0c6bc9ec23be4e01d0c6b6e60fdd5071da0e5f4e24490f84fb510f1cd46",
-    "pages": 41
+    "pages": 41,
+    "cover": "covers/26fff0c6bc9ec23b.webp"
   },
   {
     "app": "nexus",
@@ -140,7 +152,8 @@
     "file": "documents/nexus-staff-en-e9f08bd0d8a9.pdf",
     "downloadName": "KCS-Nexus-AI-staff-Manual-EN.pdf",
     "sha256": "e9f08bd0d8a99d9f4355c7277cf96aeb610fbb27819fe7c1f7b703b6e8d230db",
-    "pages": 45
+    "pages": 45,
+    "cover": "covers/e9f08bd0d8a99d9f.webp"
   },
   {
     "app": "nexus",
@@ -151,7 +164,8 @@
     "file": "documents/nexus-staff-fr-f0ee1d2bbb7c.pdf",
     "downloadName": "KCS-Nexus-AI-staff-Manual-FR.pdf",
     "sha256": "f0ee1d2bbb7c86e3063b8992ac1cb5534b7fb6795eb742adcb2a6c7e4749c46d",
-    "pages": 45
+    "pages": 45,
+    "cover": "covers/f0ee1d2bbb7c86e3.webp"
   },
   {
     "app": "nexus",
@@ -162,7 +176,8 @@
     "file": "documents/nexus-media-en-eed0311906db.pdf",
     "downloadName": "KCS-Nexus-AI-media-Manual-EN.pdf",
     "sha256": "eed0311906db618f40c638c213a6a99a7461de46f813b233f4c2fc4969f601ff",
-    "pages": 27
+    "pages": 27,
+    "cover": "covers/eed0311906db618f.webp"
   },
   {
     "app": "nexus",
@@ -173,7 +188,8 @@
     "file": "documents/nexus-media-fr-a31e243e7669.pdf",
     "downloadName": "KCS-Nexus-AI-media-Manual-FR.pdf",
     "sha256": "a31e243e7669adc7133afadda6f379a880b8704eae1832bf389a4355b5b3af0e",
-    "pages": 27
+    "pages": 27,
+    "cover": "covers/a31e243e7669adc7.webp"
   },
   {
     "app": "nexus",
@@ -184,7 +200,8 @@
     "file": "documents/nexus-admin-en-3a63cdd35f51.pdf",
     "downloadName": "KCS-Nexus-AI-admin-Manual-EN.pdf",
     "sha256": "3a63cdd35f51ceabb1fce9c4c1429ecde268da3864843499368789a252783bfa",
-    "pages": 94
+    "pages": 94,
+    "cover": "covers/3a63cdd35f51ceab.webp"
   },
   {
     "app": "nexus",
@@ -195,6 +212,31 @@
     "file": "documents/nexus-admin-fr-ee10cb8ca322.pdf",
     "downloadName": "KCS-Nexus-AI-admin-Manual-FR.pdf",
     "sha256": "ee10cb8ca3224d020abe4974fbf331735a51435ca578e484e5fd63c51ab827d4",
-    "pages": 94
+    "pages": 94,
+    "cover": "covers/ee10cb8ca3224d02.webp"
+  },
+  {
+    "app": "ecosystem",
+    "role": "school-community",
+    "language": "en",
+    "roleLabel": "KCS ecosystem and ORBIT",
+    "edition": "2026.12 / 11-12-2026",
+    "file": "documents/ecosystem-school-community-en-15003199519f.pdf",
+    "downloadName": "KCS-Orbit-Ecosystem-Complete-User-Manual-EN.pdf",
+    "sha256": "15003199519f3ae35d7c66f7b8863ecc25758d97431f3f8fac16db01c3d0c3cf",
+    "pages": 99,
+    "cover": "covers/15003199519f3ae3.webp"
+  },
+  {
+    "app": "ecosystem",
+    "role": "school-community",
+    "language": "fr",
+    "roleLabel": "Écosystème KCS et ORBIT",
+    "edition": "2026.12 / 11-12-2026",
+    "file": "documents/ecosystem-school-community-fr-34809ce1df7b.pdf",
+    "downloadName": "KCS-Orbit-Ecosystem-Manuel-Complet-FR.pdf",
+    "sha256": "34809ce1df7baa35346bf54f2450ad7dbe85267ccc790c1392e2685317aed5d6",
+    "pages": 96,
+    "cover": "covers/34809ce1df7baa35.webp"
   }
 ]
