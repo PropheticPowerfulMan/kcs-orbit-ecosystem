@@ -9,7 +9,7 @@
 - Keep Academy's login page first. A short-lived one-use Nexus ticket offers an explicit session confirmation bound to the selected workspace. Independent credential login remains available; password records are unchanged.
 - Add bounded local website-image variants for News, article and album thumbnails. Preserve original upload bytes, aspect ratio and lightbox originals; reject arbitrary remote sources and path escapes.
 - Use a mandatory native top-layer update dialog in each application, preserving pending writes and durable payment queues. Correct relative build scopes and Sentinel's /sentinel/ build scope.
-- Prepare separately authorized EduPay function accounts with independent strong temporary passwords and mandatory first-login change. They stay local to EduPay; private credentials never enter Git or Academy. Reserved .invalid mailboxes are skipped rather than reported as delivered.
+- Prepare separately authorized EduPay function accounts with independent strong temporary passwords and a temporary-password flag and explicit profile-menu instructions to change it at first use. They stay local to EduPay; private credentials never enter Git or Academy. Reserved .invalid mailboxes are skipped rather than reported as delivered.
 
 ## Validation boundaries
 
