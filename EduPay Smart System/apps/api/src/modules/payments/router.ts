@@ -1,6 +1,6 @@
+import {receiptDocument} from "../../utils/financialDocuments";
 import { Router } from "express";
 import dayjs from "dayjs";
-import PDFDocument from "pdfkit";
 import { PNG } from "pngjs";
 import { z } from "zod";
 import { prisma } from "../../prisma";
@@ -225,26 +225,7 @@ async function generateReceiptPdf(data: {
   reason: string;
   date: string;
 }) {
-  return new Promise<Buffer>((resolve) => {
-    const doc = new PDFDocument({ margin: 40 });
-    const chunks: Buffer[] = [];
-    doc.on("data", (chunk: Buffer) => chunks.push(chunk));
-    doc.on("end", () => resolve(Buffer.concat(chunks)));
-
-    doc.fontSize(18).fillColor("#0b2e59").text(data.schoolName);
-    doc.moveDown(0.4);
-    doc.fontSize(12).fillColor("#111111").text(`Receipt ID: ${data.receiptId}`);
-  doc.text(`Student account: ${data.paymentSubjectName}`);
-  doc.text(`Parent notifier: ${data.parentName}`);
-    doc.text(`Students: ${data.students.join(", ")}`);
-    doc.text(`Amount: $ ${data.amount.toFixed(2)} USD`);
-    doc.text(`Reason: ${data.reason}`);
-    doc.text(`Date: ${data.date}`);
-    doc.moveDown();
-    doc.text("Signature: ____________________");
-    doc.text("Stamp: ________________________");
-    doc.end();
-  });
+  return receiptDocument(data);
 }
 
 async function receiptPdfBytes(receipt: { pdfBase64: string; paymentId: string; receiptNumber: string; schoolId: string }) {

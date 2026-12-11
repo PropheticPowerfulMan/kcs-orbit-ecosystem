@@ -11,7 +11,7 @@ import DateSelect from "../components/DateSelect";
 import { schoolBranding } from "../config/branding";
 import { api, getCachedApiResponse } from "../services/api";
 import { exportWorkbook } from "../utils/financeExcel";
-import { exportElementToPdf } from "../utils/pdfDocument";
+import { downloadHtmlPdf } from "../utils/pdfDocument";
 import { printHtmlDocument } from "../utils/printDocument";
 
 function compareSchoolClasses(left: string, right: string) {
@@ -1164,24 +1164,7 @@ function mountParentReportFrame(parent: Parent, financeSnapshot: ParentFinanceSn
 }
 
 async function exportParentReportPdf(parent: Parent, financeSnapshot: ParentFinanceSnapshot | null) {
-  const frame = await mountParentReportFrame(parent, financeSnapshot);
-
-  try {
-    const body = frame.contentDocument?.body;
-    if (!body) {
-      throw new Error("Document PDF introuvable.");
-    }
-    await exportElementToPdf(body, {
-      filename: `rapport-parent-${slugify(parent.fullName)}-${new Date().toISOString().slice(0, 10)}.pdf`,
-      backgroundColor: "#ffffff",
-      width: Math.max(body.scrollWidth, 1024),
-      height: body.scrollHeight,
-      windowWidth: Math.max(body.scrollWidth, 1024),
-      windowHeight: body.scrollHeight,
-    });
-  } finally {
-    frame.remove();
-  }
+  return downloadHtmlPdf(buildParentReportHtml(parent,financeSnapshot),{filename:`rapport-parent-${slugify(parent.fullName)}-${new Date().toISOString().slice(0,10)}.pdf`});
 }
 
 function printParentReport(parent: Parent, financeSnapshot: ParentFinanceSnapshot | null) {

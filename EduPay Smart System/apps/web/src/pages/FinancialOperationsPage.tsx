@@ -1734,15 +1734,7 @@ export function FinancialOperationsPage() {
 
   function openExpenseSupportDocument(file: ExpenseAttachment | DocumentEntry) {
     const html = buildExpenseSupportDocumentHtml(file);
-    const opened = window.open("", "_blank");
-    if (!opened) {
-      printHtmlDocument(html);
-      return;
-    }
-    opened.opener = null;
-    opened.document.open();
-    opened.document.write(html);
-    opened.document.close();
+    printHtmlDocument(html);
   }
 
   function downloadExpenseSupportDocument(file: ExpenseAttachment | DocumentEntry) {

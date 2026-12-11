@@ -1,109 +1,22 @@
-import {uiText,getUiLanguage} from "../uiText";
-export function printHtmlDocument(html: string) {
-  const iframe = document.createElement("iframe");
-  iframe.setAttribute("aria-hidden", "true");
-  iframe.style.position = "fixed";
-  iframe.style.right = "0";
-  iframe.style.bottom = "0";
-  iframe.style.width = "0";
-  iframe.style.height = "0";
-  iframe.style.border = "0";
-  iframe.style.opacity = "0";
-  iframe.style.pointerEvents = "none";
+import {getUiLanguage} from "../uiText";
+import {preparePrintHtml,waitForDocument} from "./documentTheme";
 
-  document.body.appendChild(iframe);
-
-  const cleanup = () => {
-    window.setTimeout(() => {
-      iframe.remove();
-    }, 300);
-  };
-
-  const frameWindow = iframe.contentWindow;
-  const frameDocument = iframe.contentDocument ?? frameWindow?.document;
-  if (!frameWindow || !frameDocument) {
-    cleanup();
-    return;
-  }
-
-  frameDocument.open();
-  frameDocument.write(html);
-  frameDocument.close();
-  frameDocument.documentElement.lang=getUiLanguage();
-  // Translate only exact approved labels. Names, amounts and user-authored prose remain intact.
-  const walker=frameDocument.createTreeWalker(frameDocument.body,NodeFilter.SHOW_TEXT);
-  let node:Node|null;while((node=walker.nextNode())){
-   if(node.parentElement?.closest("script,style,code,pre,[data-user-content]"))continue;
-   if(node.textContent)node.textContent=uiText(node.textContent);
-  }
-
-  const inlinePrintableImages = Promise.all(
-    Array.from(frameDocument.images).map(async (image) => {
-      try {
-        const imageUrl = new URL(image.currentSrc || image.src, window.location.href);
-        if (imageUrl.origin !== window.location.origin || imageUrl.protocol.startsWith("data")) return;
-
-        const response = await fetch(imageUrl.toString(), { cache: "force-cache" });
-        if (!response.ok) return;
-        const blob = await response.blob();
-        const dataUrl = await new Promise<string>((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("Image non lisible."));
-          reader.onerror = () => reject(reader.error ?? new Error("Image non lisible."));
-          reader.readAsDataURL(blob);
-        });
-        image.src = dataUrl;
-      } catch {
-        // Keep the original source; printing should continue even if an asset cannot be inlined.
-      }
-    })
-  );
-
-  const settleWithin = <T>(promise: Promise<T>, timeoutMs: number) => new Promise<void>((resolve) => {
-    let settled = false;
-    const finalize = () => {
-      if (settled) return;
-      settled = true;
-      resolve();
-    };
-
-    window.setTimeout(finalize, timeoutMs);
-    void promise.finally(finalize);
-  });
-
-  const waitForImages = Promise.all(
-    Array.from(frameDocument.images).map((image) => {
-      if (image.complete) return Promise.resolve();
-      return new Promise<void>((resolve) => {
-        image.addEventListener("load", () => resolve(), { once: true });
-        image.addEventListener("error", () => resolve(), { once: true });
-      });
-    })
-  );
-
-  const triggerPrint = () => {
-    frameWindow.focus();
-    frameWindow.print();
-    frameWindow.addEventListener("afterprint", cleanup, { once: true });
-    window.setTimeout(cleanup, 2000);
-  };
-
-  const fontsReady = frameDocument.fonts?.ready;
-  if (fontsReady) {
-    void Promise.all([
-      settleWithin(fontsReady.catch(() => undefined), 450),
-      settleWithin(inlinePrintableImages, 650),
-      settleWithin(waitForImages, 650)
-    ]).finally(() => {
-      window.setTimeout(triggerPrint, 60);
-    });
-    return;
-  }
-
-  void Promise.all([
-    settleWithin(inlinePrintableImages, 650),
-    settleWithin(waitForImages, 650)
-  ]).finally(() => {
-    window.setTimeout(triggerPrint, 80);
-  });
+export function printHtmlDocument(html:string,options?:{onPrint?:()=>void|Promise<unknown>}){
+ const fr=getUiLanguage()==='fr',L=(a:string,b:string)=>fr?a:b,previous=document.activeElement as HTMLElement|null;
+ document.getElementById('edupay-document-preview')?.remove();
+ const dialog=document.createElement('dialog');dialog.id='edupay-document-preview';dialog.setAttribute('aria-label',L('Aperçu du document','Document preview'));
+ const style=document.createElement('style');style.textContent=`#edupay-document-preview{position:fixed;inset:0;margin:auto;padding:0;width:min(1200px,96vw);height:min(960px,94dvh);max-width:96vw;max-height:94dvh;border:1px solid #496370;border-radius:22px;background:#193641;color:#edf2e9;box-shadow:0 25px 90px #071d3666;overflow:hidden}#edupay-document-preview[open]{display:flex;flex-direction:column}#edupay-document-preview::backdrop{background:#0b22386b;backdrop-filter:blur(6px)}#edupay-document-preview header{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:15px 19px;border-bottom:1px solid #46616b;background:linear-gradient(120deg,#254c58,#1a3541)}#edupay-document-preview header strong{flex:1;min-width:130px;font-size:15px}#edupay-document-preview button{display:inline-flex;justify-content:center;align-items:center;gap:7px;border:1px solid #77928e;border-radius:10px;background:#2c505c;color:#edf3ec;padding:10px 14px;font:600 12px Arial;cursor:pointer}#edupay-document-preview button:first-of-type{background:#dec998;border-color:#dec998;color:#203d48}#edupay-document-preview button:disabled{opacity:.5;cursor:wait}#edupay-document-preview button:focus-visible{outline:3px solid #c9d8cb;outline-offset:2px}#edupay-document-preview iframe{flex:1;width:100%;min-height:0;border:0;background:#e7ece9}#edupay-document-preview .ep-document-status{padding:7px 19px;margin:0;font:12px Arial;color:#d6e4dc;background:#193641}#edupay-document-preview .ep-document-status:empty{display:none}@media(max-width:600px){#edupay-document-preview{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;border-radius:0}#edupay-document-preview header{padding:11px;gap:7px}#edupay-document-preview header strong{flex-basis:100%;font-size:14px}#edupay-document-preview button{padding:9px 12px;flex:1}}`;
+ const header=document.createElement('header'),title=document.createElement('strong');title.textContent=L('Aperçu du document officiel','Official document preview');header.appendChild(title);
+ const print=document.createElement('button');print.type='button';print.textContent=L('Imprimer / Enregistrer PDF','Print / Save PDF');print.disabled=true;
+ const download=document.createElement('button');download.type='button';download.textContent=L('Télécharger PDF','Download PDF');download.disabled=true;
+ const close=document.createElement('button');close.type='button';close.textContent=L('Fermer','Close');
+ const status=document.createElement('p');status.className='ep-document-status';status.setAttribute('role','status');status.textContent=L('Préparation du document…','Preparing document…');
+ const frame=document.createElement('iframe');frame.title=L('Document à imprimer','Print document');
+ const content=preparePrintHtml(html);
+ const cleanup=()=>{dialog.remove();previous?.focus()};close.onclick=()=>dialog.close();dialog.addEventListener('close',cleanup,{once:true});
+ let notified=false;
+ print.onclick=()=>{frame.contentWindow?.focus();frame.contentWindow?.print();if(!notified){notified=true;void options?.onPrint?.()}};
+ download.onclick=async()=>{download.disabled=true;status.textContent=L('Création du PDF…','Creating PDF…');try{const{downloadHtmlPdf}=await import('./pdfDocument');const filename=(frame.contentDocument?.title||'KCS-EduPay').replace(/[^\p{L}\p{N}._ -]/gu,'').slice(0,110)+'.pdf';await downloadHtmlPdf(content,{filename});status.textContent=''}catch{status.textContent=L('Le PDF n’a pas pu être créé. Réessayez ou utilisez Imprimer.','The PDF could not be created. Retry or use Print.')}finally{download.disabled=false}};
+ frame.onload=()=>{const doc=frame.contentDocument;if(!doc)return;void waitForDocument(doc).then(()=>{print.disabled=false;download.disabled=false;status.textContent=''})};
+ header.append(print,download,close);dialog.append(style,header,status,frame);document.body.appendChild(dialog);dialog.showModal();frame.srcdoc=content;close.focus();
 }

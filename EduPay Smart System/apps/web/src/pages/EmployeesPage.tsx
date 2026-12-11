@@ -12,7 +12,7 @@ import { useI18n } from "../i18n";
 import { api, getCachedApiResponse } from "../services/api";
 import { useAuthStore } from "../store/auth";
 import { exportWorkbook } from "../utils/financeExcel";
-import { exportElementToPdf } from "../utils/pdfDocument";
+import { downloadHtmlPdf } from "../utils/pdfDocument";
 import { printHtmlDocument as sharedPrintHtmlDocument } from "../utils/printDocument";
 
 type Employee = {
@@ -575,11 +575,11 @@ function buildEmployeeReportHtml(employee: Employee, snapshot: EmployeeFinanceSn
           <div class="panel">
             <h3>Référentiel salarial</h3>
             <div class="detail-list">
-              <div class="detail-row"><span>{L("Code employé", "Employee code")}</span><strong>${escapeHtml(profile?.employeeCode || employee.displayId || employee.employeeId || employee.id)}</strong></div>
+              <div class="detail-row"><span>${T("Code employé", "Employee code")}</span><strong>${escapeHtml(profile?.employeeCode || employee.displayId || employee.employeeId || employee.id)}</strong></div>
               <div class="detail-row"><span>${escapeHtml(T("Poste", "Position"))}</span><strong>${escapeHtml(infoValue(profile?.position || employee.jobTitle))}</strong></div>
               <div class="detail-row"><span>${escapeHtml(T("Département", "Department"))}</span><strong>${escapeHtml(infoValue(profile?.department || employee.department))}</strong></div>
-              <div class="detail-row"><span>{L("Bonus par défaut", "Default bonus")}</span><strong>${escapeHtml(formatCurrency(Number(profile?.defaultBonus ?? 0), currency))}</strong></div>
-              <div class="detail-row"><span>{L("Déductions par défaut", "Default deductions")}</span><strong>${escapeHtml(formatCurrency(Number(profile?.defaultDeduction ?? 0), currency))}</strong></div>
+              <div class="detail-row"><span>${T("Bonus par défaut", "Default bonus")}</span><strong>${escapeHtml(formatCurrency(Number(profile?.defaultBonus ?? 0), currency))}</strong></div>
+              <div class="detail-row"><span>${T("Déductions par défaut", "Default deductions")}</span><strong>${escapeHtml(formatCurrency(Number(profile?.defaultDeduction ?? 0), currency))}</strong></div>
               <div class="detail-row"><span>Net versé cumulé</span><strong>${escapeHtml(formatCurrency(snapshot.totals.totalNetPaid, currency))}</strong></div>
             </div>
           </div>
@@ -607,7 +607,7 @@ function buildEmployeeReportHtml(employee: Employee, snapshot: EmployeeFinanceSn
               <tr>
                 <th>${escapeHtml(T("Date", "Date"))}</th>
                 <th>${escapeHtml(T("Fiche", "Payslip"))}</th>
-                <th>{L("Cycle", "Run")}</th>
+                <th>${T("Cycle", "Run")}</th>
                 <th>Période</th>
                 <th>${escapeHtml(T("Brut", "Gross"))}</th>
                 <th>${escapeHtml(T("Bonus", "Bonus"))}</th>
@@ -634,26 +634,7 @@ function printHtmlDocument(html: string) {
 }
 
 async function exportEmployeeReportPdf(employee: Employee, snapshot: EmployeeFinanceSnapshot, lang: "fr" | "en") {
-  const html = buildEmployeeReportHtml(employee, snapshot, lang);
-  const mount = document.createElement("div");
-  mount.style.position = "fixed";
-  mount.style.left = "-10000px";
-  mount.style.top = "0";
-  mount.style.width = "1020px";
-  mount.innerHTML = html;
-  document.body.appendChild(mount);
-
-  try {
-    const reportNode = mount.querySelector(".report") as HTMLElement | null;
-    if (!reportNode) throw new Error("Support de rapport introuvable.");
-
-    await exportElementToPdf(reportNode, {
-      filename: `dossier-financier-${slugify(employee.fullName)}.pdf`,
-      backgroundColor: "#edf2f7",
-    });
-  } finally {
-    mount.remove();
-  }
+  return downloadHtmlPdf(buildEmployeeReportHtml(employee,snapshot,lang),{filename:`dossier-financier-${slugify(employee.fullName)}.pdf`});
 }
 
 function printEmployeeReport(employee: Employee, snapshot: EmployeeFinanceSnapshot, lang: "fr" | "en") {
