@@ -602,7 +602,7 @@ const preserveNexusReturn=<T extends {data:{data:{url:string}}}>(response:T):T=>
  return response
 }
 export const academyAPI = {
-  launch: () => api.post<{ data: { url: string } }>("/academy/launch",undefined,{headers:{'x-silent-feedback':'true'}}).then(preserveNexusReturn),
+  launch: (workspace?:string) => api.post<{ data: { url: string } }>("/academy/launch",{entryMode:"login"},{headers:{'x-silent-feedback':'true',...(workspace?{'X-Nexus-Academic-Workspace':workspace}:{})}}).then(preserveNexusReturn),
 }
 
 export const lessonPlanAPI = {

@@ -8,7 +8,8 @@
     "file": "documents/edupay-super_admin-en-76e84e852407.pdf",
     "downloadName": "KCS-edupay-super_admin-Manual-EN.pdf",
     "sha256": "76e84e8524077426b0904b815ae7be56c7f00937beb7c68209b14e3ef34c430c",
-    "pages": 34
+    "pages": 34,
+    "cover": "covers/76e84e8524077426.webp"
   },
   {
     "app": "edupay",
@@ -19,7 +20,8 @@
     "file": "documents/edupay-super_admin-fr-953d6b409b1f.pdf",
     "downloadName": "KCS-edupay-super_admin-Manual-FR.pdf",
     "sha256": "953d6b409b1fd954c5bb8be6e13a31d79250cb3fe9a04615cda2a058dd284925",
-    "pages": 34
+    "pages": 34,
+    "cover": "covers/953d6b409b1fd954.webp"
   },
   {
     "app": "edupay",
@@ -30,7 +32,8 @@
     "file": "documents/edupay-owner-en-babb0b52f5dd.pdf",
     "downloadName": "KCS-edupay-owner-Manual-EN.pdf",
     "sha256": "babb0b52f5dd7464010fea2ffa7150525c10d968068a2a304d5078f849727132",
-    "pages": 24
+    "pages": 24,
+    "cover": "covers/babb0b52f5dd7464.webp"
   },
   {
     "app": "edupay",
@@ -41,7 +44,8 @@
     "file": "documents/edupay-owner-fr-411c911dd7e4.pdf",
     "downloadName": "KCS-edupay-owner-Manual-FR.pdf",
     "sha256": "411c911dd7e44f61c75d5d9f752daf14e51fc60f564df2c6370bb226c1a10f85",
-    "pages": 24
+    "pages": 24,
+    "cover": "covers/411c911dd7e44f61.webp"
   },
   {
     "app": "edupay",
@@ -52,7 +56,8 @@
     "file": "documents/edupay-admin-en-0918615dc63b.pdf",
     "downloadName": "KCS-edupay-admin-Manual-EN.pdf",
     "sha256": "0918615dc63b31eeab936edb8f27225e2c12fd17e65d56b9b8226e8bcc705661",
-    "pages": 24
+    "pages": 24,
+    "cover": "covers/0918615dc63b31ee.webp"
   },
   {
     "app": "edupay",
@@ -63,7 +68,8 @@
     "file": "documents/edupay-admin-fr-be7c87044462.pdf",
     "downloadName": "KCS-edupay-admin-Manual-FR.pdf",
     "sha256": "be7c870444624ba25105d2585d2e66f6d877c2c27ee707ac76e162edc8f4e5dd",
-    "pages": 24
+    "pages": 24,
+    "cover": "covers/be7c870444624ba2.webp"
   },
   {
     "app": "edupay",
@@ -74,7 +80,8 @@
     "file": "documents/edupay-financial_manager-en-b02d88edbdc4.pdf",
     "downloadName": "KCS-edupay-financial_manager-Manual-EN.pdf",
     "sha256": "b02d88edbdc4e1f73693d754c2692a1b54286c5aa65a6389167efcda7566a5c1",
-    "pages": 22
+    "pages": 22,
+    "cover": "covers/b02d88edbdc4e1f7.webp"
   },
   {
     "app": "edupay",
@@ -85,7 +92,8 @@
     "file": "documents/edupay-financial_manager-fr-ad302cfb6fee.pdf",
     "downloadName": "KCS-edupay-financial_manager-Manual-FR.pdf",
     "sha256": "ad302cfb6feec6686da0fc8d87c4e5e5fc35b8dca9ef2d83de022e1a32799a4c",
-    "pages": 22
+    "pages": 22,
+    "cover": "covers/ad302cfb6feec668.webp"
   },
   {
     "app": "edupay",
@@ -96,7 +104,8 @@
     "file": "documents/edupay-accountant-en-d9342a04a34c.pdf",
     "downloadName": "KCS-edupay-accountant-Manual-EN.pdf",
     "sha256": "d9342a04a34cc3f1a0c6930122897dbdb9929640a54d08eab6ba517b774909b1",
-    "pages": 23
+    "pages": 23,
+    "cover": "covers/d9342a04a34cc3f1.webp"
   },
   {
     "app": "edupay",
@@ -107,7 +116,8 @@
     "file": "documents/edupay-accountant-fr-780caed7f86b.pdf",
     "downloadName": "KCS-edupay-accountant-Manual-FR.pdf",
     "sha256": "780caed7f86b11f7fec9e9c599e7a72c3b4ec6e297cade28db4c22854325b374",
-    "pages": 23
+    "pages": 23,
+    "cover": "covers/780caed7f86b11f7.webp"
   },
   {
     "app": "edupay",
@@ -118,7 +128,8 @@
     "file": "documents/edupay-cashier-en-d9088c8f8086.pdf",
     "downloadName": "KCS-edupay-cashier-Manual-EN.pdf",
     "sha256": "d9088c8f8086a36344dd1bca550475aa24d208419d766682d2b354eba6853859",
-    "pages": 9
+    "pages": 9,
+    "cover": "covers/d9088c8f8086a363.webp"
   },
   {
     "app": "edupay",
@@ -129,7 +140,8 @@
     "file": "documents/edupay-cashier-fr-9a3c7d923ebf.pdf",
     "downloadName": "KCS-edupay-cashier-Manual-FR.pdf",
     "sha256": "9a3c7d923ebf6ff934b427141b53106925ed6bd513894d1f7550812bad02e43c",
-    "pages": 9
+    "pages": 9,
+    "cover": "covers/9a3c7d923ebf6ff9.webp"
   },
   {
     "app": "edupay",
@@ -140,7 +152,8 @@
     "file": "documents/edupay-hr_manager-en-11bd962ff48d.pdf",
     "downloadName": "KCS-edupay-hr_manager-Manual-EN.pdf",
     "sha256": "11bd962ff48dfc418f5c3cee396829296e2c6ba3b2cee2b82e7557eee81ab761",
-    "pages": 9
+    "pages": 9,
+    "cover": "covers/11bd962ff48dfc41.webp"
   },
   {
     "app": "edupay",
@@ -151,7 +164,8 @@
     "file": "documents/edupay-hr_manager-fr-fcb3ac7e83ee.pdf",
     "downloadName": "KCS-edupay-hr_manager-Manual-FR.pdf",
     "sha256": "fcb3ac7e83eed9b96a06afd92d0a0253dd6aed4aa40d1d38a499b17cbbec390c",
-    "pages": 9
+    "pages": 9,
+    "cover": "covers/fcb3ac7e83eed9b9.webp"
   },
   {
     "app": "edupay",
@@ -162,7 +176,8 @@
     "file": "documents/edupay-auditor-en-b8e311b1c84e.pdf",
     "downloadName": "KCS-edupay-auditor-Manual-EN.pdf",
     "sha256": "b8e311b1c84e7f429c901d894b7c789cc0ad3066ad2689b1c5203732ebf2e102",
-    "pages": 13
+    "pages": 13,
+    "cover": "covers/b8e311b1c84e7f42.webp"
   },
   {
     "app": "edupay",
@@ -173,7 +188,8 @@
     "file": "documents/edupay-auditor-fr-8d7ee8f5a3ed.pdf",
     "downloadName": "KCS-edupay-auditor-Manual-FR.pdf",
     "sha256": "8d7ee8f5a3edd944048c622714b81269c7236258e192de92c5c4d5a71efac47e",
-    "pages": 13
+    "pages": 13,
+    "cover": "covers/8d7ee8f5a3edd944.webp"
   },
   {
     "app": "edupay",
@@ -184,7 +200,8 @@
     "file": "documents/edupay-parent-en-e4eb222b65c6.pdf",
     "downloadName": "KCS-edupay-parent-Manual-EN.pdf",
     "sha256": "e4eb222b65c6229fa839007b69b59177a9ab100fabada23530e932c4aaf2e157",
-    "pages": 11
+    "pages": 11,
+    "cover": "covers/e4eb222b65c6229f.webp"
   },
   {
     "app": "edupay",
@@ -195,7 +212,8 @@
     "file": "documents/edupay-parent-fr-4f58ba19d610.pdf",
     "downloadName": "KCS-edupay-parent-Manual-FR.pdf",
     "sha256": "4f58ba19d610f5ccd3c472dc1a9837d6965a75188061572ad4c67d76d2090383",
-    "pages": 11
+    "pages": 11,
+    "cover": "covers/4f58ba19d610f5cc.webp"
   },
   {
     "app": "edupay",
@@ -206,7 +224,8 @@
     "file": "documents/edupay-employee-en-8c95c74d04a4.pdf",
     "downloadName": "KCS-edupay-employee-Manual-EN.pdf",
     "sha256": "8c95c74d04a4d65c83f9433184d1fea08953aee93ae39787160a5c2f5ac4547f",
-    "pages": 9
+    "pages": 9,
+    "cover": "covers/8c95c74d04a4d65c.webp"
   },
   {
     "app": "edupay",
@@ -217,6 +236,7 @@
     "file": "documents/edupay-employee-fr-56ecd022125d.pdf",
     "downloadName": "KCS-edupay-employee-Manual-FR.pdf",
     "sha256": "56ecd022125d2f3e7e628613b573f43da19f614d79d972179b1bdc92f07c7767",
-    "pages": 9
+    "pages": 9,
+    "cover": "covers/56ecd022125d2f3e.webp"
   }
 ]

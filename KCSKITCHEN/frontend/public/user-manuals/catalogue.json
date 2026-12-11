@@ -8,7 +8,8 @@
     "file": "documents/kitchen-kitchen_admin-en-70f9e9478d83.pdf",
     "downloadName": "KCS-kitchen-kitchen_admin-Manual-EN.pdf",
     "sha256": "70f9e9478d8313556422cac8ab0581e129abb79288e137229d0a3f15c44e5461",
-    "pages": 13
+    "pages": 13,
+    "cover": "covers/70f9e9478d831355.webp"
   },
   {
     "app": "kitchen",
@@ -19,7 +20,8 @@
     "file": "documents/kitchen-kitchen_admin-fr-8ba41597d05e.pdf",
     "downloadName": "KCS-kitchen-kitchen_admin-Manual-FR.pdf",
     "sha256": "8ba41597d05ea2abf4cc1903b8ba7b5c4766b5c5c3da897fb392f0e9690d75ee",
-    "pages": 13
+    "pages": 13,
+    "cover": "covers/8ba41597d05ea2ab.webp"
   },
   {
     "app": "kitchen",
@@ -30,7 +32,8 @@
     "file": "documents/kitchen-cashier-en-badb364bcafb.pdf",
     "downloadName": "KCS-kitchen-cashier-Manual-EN.pdf",
     "sha256": "badb364bcafb7b72822ef8f604d40ed6c12bc5401288ade8d196884d697bc2e4",
-    "pages": 9
+    "pages": 9,
+    "cover": "covers/badb364bcafb7b72.webp"
   },
   {
     "app": "kitchen",
@@ -41,7 +44,8 @@
     "file": "documents/kitchen-cashier-fr-ab564431808a.pdf",
     "downloadName": "KCS-kitchen-cashier-Manual-FR.pdf",
     "sha256": "ab564431808a86783e1c96fdc6abc191e50d98d88e331ef0f1bd3624e2b2e999",
-    "pages": 9
+    "pages": 9,
+    "cover": "covers/ab564431808a8678.webp"
   },
   {
     "app": "kitchen",
@@ -52,7 +56,8 @@
     "file": "documents/kitchen-finance-en-0b8675f585c1.pdf",
     "downloadName": "KCS-kitchen-finance-Manual-EN.pdf",
     "sha256": "0b8675f585c1874015182637ebf9f3aa6c5818a9b4abe445942af25f37e37dcf",
-    "pages": 12
+    "pages": 12,
+    "cover": "covers/0b8675f585c18740.webp"
   },
   {
     "app": "kitchen",
@@ -63,7 +68,8 @@
     "file": "documents/kitchen-finance-fr-86a4880049ac.pdf",
     "downloadName": "KCS-kitchen-finance-Manual-FR.pdf",
     "sha256": "86a4880049ac150b545f08fd293b9d5fefbec8c827751268e54bb816bc2acd52",
-    "pages": 12
+    "pages": 12,
+    "cover": "covers/86a4880049ac150b.webp"
   },
   {
     "app": "kitchen",
@@ -74,7 +80,8 @@
     "file": "documents/kitchen-auditor-en-25a1719e3882.pdf",
     "downloadName": "KCS-kitchen-auditor-Manual-EN.pdf",
     "sha256": "25a1719e38826c321a4612a4494223202f20df525c228a23342fccd099c7c122",
-    "pages": 10
+    "pages": 10,
+    "cover": "covers/25a1719e38826c32.webp"
   },
   {
     "app": "kitchen",
@@ -85,7 +92,8 @@
     "file": "documents/kitchen-auditor-fr-329bf7d19be5.pdf",
     "downloadName": "KCS-kitchen-auditor-Manual-FR.pdf",
     "sha256": "329bf7d19be511d6f83b63dba99a4237e2a8a2165f4bc6726cad8f959825b00f",
-    "pages": 10
+    "pages": 10,
+    "cover": "covers/329bf7d19be511d6.webp"
   },
   {
     "app": "kitchen",
@@ -96,7 +104,8 @@
     "file": "documents/kitchen-consumer-en-03d231287991.pdf",
     "downloadName": "KCS-kitchen-consumer-Manual-EN.pdf",
     "sha256": "03d2312879914c5608fade91edaa4d8a1b918cbfa3cc2d559c4fa347f98e8ef8",
-    "pages": 10
+    "pages": 10,
+    "cover": "covers/03d2312879914c56.webp"
   },
   {
     "app": "kitchen",
@@ -107,6 +116,7 @@
     "file": "documents/kitchen-consumer-fr-0e01b20a752b.pdf",
     "downloadName": "KCS-kitchen-consumer-Manual-FR.pdf",
     "sha256": "0e01b20a752bdcec11bedeb1cb9e88673b8409ed146ee06f4f7ccb73feae0fc1",
-    "pages": 10
+    "pages": 10,
+    "cover": "covers/0e01b20a752bdcec.webp"
   }
 ]

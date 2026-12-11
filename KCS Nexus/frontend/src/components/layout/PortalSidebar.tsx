@@ -15,7 +15,7 @@ import {
   Shield, Home, UserCheck, UserPlus, ClipboardList, LibraryBig, Menu, X, Megaphone, FileSpreadsheet, WalletCards, ClipboardCheck, AlertTriangle, Ban, Archive, Moon, Sun, Globe, BookOpenCheck, GripHorizontal, SlidersHorizontal, Vote, Loader2, ShieldAlert, HeartHandshake, ListChecks
 } from 'lucide-react'
 import { useAuthStore } from '@/store/authStore'
-import { authAPI, lessonPlanAPI } from '@/services/api'
+import { authAPI, lessonPlanAPI, academyAPI } from '@/services/api'
 import { useUIStore } from '@/store/uiStore'
 import { useSidebarStore } from '@/store/sidebarStore'
 import {SidebarFrame,SidebarSpacer,SidebarCollapseButton} from './SidebarFrame'
@@ -287,7 +287,7 @@ const PortalSidebar = ({ badges = {} }: PortalSidebarProps) => {
   const openAcademy=async(section?:'library')=>{
    if(academyLock.current)return
    academyLock.current=true;setAcademyOpening(true);setAcademyManualUrl(null)
-   try{const owner=user.id;const result=await launchNexusWorkspace('academy',async()=>linkedWorkspaceLogin('academy',{section,workspace:user.id==='configured-superadmin'?'superadmin':principalWorkspace&&location.pathname.startsWith('/admin')?'principal':seniorWorkspace?'senior':activeRole==='student'?'student':'teacher',returnPath:location.pathname,language,theme:useUIStore.getState().theme}),{language,theme:useUIStore.getState().theme,isCurrent:()=>useAuthStore.getState().user?.id===owner});if(result?.manualUrl&&useAuthStore.getState().user?.id===owner){setAcademyManualUrl(result.manualUrl);setTimeout(()=>setAcademyManualUrl(null),30000)}}
+   try{const owner=user.id;const result=await launchNexusWorkspace('academy',async()=>{const workspace=user.id==='configured-superadmin'?'superadmin':principalWorkspace&&location.pathname.startsWith('/admin')?'principal':seniorWorkspace?'senior':activeRole==='student'?'student':'teacher';const response=await academyAPI.launch(workspace);const issued=new URL(response.data.data.url);const ticket=issued.searchParams.get('ticket');if(!ticket||issued.searchParams.get('issuer')!=='nexus')throw new Error('Academy launch unavailable');const login=new URL(linkedWorkspaceLogin('academy',{section,workspace,returnPath:location.pathname,language,theme:useUIStore.getState().theme}));login.hash=new URLSearchParams({nexusTicket:ticket}).toString();return login.href},{language,theme:useUIStore.getState().theme,isCurrent:()=>useAuthStore.getState().user?.id===owner});if(result?.manualUrl&&useAuthStore.getState().user?.id===owner){setAcademyManualUrl(result.manualUrl);setTimeout(()=>setAcademyManualUrl(null),30000)}}
    catch(error){await alertPortalMessage(error instanceof WorkspaceLaunchError&&error.message==='POPUP_BLOCKED'?(language==='fr'?'Autorisez l’ouverture d’un nouvel onglet pour accéder à Academy.':'Allow a new tab to open Academy.'):language==='fr'?'Academy n’a pas pu être ouverte. Vérifiez votre connexion et réessayez.':'Academy could not be opened. Check your connection and retry.')}
    finally{academyLock.current=false;setAcademyOpening(false)}
   }
@@ -373,6 +373,7 @@ const PortalSidebar = ({ badges = {} }: PortalSidebarProps) => {
   }[activeRole]
 
   const menuWords=menuQuery.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().split(/\s+/).filter(Boolean)
+  const manualSearchWords=menuQuery.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').split(/\s+/).filter(word=>word&&!['d','de','du','the'].includes(word));const matchesManual=manualSearchWords.length>0&&manualSearchWords.every(word=>['manuel','manuels','manual','manuals','utilisation','user','guide','guides','aide','help'].includes(word))
   const visibleNavItems=navItemsWithBadges.filter(item=>menuWords.every(word=>item.label.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().includes(word)))
   const menuText=(fr:string,en:string)=>language==='fr'?fr:en
   const renderNavigation = (isMobile = false) => (
@@ -416,7 +417,8 @@ const PortalSidebar = ({ badges = {} }: PortalSidebarProps) => {
             )}
           </NavLink>
         ))}
-        {!visibleNavItems.length&&<div role="status" className="nexus-menu-empty" translate="no"><Search size={22}/><p>{menuText('Aucune rubrique trouvée.','No matching section.')}</p><button type="button" onClick={()=>setMenuQuery('')}>{menuText('Afficher tout le menu','Show all sections')}</button></div>}
+        {!visibleNavItems.length&&!matchesManual&&<div role="status" className="nexus-menu-empty" translate="no"><Search size={22}/><p>{menuText('Aucune rubrique trouvée.','No matching section.')}</p><button type="button" onClick={()=>setMenuQuery('')}>{menuText('Afficher tout le menu','Show all sections')}</button></div>}
+        {matchesManual&&<ManualButton app="nexus" role={disciplineWorkspace?'discipline':seniorWorkspace?'senior':mediaAccount?'media':activeRole==='admin'&&user.id!=='configured-superadmin'?'principal':activeRole} language={language} base={import.meta.env.BASE_URL}/>}
       </nav>
 
       <div
@@ -424,6 +426,7 @@ const PortalSidebar = ({ badges = {} }: PortalSidebarProps) => {
         style={!isMobile ? { height: desktopActionHeight, flex: `0 0 ${desktopActionHeight}px` } : undefined}
       >
         <ManualButton app="nexus" role={disciplineWorkspace?'discipline':seniorWorkspace?'senior':mediaAccount?'media':activeRole==='admin'&&user.id!=='configured-superadmin'?'principal':activeRole} language={language} base={import.meta.env.BASE_URL}/>
+        {user.id==='configured-superadmin'&&<ManualButton app="ecosystem" role="school-community" language={language} base={import.meta.env.BASE_URL} label={language==='fr'?'Manuels de l’écosystème':'Ecosystem manuals'}/>}
         {!mediaAccount && (
           <div
             className={`mb-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-[11px] font-bold leading-4 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950/35 dark:text-emerald-200 ${isMobile ? '' : 'touch-none cursor-ns-resize select-none'}`}
@@ -463,7 +466,7 @@ const PortalSidebar = ({ badges = {} }: PortalSidebarProps) => {
         {electionAudience&&<a href={linkedWorkspaceLogin('elections',{audience:electionAudience,returnPath:location.pathname,language,theme})} target="_blank" rel="noopener noreferrer" data-election-launch={electionAudience} data-election-native-launch className={isMobile?'nexus-mobile-action':('sidebar-link w-full ')} title={electionLabel}>
           <Vote size={18}/>{<span>{electionLabel}</span>}
         </a>}
-        {(accessRoles.includes('teacher') || user.role === 'admin') && (
+        {(accessRoles.includes('teacher') || user.role === 'admin' || activeRole==='student') && (
           academyManualUrl?<a href={academyManualUrl} target="_blank" rel="noopener noreferrer" data-academy-native-launch onClick={()=>{setTimeout(()=>setAcademyManualUrl(null),0)}} className={isMobile?'nexus-mobile-action':('sidebar-link w-full ')} title="KCS Nexus Academy"><GraduationCap size={18}/>{<span>{language==='fr'?'Ouvrir l’application Academy':'Open the Academy app'}</span>}</a>:<button type="button" onClick={()=>void openAcademy()} disabled={academyOpening} aria-busy={academyOpening} data-kcs-no-processing="true" data-academy-launch
             className={isMobile ? "nexus-mobile-action" : `sidebar-link w-full `}
             title={"KCS Nexus Academy"}>

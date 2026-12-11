@@ -60,7 +60,7 @@ academyRouter.post(
 
     await assertAccountAccess(user.id);
     const url=new URL('api/auth/callback',env.ACADEMY_PUBLIC_URL.endsWith('/')?env.ACADEMY_PUBLIC_URL:env.ACADEMY_PUBLIC_URL+'/');
-    url.searchParams.set('ticket',academyNexusSessions.issue(user.id,applicationWorkspace));url.searchParams.set('issuer','nexus');url.searchParams.set('nexusReturn',academicNexusHome(applicationWorkspace));
+    url.searchParams.set('ticket',academyNexusSessions.issue(user.id,applicationWorkspace,req.body?.entryMode==='login'?300000:60000));url.searchParams.set('issuer','nexus');url.searchParams.set('nexusReturn',academicNexusHome(applicationWorkspace));
     return success(res,{url:url.toString()});
   }),
 );
