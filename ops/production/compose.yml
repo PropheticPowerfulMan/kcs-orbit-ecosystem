@@ -248,7 +248,7 @@ services:
     environment:
       ALLOWED_HOSTS: ${SAVANEX_API_DOMAIN:?set SAVANEX_API_DOMAIN},savanex-api,localhost,127.0.0.1
     command: ["sh", "-c", "python manage.py migrate && python manage.py collectstatic --noinput && gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 4 --timeout 120"]
-    volumes: [savanex_media:/app/media, savanex_static:/app/staticfiles]
+    volumes: [savanex_media:/app/media, savanex_static:/app/staticfiles, savanex_var:/app/var]
     depends_on: { savanex_db: { condition: service_healthy }, orbit_api: { condition: service_started } }
     healthcheck: { test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health/', timeout=4)"], interval: 15s, timeout: 5s, retries: 10, start_period: 45s }
 
@@ -280,6 +280,7 @@ networks:
     internal: true
 
 volumes:
+  savanex_var:
   orbit_db_data:
   nexus_db_data:
   edupay_db_data:

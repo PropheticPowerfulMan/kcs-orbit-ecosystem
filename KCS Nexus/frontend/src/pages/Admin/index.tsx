@@ -3,7 +3,7 @@ import SummaryIndicators,{indicatorTone} from '@/components/shared/SummaryIndica
 import {uiLocale} from '@/utils/uiLocale'
 import RemoteLearningWorkspace from '@/components/shared/RemoteLearningWorkspace'
 import {OfficialDocumentAuthoritiesSettings} from '@/components/admin/OfficialDocumentAuthoritiesSettings'
-import{rememberOfficialPortraits,cachedOfficialPortraits}from'@/utils/officialPortraitCache'
+import{rememberOfficialPortraits,cachedOfficialPortraits,preserveOfficialPortraits}from'@/utils/officialPortraitCache'
 import AcademicHomeWelcome from '@/components/shared/AcademicHomeWelcome'
 import SchoolHistoryCenter from '@/components/admin/SchoolHistoryCenter'
 import InstitutionalCredentialsDialog from '@/components/admin/InstitutionalCredentialsDialog'
@@ -541,7 +541,7 @@ const extractStudentApiMessage = (error: unknown, fallback: string) => {
 
 const adminRosterSegments = new Set(['students', 'parents', 'teachers', 'employees', 'certificates', 'reports'])
 
-const getAdminRoster = (refresh = false) => studentsAPI.getAll(refresh ? { refresh: true } : undefined, {
+const getAdminRoster = (refresh = false) => studentsAPI.getAll({ compact: '1', ...(refresh ? { refresh: true } : {}) }, {
   headers: {
     'x-skip-auth-logout': 'true',
   },
@@ -1778,7 +1778,7 @@ const AdminSectionView = ({
     const requestId = ++rosterRequestRef.current
     const [response, directoryResponse] = await Promise.all([
       getAdminRoster(forceDirectory),
-      registryAPI.getDirectory(forceDirectory).catch(() => null),
+      registryAPI.getDirectory(forceDirectory,false,true).catch(() => null),
     ])
     if (requestId !== rosterRequestRef.current) throw new Error('A newer roster refresh is already in progress.')
     const directory = directoryResponse?.data?.data
@@ -1790,8 +1790,8 @@ const AdminSectionView = ({
     if (!Array.isArray(profiles)) {
       const fallbackRoster = readStoredRoster()
       const roster = fallbackRoster.length > 0 ? fallbackRoster : adminRosterSeed
-      setOfficialRoster(roster)
-      setSelectedStudent((current) => roster.find((item) => item.id === current?.id) ?? roster[0] ?? null)
+      setOfficialRoster(current => preserveOfficialPortraits(roster,current))
+      setSelectedStudent((current) => {const next=roster.find(item=>item.id===current?.id)??roster[0]??null;return next?preserveOfficialPortraits([next],current?[current]:[])[0]:null})
       setViewingStudent(null)
       setApiSynced(false)
       return [] as AdminStudentRecord[]
@@ -1831,7 +1831,7 @@ const AdminSectionView = ({
     const requestId = ++rosterRequestRef.current
     Promise.all([
       getAdminRoster(),
-      registryAPI.getDirectory().catch(() => null),
+      registryAPI.getDirectory(false,false,true).catch(() => null),
     ])
       .then(([response, directoryResponse]) => {
         const profiles = response.data?.data
@@ -1844,8 +1844,8 @@ const AdminSectionView = ({
         if (!Array.isArray(profiles)) {
           const fallbackRoster = readStoredRoster()
           const roster = fallbackRoster.length > 0 ? fallbackRoster : adminRosterSeed
-          setOfficialRoster(roster)
-          setSelectedStudent((current) => roster.find((item) => item.id === current?.id) ?? roster[0] ?? null)
+          setOfficialRoster(current => preserveOfficialPortraits(roster,current))
+          setSelectedStudent((current) => {const next=roster.find(item=>item.id===current?.id)??roster[0]??null;return next?preserveOfficialPortraits([next],current?[current]:[])[0]:null})
           setViewingStudent(null)
           setApiSynced(false)
           return
@@ -1860,8 +1860,8 @@ const AdminSectionView = ({
         if (!mounted || requestId !== rosterRequestRef.current) return
         const fallbackRoster = readStoredRoster()
         const roster = fallbackRoster.length > 0 ? fallbackRoster : adminRosterSeed
-        setOfficialRoster(roster)
-        setSelectedStudent((current) => roster.find((item) => item.id === current?.id) ?? roster[0] ?? null)
+        setOfficialRoster(current => preserveOfficialPortraits(roster,current))
+        setSelectedStudent((current) => {const next=roster.find(item=>item.id===current?.id)??roster[0]??null;return next?preserveOfficialPortraits([next],current?[current]:[])[0]:null})
         setViewingStudent(null)
         // Keep the last verified directory visible while the network recovers.
         setApiSynced(false)
@@ -3653,7 +3653,7 @@ const AdminDashboard = () => {
         if (!active) return
         const records = Array.isArray(response.data?.data) ? response.data.data : Array.isArray(response.data) ? response.data : []
         const roster = records.map(apiProfileToRosterRecord)
-        setOfficialRoster(roster)
+        setOfficialRoster(current => preserveOfficialPortraits(roster,current))
         saveRoster(roster)
       })
       .catch(() => {

@@ -1,3 +1,4 @@
+from apps.integration.portrait_changes import OfficialPortraitUpdateMixin, prepare_official_portrait_change
 from uuid import uuid4
 import re
 import unicodedata
@@ -71,7 +72,7 @@ def _deliver_family_credentials(parent, students):
     deliver_parent_communication(parent, 'Identifiants de votre famille SAVANEX', 'Voici les accès de votre famille :\n' + '\n'.join(lines) + '\n\nChangez les mots de passe temporaires à la première connexion.', link='/messages')
 
 
-class StudentSerializer(serializers.ModelSerializer):
+class StudentSerializer(OfficialPortraitUpdateMixin, serializers.ModelSerializer):
     user_id = serializers.IntegerField(source='user.id', read_only=True)
     full_name = serializers.CharField(source='user.get_full_name', read_only=True)
     email = serializers.EmailField(source='user.email', read_only=True)
@@ -134,6 +135,7 @@ class StudentSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError('Cette adresse e-mail est déjà attribuée à une autre entité.')
         return normalized
     def update(self, instance, validated_data):
+        prepare_official_portrait_change(instance, validated_data)
         user_data = validated_data.pop('user', {})
         first_name = validated_data.pop('first_name', None)
         middle_name = validated_data.pop('middle_name', None)
@@ -234,7 +236,7 @@ class StudentSerializer(serializers.ModelSerializer):
         return obj.parent.right_fingerprint_data if obj.parent else ''
 
 
-class StudentCreateSerializer(serializers.ModelSerializer):
+class StudentCreateSerializer(OfficialPortraitUpdateMixin, serializers.ModelSerializer):
     user = UserCreateSerializer()
 
     class Meta:
@@ -272,7 +274,7 @@ class FamilyParentSerializer(UserCreateSerializer):
         }
 
 
-class FamilyStudentSerializer(serializers.ModelSerializer):
+class FamilyStudentSerializer(OfficialPortraitUpdateMixin, serializers.ModelSerializer):
     user = UserCreateSerializer()
     class_level = serializers.CharField(required=False, allow_blank=True, write_only=True)
     class_suffix = serializers.CharField(required=False, allow_blank=True, write_only=True)
@@ -577,7 +579,7 @@ class FamilyRegistrationSerializer(serializers.Serializer):
         }
 
 
-class StudentDetailSerializer(serializers.ModelSerializer):
+class StudentDetailSerializer(OfficialPortraitUpdateMixin, serializers.ModelSerializer):
     user = UserMeSerializer(read_only=True)
     class_name = serializers.SerializerMethodField()
 

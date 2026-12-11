@@ -282,7 +282,7 @@ async function materializeLocalEntity(
       role: targetRole,
       phone: clean(entity.phone),
       // Student self-service avatars must remain independent from the official portrait.
-      avatar: entityType === 'student' ? null : clean(entity.photoData),
+      avatar: null,
       orbitUserId: orbitId,
       orbitOrganizationId: clean(entity.organizationId) || env.KCS_ORBIT_ORGANIZATION_ID || null,
       permissions: ['ecosystem:orbit'],

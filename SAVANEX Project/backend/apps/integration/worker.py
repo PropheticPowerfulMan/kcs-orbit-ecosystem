@@ -13,6 +13,13 @@ logger = logging.getLogger(__name__)
 _worker_lock = threading.Lock()
 _worker_started = False
 _stop_event = threading.Event()
+_wake_event = threading.Event()
+
+
+def wake_outbox_worker() -> None:
+    """A committed Nexus edit wakes replication without waiting in its request."""
+    _wake_event.set()
+
 
 
 def _should_start_worker() -> bool:
@@ -59,7 +66,11 @@ def _worker_loop() -> None:
         _flush_once()
     except Exception:
         logger.exception("Initial Orbit outbox flush failed")
-    while not _stop_event.wait(interval):
+    while not _stop_event.is_set():
+        _wake_event.wait(interval)
+        _wake_event.clear()
+        if _stop_event.is_set():
+            break
         try:
             _flush_once()
         except Exception:

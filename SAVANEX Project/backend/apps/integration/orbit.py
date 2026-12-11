@@ -8,7 +8,7 @@ except ImportError:  # Local Windows development uses the process lock.
     fcntl = None
 import logging
 import sys
-from datetime import date, datetime, time, timezone
+from datetime import date, datetime, time, timezone, timedelta
 from pathlib import Path
 from threading import Lock
 from urllib.parse import quote
@@ -278,6 +278,14 @@ def _contract_datetime(value: datetime | None) -> str:
     return value.isoformat().replace("+00:00", "Z")
 
 
+def _portrait_event_time(value, action):
+    # Distinguish the explicit portrait event from its ordinary source snapshot,
+    # without assigning a fresh timestamp to an old queued edit.
+    if action and isinstance(value, datetime):
+        value += timedelta(microseconds=1)
+    return _contract_datetime(value)
+
+
 def _compact(mapping: dict) -> dict:
     return {key: value for key, value in mapping.items() if value is not None and value != ""}
 
@@ -307,11 +315,12 @@ def sync_student(student) -> None:
         "parentUsername": student.parent.username if student.parent_id else None,
     }
 
+    portrait_action = getattr(student, '_registry_portrait_action', None) or getattr(student.user, '_registry_portrait_action', None)
     payload = {
         "organizationId": KCS_ORBIT_ORGANIZATION_ID,
         "externalId": student.student_id,
         "sourceApp": "SAVANEX",
-        "occurredAt": _contract_datetime(max(student.updated_at, student.user.updated_at)),
+        "occurredAt": _portrait_event_time(max(student.updated_at, student.user.updated_at), portrait_action),
         "version": "1.0.0",
         "metadata": metadata,
         "payload": _compact({
@@ -333,6 +342,8 @@ def sync_student(student) -> None:
             "photoSource": student.user.photo_source or None,
         }),
     }
+    payload["metadata"] = {**payload.get("metadata", {}), "portraitProtocol": 2, **({"portraitAction": portrait_action} if portrait_action else {})}
+
     _post_json("/api/integration/ingest/savanex/students", payload)
 
 
@@ -342,11 +353,12 @@ def sync_parent(parent) -> None:
         "username": parent.username,
     }
 
+    portrait_action = getattr(parent, '_registry_portrait_action', None)
     payload = {
         "organizationId": KCS_ORBIT_ORGANIZATION_ID,
         "externalId": _parent_external_id(parent),
         "sourceApp": "SAVANEX",
-        "occurredAt": _contract_datetime(getattr(parent, "updated_at", None)),
+        "occurredAt": _portrait_event_time(getattr(parent, "updated_at", None), portrait_action),
         "version": "1.0.0",
         "metadata": metadata,
         "payload": _compact({
@@ -364,15 +376,18 @@ def sync_parent(parent) -> None:
             "familyContacts": parent.family_contacts or [],
         }),
     }
+    payload["metadata"] = {**payload.get("metadata", {}), "portraitProtocol": 2, **({"portraitAction": portrait_action} if portrait_action else {})}
+
     _post_json("/api/integration/ingest/savanex/parents", payload)
 
 
-def sync_teacher(teacher) -> None:
+def sync_teacher(teacher, *, portrait_action=None) -> None:
+    portrait_action = portrait_action or getattr(teacher, '_registry_portrait_action', None) or getattr(teacher.user, '_registry_portrait_action', None)
     payload = {
         "organizationId": KCS_ORBIT_ORGANIZATION_ID,
         "externalId": teacher.teacher_id,
         "sourceApp": "SAVANEX",
-        "occurredAt": _contract_datetime(max(teacher.updated_at, teacher.user.updated_at)),
+        "occurredAt": _portrait_event_time(max(teacher.updated_at, teacher.user.updated_at), portrait_action),
         "version": "1.0.0",
         "payload": _compact({
             "fullName": teacher.user.get_full_name(),
@@ -403,6 +418,8 @@ def sync_teacher(teacher) -> None:
             "photoSource": teacher.user.photo_source or None,
         }),
     }
+    payload["metadata"] = {**payload.get("metadata", {}), "portraitProtocol": 2, **({"portraitAction": portrait_action} if portrait_action else {})}
+
     _post_json("/api/integration/ingest/savanex/teachers", payload)
 
 

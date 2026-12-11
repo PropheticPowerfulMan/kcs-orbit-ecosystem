@@ -36,6 +36,7 @@ export type SharedDirectoryStudent = {
   lastName: string;
   accessCode: string | null;
   studentNumber: string;
+  gender?: string | null;
   email: string | null;
   phone: string | null;
   dateOfBirth: string | null;
@@ -193,6 +194,7 @@ export async function loadSharedDirectory(organizationId?: string): Promise<Shar
         lastName: true,
         accessCode: true,
         studentNumber: true,
+        gender: true,
         email: true,
         phone: true,
         dateOfBirth: true,
@@ -323,6 +325,7 @@ export async function loadSharedDirectory(organizationId?: string): Promise<Shar
         lastName: normalizeText(student.lastName),
         accessCode: student.accessCode,
         studentNumber: student.studentNumber || displayId,
+        gender: student.gender,
         email: student.email,
         phone: student.phone,
         dateOfBirth: student.dateOfBirth?.toISOString() ?? null,

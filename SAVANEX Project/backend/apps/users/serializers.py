@@ -1,3 +1,4 @@
+from apps.integration.portrait_changes import OfficialPortraitUpdateMixin, prepare_official_portrait_change
 from rest_framework import serializers
 from .password_policy import validate_ecosystem_password
 from rest_framework.exceptions import AuthenticationFailed
@@ -81,7 +82,7 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
         return data
 
 
-class UserMeSerializer(serializers.ModelSerializer):
+class UserMeSerializer(OfficialPortraitUpdateMixin, serializers.ModelSerializer):
     full_name = serializers.SerializerMethodField()
     has_photo = serializers.SerializerMethodField()
     has_biometrics = serializers.SerializerMethodField()
@@ -107,7 +108,7 @@ class UserMeSerializer(serializers.ModelSerializer):
         return bool(obj.left_fingerprint_data or obj.right_fingerprint_data)
 
 
-class UserCreateSerializer(serializers.ModelSerializer):
+class UserCreateSerializer(OfficialPortraitUpdateMixin, serializers.ModelSerializer):
     password = serializers.CharField(write_only=True, min_length=8, required=False, allow_blank=True)
     generated_password = serializers.SerializerMethodField(read_only=True)
 
@@ -181,7 +182,7 @@ class UserCreateSerializer(serializers.ModelSerializer):
         return user
 
 
-class UserListSerializer(serializers.ModelSerializer):
+class UserListSerializer(OfficialPortraitUpdateMixin, serializers.ModelSerializer):
     full_name = serializers.SerializerMethodField()
     has_photo = serializers.SerializerMethodField()
     has_biometrics = serializers.SerializerMethodField()
