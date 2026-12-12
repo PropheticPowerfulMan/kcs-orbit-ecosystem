@@ -1,0 +1,38 @@
+[
+  {
+    "file": "deployment-plan-en.pdf",
+    "pages": 5,
+    "bytes": 240911,
+    "textCharacters": 5955
+  },
+  {
+    "file": "deployment-plan-fr.pdf",
+    "pages": 5,
+    "bytes": 242440,
+    "textCharacters": 6598
+  },
+  {
+    "file": "presentation-en.pdf",
+    "pages": 1,
+    "bytes": 1211506,
+    "textCharacters": 548
+  },
+  {
+    "file": "presentation-fr.pdf",
+    "pages": 1,
+    "bytes": 1211899,
+    "textCharacters": 592
+  },
+  {
+    "file": "user-guide-en.pdf",
+    "pages": 7,
+    "bytes": 4044479,
+    "textCharacters": 6617
+  },
+  {
+    "file": "user-guide-fr.pdf",
+    "pages": 7,
+    "bytes": 4045971,
+    "textCharacters": 7098
+  }
+]

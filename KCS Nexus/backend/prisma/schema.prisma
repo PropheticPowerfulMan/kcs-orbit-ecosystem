@@ -382,6 +382,8 @@ model User {
   juryRoleGrant_user JuryRoleGrant[] @relation("JuryRoleGrant_user")
   valueWordAssignments ValueWordAssignment[]
 
+  assetLaunchTickets AssetLaunchTicket[]
+
 }
 
 model TeacherWorkspace {
@@ -2705,4 +2707,16 @@ model InternalMessageAttachment {
  @@unique([messageId, attachmentId])
  @@unique([messageId, position])
  @@index([attachmentId])
+}
+
+model AssetLaunchTicket {
+  tokenHash String @id
+  userId String
+  user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  workspace String
+  expiresAt DateTime @db.Timestamptz(3)
+  usedAt DateTime? @db.Timestamptz(3)
+  consumeKeyHash String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  @@index([userId,expiresAt])
 }
