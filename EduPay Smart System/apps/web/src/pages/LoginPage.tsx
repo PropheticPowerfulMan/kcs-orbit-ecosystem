@@ -1,3 +1,4 @@
+import { SchoolFinanceVisual } from "../components/SchoolFinanceVisual";
 import { uiText } from "../uiText";
 import { ArrowRight, ArrowUpRight, LockKeyhole, ReceiptText, ShieldCheck, WalletCards } from "lucide-react";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -353,15 +354,7 @@ export function LoginPage() {
       </header>
       <main className="ep-login-card">
         <aside className="ep-login-story">
-          <img
-            className="ep-login-photo"
-            src="/images/school-finance-1440.webp"
-            srcSet="/images/school-finance-768.webp 768w, /images/school-finance-1440.webp 1440w, /images/school-finance-3840.webp 3840w"
-            sizes="(max-width: 760px) 100vw, 58vw"
-            alt={L("Équipe financière d'une école vérifiant les frais de scolarité et les reçus", "School finance team reviewing tuition records and receipts")}
-            width="3840" height="2160" fetchPriority="high"
-          />
-          <div className="ep-login-photo-shade" />
+          <SchoolFinanceVisual language={lang} />
           <span className="ep-login-story-badge"><ShieldCheck size={16} /> {L("Votre espace financier KCS", "Your KCS finance workspace")}</span>
           <div className="ep-login-story-copy">
             <span className="ep-login-kicker">KCS EDUPAY</span>
