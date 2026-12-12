@@ -1,24 +1,16 @@
 import {FinanceWorkspaceIcon} from "../components/FinanceWorkspaceIcon";
 import { uiText } from "../uiText";
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import {
-  Area,
-  AreaChart,
-  Bar,
-  BarChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis
-} from "recharts";
+
 import { Download, FileSpreadsheet, Landmark, Printer, ReceiptText, TrendingUp, WalletCards } from "lucide-react";
 import { schoolBranding } from "../config/branding";
 import { useI18n } from "../i18n";
-import { api } from "../services/api";
+import { api, peekApiResponse } from "../services/api";
 import { exportWorkbook } from "../utils/financeExcel";
 import { printHtmlDocument } from "../utils/printDocument";
+
+const ReportChart = lazy(() => import("../components/ReportChart"));
 
 type FinanceOverviewResponse = {
   academicYear: { id: string; name: string; startDate: string; endDate: string };
@@ -146,12 +138,13 @@ export function ReportsPage() {
   const L = (fr: string, en: string) => lang === "fr" ? fr : en;
   const currency = useMemo(() => new Intl.NumberFormat(lang === "fr" ? "fr-FR" : "en-US", { style: "currency", currency: "USD" }), [lang]);
   const [reportView,setReportView]=useState<"summary"|"budgets"|"ledger">("summary");
-  const [financeOverview, setFinanceOverview] = useState<FinanceOverviewResponse | null>(null);
-  const [expenseOverview, setExpenseOverview] = useState<ExpenseOverviewResponse | null>(null);
+  const [financeOverview, setFinanceOverview] = useState<FinanceOverviewResponse | null>(() => peekApiResponse("/api/finance/overview"));
+  const [expenseOverview, setExpenseOverview] = useState<ExpenseOverviewResponse | null>(() => peekApiResponse("/api/expenses/overview"));
   const [accountingEntries, setAccountingEntries] = useState<AccountingEntry[]>([]);
   const [cashflowEntries, setCashflowEntries] = useState<CashflowEntry[]>([]);
   const [payrollRuns, setPayrollRuns] = useState<PayrollRun[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !peekApiResponse("/api/finance/overview") || !peekApiResponse("/api/expenses/overview"));
+  const [reload, setReload] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [detailsLoading, setDetailsLoading] = useState(true);
   const [detailsError, setDetailsError] = useState<string | null>(null);
@@ -177,6 +170,15 @@ export function ReportsPage() {
         if (active) setLoading(false);
       });
 
+    return () => { active = false; };
+  }, [reload]);
+
+  // Let the summary finish before starting the three larger detailed journals.
+  useEffect(() => {
+    if (loading || error) return;
+    let active = true;
+    setDetailsLoading(true);
+    setDetailsError(null);
     Promise.allSettled([
       api<AccountingEntry[]>("/api/expenses/accounting-entries"),
       api<CashflowEntry[]>("/api/expenses/cashflow-entries"),
@@ -197,15 +199,13 @@ export function ReportsPage() {
       }
 
       setDetailsError(results.some((result) => result.status === "rejected")
-        ? "Certaines listes détaillées restent en cours de récupération ou indisponibles temporairement."
+        ? L("Certaines listes détaillées sont indisponibles. Réessayez avant d’exporter le rapport complet.", "Some detailed journals are unavailable. Retry before exporting the complete report.")
         : null);
       setDetailsLoading(false);
     });
 
-    return () => {
-      active = false;
-    };
-  }, []);
+    return () => { active = false; };
+  }, [loading, error, reload]);
 
   const reportNeedle = reportSearch.trim().toLowerCase();
   const matchesReportSearch = (values: Array<string | number | null | undefined>) => !reportNeedle
@@ -390,13 +390,13 @@ export function ReportsPage() {
 
   if (loading) {
     return (
-      <div className="space-y-6 animate-fadeInUp">
+      <div className="space-y-6 animate-fadeInUp" aria-busy="true" data-report-state="loading">
         <section className="ep-page-hero card glass overflow-hidden border border-white/10 shadow-xl"><FinanceWorkspaceIcon kind="reports"/>
           <div className="rounded-3xl border border-white/10 bg-[radial-gradient(circle_at_top_left,_rgba(34,211,238,0.24),_transparent_30%),linear-gradient(135deg,rgba(8,47,73,0.94),rgba(2,6,23,0.98))] p-6 sm:p-8">
             <p className="text-xs font-semibold uppercase tracking-[0.3em] text-cyan-200">{L("Rapports exécutifs", "Executive reports")}</p>
-            <h1 className="mt-3 font-display text-3xl font-bold text-white sm:text-4xl">{L("Préparation du centre de rapports", "Preparing the report center")}</h1>
+            <h1 className="mt-3 font-display text-3xl font-bold text-white sm:text-4xl">{L("Rapports et analyses financières", "Financial reports and analysis")}</h1>
             <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-200">
-              {L("Les données principales se préchargent en arrière-plan pour éviter un écran vide trop long à l'ouverture.", "Core data loads in the background to avoid a prolonged blank screen.")}
+              {L("Chargement de la synthèse financière. Les journaux détaillés seront chargés ensuite.", "Loading the financial summary. Detailed journals will load next.")}
             </p>
             <div className="mt-8 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
               {Array.from({ length: 4 }, (_, index) => (
@@ -414,14 +414,19 @@ export function ReportsPage() {
   }
 
   if (error || !financeOverview || !expenseOverview) {
-    return <div className="card glass border border-red-500/20 p-10 text-sm text-red-200">{error || "Rapports indisponibles."}</div>;
+    return <section className="card glass p-6" role="alert" data-report-state="error">
+      <h1 className="text-xl font-bold">{L("Rapports et analyses financières", "Financial reports and analysis")}</h1>
+      <p className="my-4">{error || L("Rapports indisponibles.", "Reports unavailable.")}</p>
+      <button className="btn-primary" onClick={() => {setError(null); setLoading(true); setReload(value => value + 1);}}>{L("Réessayer", "Retry")}</button>
+    </section>;
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-report-state="ready">
       {(detailsLoading || detailsError) && (
         <div className="rounded-2xl border border-cyan-400/20 bg-cyan-400/10 px-4 py-3 text-sm text-cyan-50">
-          {detailsError ?? "Les journaux comptables, la trésorerie et la paie continuent de se charger en arrière-plan."}
+          {detailsError ?? L("Les journaux comptables, la trésorerie et la paie se chargent en arrière-plan. Les exports seront disponibles une fois le rapport complet.", "Accounting journals, cash flow and payroll are loading in the background. Exports become available when the complete report is ready.")}
+          {detailsError && <button className="btn-secondary ml-3" onClick={() => setReload(value => value + 1)}>{L("Réessayer", "Retry")}</button>}
         </div>
       )}
       <section className="ep-page-hero card glass overflow-hidden border border-white/10 shadow-xl"><FinanceWorkspaceIcon kind="reports"/>
@@ -442,10 +447,10 @@ export function ReportsPage() {
               />
             </div>
             <div className="flex flex-wrap gap-3">
-              <button onClick={printExecutiveReport} className="inline-flex items-center gap-2 rounded-2xl border border-emerald-300/25 bg-emerald-400/10 px-4 py-3 text-sm font-semibold text-white hover:bg-emerald-400/20">
+              <button disabled={detailsLoading || Boolean(detailsError)} onClick={printExecutiveReport} className="disabled:opacity-50 disabled:cursor-wait inline-flex items-center gap-2 rounded-2xl border border-emerald-300/25 bg-emerald-400/10 px-4 py-3 text-sm font-semibold text-white hover:bg-emerald-400/20">
                 <Printer className="h-4 w-4" /> {L("PDF / Imprimer", "PDF / Print")}
               </button>
-              <button onClick={exportExecutiveWorkbook} className="inline-flex items-center gap-2 rounded-2xl border border-cyan-300/25 bg-cyan-400/10 px-4 py-3 text-sm font-semibold text-white hover:bg-cyan-400/20">
+              <button disabled={detailsLoading || Boolean(detailsError)} onClick={exportExecutiveWorkbook} className="disabled:opacity-50 disabled:cursor-wait inline-flex items-center gap-2 rounded-2xl border border-cyan-300/25 bg-cyan-400/10 px-4 py-3 text-sm font-semibold text-white hover:bg-cyan-400/20">
                 <FileSpreadsheet className="h-4 w-4" /> {L("Exporter pack Excel", "Export Excel pack")}
               </button>
               <Link to="/operations" className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.06] px-4 py-3 text-sm font-semibold text-white hover:border-cyan-300/25 hover:bg-white/[0.1]">
@@ -511,28 +516,9 @@ export function ReportsPage() {
 
       <div className="ep-report-grid">
         <SectionCard visible={reportView==="summary"} title={L("Compte de résultat simplifié", "Simplified income statement")} subtitle={L("Revenu, dépenses et résultat mensuel sur la période courante.", "Revenue, expenses and monthly results for the current period.")}>
-          <div className="h-80">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={expenseOverview.monthlyPerformance}>
-                <defs>
-                  <linearGradient id="revenueGlow" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#22d3ee" stopOpacity={0.45} />
-                    <stop offset="95%" stopColor="#22d3ee" stopOpacity={0} />
-                  </linearGradient>
-                  <linearGradient id="profitGlow" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#10b981" stopOpacity={0.45} />
-                    <stop offset="95%" stopColor="#10b981" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid stroke="rgba(148,163,184,0.16)" vertical={false} />
-                <XAxis dataKey="period" stroke="#94a3b8" />
-                <YAxis stroke="#94a3b8" />
-                <Tooltip contentStyle={{ background: "#020617", border: "1px solid rgba(148,163,184,0.18)", borderRadius: 16 }} />
-                <Area type="monotone" dataKey="revenue" stroke="#22d3ee" fill="url(#revenueGlow)" strokeWidth={3} />
-                <Area type="monotone" dataKey="profitLoss" stroke="#10b981" fill="url(#profitGlow)" strokeWidth={3} />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
+          <Suspense fallback={<div className="h-72 animate-pulse rounded-2xl bg-white/5" role="status">{L("Chargement du graphique…", "Loading chart…")}</div>}>
+            <ReportChart kind="monthly" data={expenseOverview.monthlyPerformance} />
+          </Suspense>
         </SectionCard>
 
         <SectionCard visible={reportView==="budgets"} title={L("Position budgétaire", "Budget position")} subtitle={L("Alertes et taux de consommation à surveiller maintenant.", "Alerts and consumption rates to monitor now.")}>
@@ -560,20 +546,12 @@ export function ReportsPage() {
 
       <div className="ep-report-grid">
         <SectionCard visible={reportView==="summary"} title={L("Dépenses par département", "Expenses by department")} subtitle={L("Lecture immédiate des postes qui consomment le plus.", "Immediate view of the highest spending items.")}>
-          <div className="h-80">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={filteredDepartmentSpending} layout="vertical" margin={{ left: 24 }}>
-                <CartesianGrid stroke="rgba(148,163,184,0.16)" horizontal={false} />
-                <XAxis type="number" stroke="#94a3b8" />
-                <YAxis type="category" dataKey="department" stroke="#94a3b8" width={120} />
-                <Tooltip contentStyle={{ background: "#020617", border: "1px solid rgba(148,163,184,0.18)", borderRadius: 16 }} />
-                <Bar dataKey="total" radius={[0, 14, 14, 0]} fill="#38bdf8" />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+          <Suspense fallback={<div className="h-72 animate-pulse rounded-2xl bg-white/5" role="status">{L("Chargement du graphique…", "Loading chart…")}</div>}>
+            <ReportChart kind="departments" data={filteredDepartmentSpending} />
+          </Suspense>
         </SectionCard>
 
-        <SectionCard visible={reportView==="ledger"} title={L("Synthèse comptable et trésorerie", "Accounting and cash summary")} subtitle={L("Volumes visibles avant de descendre dans les journaux détaillés.", "Visible totals before reviewing detailed journals.")}>
+        <SectionCard visible={reportView==="ledger" && !detailsLoading && !detailsError} title={L("Synthèse comptable et trésorerie", "Accounting and cash summary")} subtitle={L("Volumes visibles avant de descendre dans les journaux détaillés.", "Visible totals before reviewing detailed journals.")}>
           <div className="grid gap-4 md:grid-cols-2">
             <div className="rounded-2xl border border-white/10 bg-slate-950/40 p-4">
               <p className="text-xs uppercase tracking-[0.14em] text-ink-dim">{L("Écritures comptables", "Accounting entries")}</p>

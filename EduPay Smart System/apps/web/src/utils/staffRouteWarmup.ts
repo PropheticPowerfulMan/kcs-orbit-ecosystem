@@ -27,7 +27,9 @@ const staffRouteLoaders: Partial<Record<string, () => Promise<unknown>>> = {
 
 export function warmStaffRoute(path: string) {
   const loader = staffRouteLoaders[path];
-  if(loader) void rememberWarmup("data:"+path,()=>warmRouteData(path));
+  // The API cache is session scoped and expires; do not memoize report data forever.
+  if(path === "/reports") void warmRouteData(path).catch(() => {});
+  else if(loader) void rememberWarmup("data:"+path,()=>warmRouteData(path));
   return loader ? rememberWarmup(path, async () => { await loader(); }) : Promise.resolve();
 }
 
@@ -41,6 +43,10 @@ export async function warmAllStaffRoutes() {
  }
 }
 export async function warmRouteData(path:string){
+  if(path === "/reports"){
+    await Promise.all([api("/api/finance/overview"), api("/api/expenses/overview")]);
+    return;
+  }
  if(path==="/students"){
   await Promise.allSettled([api("/api/shared-directory"),api("/api/classes")]);
   return;
