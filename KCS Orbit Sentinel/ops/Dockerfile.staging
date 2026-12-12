@@ -1,0 +1,6 @@
+FROM kcs/asset-sentinel-tools:20261212
+USER root
+RUN apk add --no-cache ttf-dejavu
+COPY backend/prisma /app/backend/prisma
+RUN DATABASE_URL=postgresql://build:unused@127.0.0.1:5432/asset_build npx prisma generate && DATABASE_URL=postgresql://build:unused@127.0.0.1:5432/asset_build npx prisma migrate diff --from-empty --to-schema-datamodel prisma/schema.prisma --script > /tmp/initial.sql
+CMD ["node","src/server.mjs"]

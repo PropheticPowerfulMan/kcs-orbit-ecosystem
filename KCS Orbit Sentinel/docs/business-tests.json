@@ -1,0 +1,127 @@
+{
+  "executedAt": "2026-12-12T12:14:39.295Z",
+  "results": [
+    {
+      "name": "Create independent categories, departments and hierarchical locations",
+      "pass": true
+    },
+    {
+      "name": "Asset stable code and opaque revocable identifier",
+      "pass": true
+    },
+    {
+      "name": "Duplicate normalized serial rejected transactionally",
+      "pass": true
+    },
+    {
+      "name": "Retry of identical operation returns same asset exactly once",
+      "pass": true
+    },
+    {
+      "name": "Concurrent identical requests create exactly one asset",
+      "pass": true
+    },
+    {
+      "name": "Revoked permission cannot recover privileged cached operation data",
+      "pass": true
+    },
+    {
+      "name": "Stale record revision cannot overwrite current changes",
+      "pass": true
+    },
+    {
+      "name": "Mixed global read and scoped write grants cannot edit another department",
+      "pass": true
+    },
+    {
+      "name": "Scoped finance cannot reveal another department acquisition cost",
+      "pass": true
+    },
+    {
+      "name": "Assignment requires independent approval",
+      "pass": true
+    },
+    {
+      "name": "Handover and recipient acceptance establish real custody",
+      "pass": true
+    },
+    {
+      "name": "Assigned asset cannot receive approval for a conflicting loan",
+      "pass": true
+    },
+    {
+      "name": "Recipient cannot approve or receive another person assignment",
+      "pass": true
+    },
+    {
+      "name": "Return and verification release custody with recorded condition",
+      "pass": true
+    },
+    {
+      "name": "Gate approval is single-use and requires physical identity attestations",
+      "pass": true
+    },
+    {
+      "name": "Gate return clears campus flag and records condition",
+      "pass": true
+    },
+    {
+      "name": "Inventory snapshot, observation and independent reconciliation",
+      "pass": true
+    },
+    {
+      "name": "Stock arithmetic remains exact and never negative",
+      "pass": true
+    },
+    {
+      "name": "Global IT read cannot expand a department head stock write scope",
+      "pass": true
+    },
+    {
+      "name": "Global asset management cannot expand a scoped audit role",
+      "pass": true
+    },
+    {
+      "name": "Approved depreciation uses exact currency and residual bounds",
+      "pass": true
+    },
+    {
+      "name": "CSV quoted fields and French separator preserve values",
+      "pass": true
+    },
+    {
+      "name": "Encrypted server sessions cannot be decrypted under another key",
+      "pass": true
+    },
+    {
+      "name": "Append-only runtime database denies audit alteration",
+      "pass": true
+    },
+    {
+      "name": "Scoped managers and IT cannot enumerate or read another import preview",
+      "pass": true
+    },
+    {
+      "name": "Executive financial snapshots enforce current financial scope and reject legacy metadata",
+      "pass": true
+    },
+    {
+      "name": "Device register includes laptops by category rather than tablet-name matching",
+      "pass": true
+    },
+    {
+      "name": "Upload buffer concurrency is bounded and released after a response closes",
+      "pass": true
+    },
+    {
+      "name": "Every successful operation preserves a valid audit hash chain",
+      "pass": true
+    },
+    {
+      "name": "Official PDF/XLSX/CSV use immutable snapshot and real verification",
+      "pass": true
+    }
+  ],
+  "passed": 30,
+  "failed": 0
+}

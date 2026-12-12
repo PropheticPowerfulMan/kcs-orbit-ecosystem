@@ -1,3 +1,4 @@
+import {assetSentinelRouter} from './routes/asset-sentinel.routes.js'
 import {websiteImagesRouter} from './services/websiteImages.js'
 import {privateSyllabusUploadStatus} from './utils/privateSyllabusUpload.js'
 import {processClassroomWebhook,authorizeMedia} from './services/remoteLearning.service.js'
@@ -98,6 +99,7 @@ app.get('/health', (_req, res) => {
 
 app.use('/api/auth', authRateLimit(15 * 60 * 1000, 10))
 if(process.env.JURY_ENABLED==='true')app.use('/api/jury',juryRouter)
+if(process.env.ASSET_SENTINEL_ENABLED==='true')app.use('/api/asset-sentinel',assetSentinelRouter)
 app.use('/api', router)
 app.use(notFoundHandler)
 app.use(errorHandler)

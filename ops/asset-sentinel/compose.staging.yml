@@ -1,0 +1,76 @@
+name: kcs-asset-sentinel-staging
+services:
+  asset_db:
+    image: postgres:16-alpine
+    container_name: kcs-asset-db-staging
+    env_file: ${ASSET_PRIVATE_ROOT}/database.env
+    volumes: [asset_database:/var/lib/postgresql/data]
+    networks: [asset_internal]
+    mem_limit: 300m
+    restart: unless-stopped
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U asset_owner -d asset_sentinel_staging']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+  asset_central:
+    image: kcs/orbit-api:b173b87e3d7003d2422785dcb21985c86e0fe692
+    container_name: kcs-asset-central-read-staging
+    env_file: ${ASSET_PRIVATE_ROOT}/central-read.env
+    command: [node, central-read-adapter.cjs]
+    volumes:
+      - ${ASSET_SOURCE_ROOT}/../ops/asset-sentinel/central-read-adapter.cjs:/app/central-read-adapter.cjs:ro
+    networks: [asset_internal, nexus_staging]
+    mem_limit: 200m
+    read_only: true
+    restart: unless-stopped
+  asset_identity:
+    image: kcs/asset-nexus-identity-staging:20261212
+    container_name: kcs-asset-identity-staging
+    env_file: ${ASSET_PRIVATE_ROOT}/nexus-identity.env
+    command: [node, -e, 'Promise.all([import("./dist/app.js"),import("./dist/config/prisma.js"),import("./dist/config/runtimeStatus.js")]).then(async ([a,p,r])=>{await p.prisma.$$connect();r.setDatabaseReady(true);a.app.listen(5000,"0.0.0.0",()=>console.log("Asset identity staging adapter ready"))})']
+    networks: [asset_internal, nexus_staging, staging_egress]
+    volumes: [identity_uploads:/app/uploads]
+    mem_limit: 550m
+    restart: unless-stopped
+  asset_web:
+    image: kcs/asset-sentinel-staging:20261212
+    container_name: kcs-asset-web-staging
+    env_file: ${ASSET_PRIVATE_ROOT}/runtime.env
+    user: '1000:1000'
+    read_only: true
+    tmpfs: ['/tmp:rw,noexec,nosuid,size=64m']
+    volumes:
+      - ${ASSET_SOURCE_ROOT}/backend/src:/app/backend/src:ro
+      - ${ASSET_SOURCE_ROOT}/backend/assets:/app/backend/assets:ro
+      - ${ASSET_SOURCE_ROOT}/shared:/app/shared:ro
+      - ${ASSET_SOURCE_ROOT}/documents:/app/documents:ro
+      - ${ASSET_SOURCE_ROOT}/frontend/dist:/app/frontend/dist:ro
+      - asset_uploads:/data/uploads
+    networks: [asset_internal]
+    mem_limit: 400m
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: [CMD, node, -e, 'fetch("http://127.0.0.1:4605/health").then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))']
+      interval: 15s
+      timeout: 5s
+      retries: 5
+networks:
+  asset_internal:
+    name: kcs-asset-sentinel-staging-internal
+    internal: true
+  nexus_staging:
+    external: true
+    name: kcs-orbit-staging_staging_internal
+  staging_egress:
+    external: true
+    name: kcs-orbit-staging_staging_egress
+volumes:
+  asset_database:
+    name: kcs_asset_sentinel_staging_database
+  asset_uploads:
+    name: kcs_asset_sentinel_staging_uploads
+  identity_uploads:
+    name: kcs_asset_identity_staging_uploads

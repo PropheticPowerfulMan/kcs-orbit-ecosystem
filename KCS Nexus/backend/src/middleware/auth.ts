@@ -37,6 +37,12 @@ export const authenticate = async (req: AuthenticatedRequest, _res: Response, ne
       if(req.method!=='POST'||path!=='/api/academy/launch'||(payload as any).application!=='KCS_ACADEMY')throw new ApiError(403,'This application session cannot access Nexus.')
       await assertApplicationToken(token,'KCS_ACADEMY')
     }
+    const assetScope=payload as AuthPayload&{sessionScope?:string;aud?:string;assetWorkspace?:string}
+    if(assetScope.sessionScope==='asset-sentinel'){
+      const pathname=new URL(req.originalUrl,'http://nexus.internal').pathname
+      if(assetScope.aud!=='KCS_ASSET_SENTINEL'||req.method!=='GET'||!['/api/asset-sentinel/identity','/api/asset-sentinel/calendar'].includes(pathname))throw new ApiError(403,'This asset session is restricted to identity and calendar verification.')
+      if(req.get('X-Nexus-Workspace')&&req.get('X-Nexus-Workspace')!==assetScope.assetWorkspace)throw new ApiError(403,'This delegated workspace cannot be elevated.')
+    }
     const account=await assertAccountAccess(payload.sub)
     const mediaOnly=isMediaAccount(account)
     if(mediaOnly&&!mediaRequestAllowed(req.method,req.originalUrl,payload.sub))return next(new ApiError(403,'This Media account can only manage the school website and its own settings. / Ce compte Media est limité au site web de l’école et à ses propres paramètres.'))

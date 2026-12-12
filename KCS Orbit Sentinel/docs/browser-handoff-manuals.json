@@ -1,0 +1,24 @@
+{
+  "results": [
+    {
+      "name": "Fresh browser Nexus launch initializes device and opens the correct asset workspace",
+      "pass": true
+    },
+    {
+      "name": "Same-device interrupted launch can recover without a duplicate session",
+      "pass": true
+    },
+    {
+      "name": "Consumed ticket is rejected on a different device",
+      "pass": true
+    },
+    {
+      "name": "Full-screen English illustrated guide renders all 7 pages",
+      "pass": true
+    },
+    {
+      "name": "Full-screen French illustrated guide renders all 7 pages",
+      "pass": true
+    }
+  ]
+}
