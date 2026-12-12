@@ -16,9 +16,9 @@ const sampleReceipt: ReceiptVerificationInput = {
 
 describe("buildReceiptVerificationUrl", () => {
   it("construit un lien stable sur l'origine locale sans reutiliser la route courante", () => {
-    const url = buildReceiptVerificationUrl(sampleReceipt, { origin: "http://localhost:5174" });
+    const url = buildReceiptVerificationUrl(sampleReceipt, { origin: "http://localhost:5174" }, "");
 
-    expect(url).toMatch(/^http:\/\/localhost:5174\/EduPay-Smart-System\/#\/receipt\/verify\?tx=TX-1001&c=EDP-22FB-4D92&d=/);
+    expect(url).toMatch(/^http:\/\/localhost:5174\/#\/receipt\/verify\?tx=TX-1001&c=EDP-22FB-4D92&d=/);
   });
 
   it("conserve une base deployee absolue quand elle est configuree", () => {
@@ -44,9 +44,9 @@ describe("buildReceiptVerificationUrl", () => {
 
 describe("buildReceiptVerificationQrUrl", () => {
   it("genere un QR court avec la transaction et le code de verification", () => {
-    const url = buildReceiptVerificationQrUrl(sampleReceipt, { origin: "http://localhost:5174" });
+    const url = buildReceiptVerificationQrUrl(sampleReceipt, { origin: "http://localhost:5174" }, "");
 
-    expect(url).toBe("http://localhost:5174/EduPay-Smart-System/#/receipt/verify?tx=TX-1001&c=EDP-22FB-4D92");
+    expect(url).toBe("http://localhost:5174/#/receipt/verify?tx=TX-1001&c=EDP-22FB-4D92");
     expect(url).not.toContain("&d=");
   });
 
@@ -57,6 +57,6 @@ describe("buildReceiptVerificationQrUrl", () => {
       "https://edupay-web.onrender.com/EduPay-Smart-System/"
     );
 
-    expect(url).toBe("http://localhost:5174/EduPay-Smart-System/#/receipt/verify?tx=TX-1001&c=EDP-22FB-4D92");
+    expect(url).toBe("http://localhost:5174/#/receipt/verify?tx=TX-1001&c=EDP-22FB-4D92");
   });
 });

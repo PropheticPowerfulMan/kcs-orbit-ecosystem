@@ -9,7 +9,8 @@ import { VitePWA } from "vite-plugin-pwa";
 
 const disablePwa =
   (process.env.VITE_DISABLE_PWA ?? "").trim().toLowerCase() === "true";
-const appBasePath = process.env.VITE_BASE_PATH || "/EduPay-Smart-System/";
+// The school domain is hosted at /. Only the explicit Pages build uses the legacy prefix.
+const appBasePath = process.env.VITE_BASE_PATH || (process.env.GITHUB_PAGES === "true" ? "/EduPay-Smart-System/" : "/");
 
 const appRoot=fileURLToPath(new URL(".",import.meta.url));
 const hash=createHash("sha256");
