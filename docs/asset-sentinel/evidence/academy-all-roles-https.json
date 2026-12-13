@@ -1,0 +1,197 @@
+{
+  "passed": 24,
+  "results": [
+    {
+      "workspace": "teacher",
+      "variant": "automatic-email",
+      "session": 200,
+      "context": 200,
+      "library": 200,
+      "manager": false
+    },
+    {
+      "workspace": "teacher",
+      "variant": "selected-code",
+      "session": 200,
+      "context": 200,
+      "library": 200,
+      "manager": false
+    },
+    {
+      "workspace": "student",
+      "variant": "automatic-email",
+      "session": 200,
+      "context": 200,
+      "library": 200,
+      "manager": false
+    },
+    {
+      "workspace": "student",
+      "variant": "selected-code",
+      "session": 200,
+      "context": 200,
+      "library": 200,
+      "manager": false
+    },
+    {
+      "workspace": "teacher",
+      "variant": "automatic-email",
+      "session": 200,
+      "context": 200,
+      "library": 200,
+      "manager": false
+    },
+    {
+      "workspace": "principal",
+      "variant": "selected-code",
+      "session": 200,
+      "context": 200,
+      "library": 200,
+      "manager": true
+    },
+    {
+      "workspace": "teacher",
+      "variant": "automatic-email",
+      "session": 200,
+      "context": 200,
+      "library": 200,
+      "manager": false
+    },
+    {
+      "workspace": "senior",
+      "variant": "selected-code",
+      "session": 200,
+      "context": 200,
+      "library": 200,
+      "manager": true
+    },
+    {
+      "workspace": "principal",
+      "variant": "automatic-email",
+      "session": 200,
+      "context": 200,
+      "library": 200,
+      "manager": true
+    },
+    {
+      "workspace": "principal",
+      "variant": "selected-code",
+      "session": 200,
+      "context": 200,
+      "library": 200,
+      "manager": true
+    },
+    {
+      "workspace": "senior",
+      "variant": "automatic-email",
+      "session": 200,
+      "context": 200,
+      "library": 200,
+      "manager": true
+    },
+    {
+      "workspace": "senior",
+      "variant": "selected-code",
+      "session": 200,
+      "context": 200,
+      "library": 200,
+      "manager": true
+    },
+    {
+      "workspace": "parent",
+      "variant": "automatic-email",
+      "session": 200,
+      "context": 200,
+      "library": 200,
+      "manager": false
+    },
+    {
+      "workspace": "parent",
+      "variant": "selected-code",
+      "session": 200,
+      "context": 200,
+      "library": 200,
+      "manager": false
+    },
+    {
+      "workspace": "staff",
+      "variant": "automatic-email",
+      "session": 200,
+      "context": 200,
+      "library": 200,
+      "manager": false
+    },
+    {
+      "workspace": "staff",
+      "variant": "selected-code",
+      "session": 200,
+      "context": 200,
+      "library": 200,
+      "manager": false
+    },
+    {
+      "workspace": "media",
+      "variant": "automatic-email",
+      "session": 200,
+      "context": 200,
+      "library": 200,
+      "manager": false
+    },
+    {
+      "workspace": "media",
+      "variant": "selected-code",
+      "session": 200,
+      "context": 200,
+      "library": 200,
+      "manager": false
+    },
+    {
+      "workspace": "student",
+      "variant": "automatic-email",
+      "session": 200,
+      "context": 200,
+      "library": 200,
+      "manager": false
+    },
+    {
+      "workspace": "student",
+      "variant": "selected-code",
+      "session": 200,
+      "context": 200,
+      "library": 200,
+      "manager": false
+    },
+    {
+      "workspace": "teacher",
+      "variant": "automatic-email",
+      "session": 200,
+      "context": 200,
+      "library": 200,
+      "manager": false
+    },
+    {
+      "workspace": "discipline",
+      "variant": "selected-code",
+      "session": 200,
+      "context": 200,
+      "library": 200,
+      "manager": false
+    },
+    {
+      "workspace": "teacher",
+      "variant": "automatic-email",
+      "session": 200,
+      "context": 200,
+      "library": 200,
+      "manager": false
+    },
+    {
+      "workspace": "staff",
+      "variant": "selected-code",
+      "session": 200,
+      "context": 200,
+      "library": 200,
+      "manager": false
+    }
+  ]
+}

@@ -1,0 +1,95 @@
+TAP version 13
+# Subtest: every active institutional base role has a library workspace
+ok 1 - every active institutional base role has a library workspace
+  ---
+  duration_ms: 4.255354
+  ...
+# Subtest: Media is a reader and never elevated by a role hint
+ok 2 - Media is a reader and never elevated by a role hint
+  ---
+  duration_ms: 0.350712
+  ...
+# Subtest: teaching stays default while verified leadership can be selected
+ok 3 - teaching stays default while verified leadership can be selected
+  ---
+  duration_ms: 0.505475
+  ...
+# Subtest: Parent and staff cannot request management
+ok 4 - Parent and staff cannot request management
+  ---
+  duration_ms: 0.551589
+  ...
+# Subtest: Root and unknown identities remain distinct
+ok 5 - Root and unknown identities remain distinct
+  ---
+  duration_ms: 0.445666
+  ...
+# Subtest: a teacher with an existing Staff workspace may use its library reader view
+ok 6 - a teacher with an existing Staff workspace may use its library reader view
+  ---
+  duration_ms: 0.486977
+  ...
+# Subtest: STUDENT stays in own workspace
+ok 7 - STUDENT stays in own workspace
+  ---
+  duration_ms: 3.884077
+  ...
+# Subtest: PARENT stays in own workspace
+ok 8 - PARENT stays in own workspace
+  ---
+  duration_ms: 0.357687
+  ...
+# Subtest: teacher cannot promote self
+ok 9 - teacher cannot promote self
+  ---
+  duration_ms: 0.589423
+  ...
+# Subtest: current additional workspace grant is required
+ok 10 - current additional workspace grant is required
+  ---
+  duration_ms: 0.729451
+  ...
+# Subtest: root identity and media restrictions remain enforced
+ok 11 - root identity and media restrictions remain enforced
+  ---
+  duration_ms: 2.461671
+  ...
+# Subtest: the restricted website capability is explicit and independent of an ordinary staff title
+ok 12 - the restricted website capability is explicit and independent of an ordinary staff title
+  ---
+  duration_ms: 4.096341
+  ...
+# Subtest: Media can publish website news, images, videos and broadcasts
+ok 13 - Media can publish website news, images, videos and broadcasts
+  ---
+  duration_ms: 1.443959
+  ...
+# Subtest: Media cannot reach academic, financial, registry, messaging or official-signature administration
+ok 14 - Media cannot reach academic, financial, registry, messaging or official-signature administration
+  ---
+  duration_ms: 1.718844
+  ...
+# Subtest: personal settings and private photos remain tied to the signed-in identity
+ok 15 - personal settings and private photos remain tied to the signed-in identity
+  ---
+  duration_ms: 2.522089
+  ...
+# Subtest: a namespace prefix and parent-directory traversal cannot bypass the restriction
+ok 16 - a namespace prefix and parent-directory traversal cannot bypass the restriction
+  ---
+  duration_ms: 0.7208
+  ...
+# Subtest: Media co-manages only the exact website page catalog and preserves method restrictions
+ok 17 - Media co-manages only the exact website page catalog and preserves method restrictions
+  ---
+  duration_ms: 0.70141
+  ...
+1..17
+# tests 17
+# suites 0
+# pass 17
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 284.659457

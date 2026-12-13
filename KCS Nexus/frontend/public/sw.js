@@ -1,6 +1,6 @@
-const CACHE_NAME = 'kcs-nexus-shell-isolated-required-updates-20261213-assets-v54'
+const CACHE_NAME = 'kcs-nexus-shell-isolated-required-updates-20261213-assets-v55'
 const isSibling=(pathname)=>SIBLING_APP_PREFIXES.some(prefix=>pathname===prefix.slice(0,-1)||pathname.startsWith(prefix));
-const SIBLING_APP_PREFIXES = ['/asset-sentinel/', '/jury/', '/kitchen/', '/sentinel/', '/academy/', '/eduplanner/', '/lesson-plan/', '/edupay/', '/savanex/']
+const SIBLING_APP_PREFIXES = ['/kcs_orbit_sentinel/', '/asset-sentinel/', '/jury/', '/kitchen/', '/sentinel/', '/academy/', '/eduplanner/', '/lesson-plan/', '/edupay/', '/savanex/']
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();

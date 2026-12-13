@@ -42,7 +42,7 @@ def chrome(c,title,n,total,lang):
     c.setFillColor(GOLD);c.setFont('Bold',9);c.drawString(87,H-29,'KINSHASA CHRISTIAN SCHOOL')
     c.setFillColor(white);c.setFont('Body',8);c.drawString(87,H-46,'KCS ORBIT SENTINEL | ASSET MANAGEMENT')
     c.setStrokeColor(GOLD);c.line(33,53,W-33,53)
-    c.setFillColor(MUTED);c.setFont('Body',7);c.drawString(33,39,'STAGING 0.1 | 12 DEC 2026 | '+title)
+    c.setFillColor(MUTED);c.setFont('Body',7);c.drawString(33,39,'PRODUCTION 0.3 | 13 DEC 2026 | '+title)
     c.drawRightString(W-33,39,str(n)+' / '+str(total)+' | '+lang.upper())
     c.setFont('Body',6.6);c.drawString(33,27,'kinshasachristianschool.org | Protect. Track. Preserve.')
 
@@ -60,25 +60,25 @@ def cover(c,lang,kind,subtitle,total=1):
     y=text(c,subtitle,38,y,W-76,12,MUTED)
     image(c,'command-center-desktop-4k.png',38,y-12,W-76,280)
     y-=310
-    y=para(c,'Protect. Track. Preserve.',('A dedicated workspace for institutional property, responsibility and protection. Demonstration records are clearly labelled DEMO.' if lang=='en' else 'Un espace dédié au patrimoine, aux responsabilités et à la protection institutionnelle. Les données de démonstration portent clairement la mention DEMO.'),y)
-    text(c,('Review edition - not authorised for production. This asset application does not replace Sentinel attendance.' if lang=='en' else 'Édition de revue - mise en production non autorisée. Cette application patrimoniale ne remplace pas Sentinel Présences.'),38,y,W-76,10,INK,True)
+    y=para(c,'Protect. Track. Preserve.',('A dedicated production workspace for institutional property, responsibility and protection. Every recorded operation follows the school-authorised scope.' if lang=='en' else 'Un espace de production dédié au patrimoine, aux responsabilités et à la protection institutionnelle. Chaque opération respecte le périmètre autorisé par l’école.'),y)
+    text(c,('Official operational guide. Open kinshasachristianschool.org/kcs_orbit_sentinel/ or use KCS Assets in Nexus. Attendance Sentinel remains a separate application.' if lang=='en' else 'Guide opérationnel officiel. Ouvrez kinshasachristianschool.org/kcs_orbit_sentinel/ ou KCS Assets dans Nexus. Sentinel Présences reste une application distincte.'),38,y,W-76,10,INK,True)
 
 CONTENT={
 'en':{
 'manual':'User guide', 'plan':'Deployment and integration plan','presentation':'Application presentation',
-'intro':'Illustrated operational guide | English | Staging review edition',
+'intro':'Illustrated operational guide | English | Production edition',
 'pages':[
 ('01 | ACCESS & RESPONSIBILITY','One identity, precise responsibilities','command-center-light-4k.png',[
-('Sign in','Open the staging URL and use the supplied staging review account. No separate password table exists in this application. Before production, the Nexus launch button and official Orbit registration must be completed.'),
-('Read the Command Center','Counts and indicators are computed from accessible database records. DEMO labels distinguish test assets from the school inventory. Filters and permissions affect what each person sees.'),
+('Sign in','Open KCS Assets from your Nexus dashboard, or the official /kcs_orbit_sentinel/ address. Sign in with your existing institutional credentials. The selected Nexus workspace and current asset grants determine your access; no separate school password is created.'),
+('Read the Command Center','Counts and indicators are computed from accessible production records. A zero means no accessible recorded item, not a missing demonstration dataset. Check the active filters and scope before interpreting totals. Never treat an empty register as proof that the school owns no assets.'),
 ('Who may act?','SuperAdmin controls grants and policy. School Management supervises. Asset Managers manage property; IT, finance, security, procurement, maintenance and inventory auditors receive specific powers. Department grants restrict scope. Custodians consult their own responsibility.')]),
 ('02 | REGISTERS & PASSPORTS','A traceable record for every asset','passport-desktop-4k.png',[
 ('Create and identify','In Physical assets or Intangible assets, create a record with its category, department, location and appropriate identifiers. A stable institutional code and a revocable QR label identify the asset; the QR does not itself prove possession.'),
 ('Review the passport','Open a record to consult its recorded location, condition, custody, evidence and events. Financial fields require financial permission. A revision check prevents an older edit from overwriting a newer decision.'),
-('Correct without erasing history','Use a recorded reason for corrections. Transfers and custody changes use their dedicated workflows. Disposal archives the lifecycle history. Identifier correction and label revocation are controlled server procedures; the dedicated correction interface is still a preproduction item.')]),
+('Correct without erasing history','Use a recorded reason for corrections. Transfers and custody changes use their dedicated workflows. Disposal archives the lifecycle history. Identifier correction and label revocation are controlled server procedures; the dedicated correction interface remains a planned enhancement.')]),
 ('03 | MOVEMENTS & PROTECTION','Separate request, approval and verification','gate-desktop-4k.png',[
 ('Assignment and transfer','Create a request, select the assets and recipient, and record the reason. A second authorised person approves it. Handover, receipt and acceptance establish custody; merely creating a request does not move an asset.'),
-('Loan and return','State the validity period and expected return. Checkout, return and condition verification are distinct actions. A conflicting active loan is blocked. This review build reserves conservatively; advanced non-overlapping reservations and extensions remain to be implemented.'),
+('Loan and return','State the validity period and expected return. Checkout, return and condition verification are distinct actions. A conflicting active loan is blocked. The current version reserves conservatively; advanced reservation calendars and extensions remain planned enhancements.'),
 ('Security gate','An approved pass is time limited and single use. Security checks the transporter and physical assets before recording exit. Return is recorded with condition. There is no offline exit authorisation and no claim that a QR alone prevents theft.')]),
 ('04 | FIELD OPERATIONS','Verify the expected, record the observed','inventory-desktop-4k.png',[
 ('Inventory campaign','Create a campaign for the authorised scope. The system freezes the expected list. Scan the label, record the actual location and condition, then submit the observation. An independent authorised person closes and reconciles the campaign.'),
@@ -87,22 +87,22 @@ CONTENT={
 ('05 | DOCUMENTS & GOVERNANCE','Evidence that can be reviewed and verified','reports-desktop-4k.png',[
 ('Prepare and read','Reports & documents produces authorised snapshots. Open a PDF in the full-screen reader, print it or download PDF, XLSX or CSV where available. Passport and inventory reports start from the relevant record or campaign.'),
 ('Understand the QR','Official generated reports include the KCS logo, a centred watermark, page numbering, a reference and a footer QR. Public verification checks the saved snapshot fingerprint without exposing private asset details. This is not a qualified electronic signature.'),
-('Administration and audit','Only SuperAdmin manages grants and policy. Finance uses approved valuation policies. The runtime audit table is append-only and hash chained; the infrastructure owner remains a trust boundary. Notifications are local in staging; the Nexus relay, backups and production deployment require further validation.')])]},
+('Administration and audit','Only SuperAdmin manages grants and policy. Finance uses approved valuation policies. The runtime audit table is append-only and hash chained; the infrastructure owner remains a trust boundary. Confirmed production notifications use the Nexus relay. Encrypted daily backups and an isolated restoration have been verified. External backup storage is not configured yet.')])]},
 'fr':{
 'manual':'Manuel d’utilisation','plan':'Plan de déploiement et d’intégration','presentation':'Présentation de l’application',
-'intro':'Guide opérationnel illustré | Français | Édition de revue en staging',
+'intro':'Guide opérationnel illustré | Français | Édition de production',
 'pages':[
 ('01 | ACCÈS ET RESPONSABILITÉS','Une identité, des responsabilités précises','command-center-light-4k.png',[
-('Se connecter','Ouvrez l’URL de staging et utilisez le compte de revue fourni. L’application ne crée aucune table distincte de mots de passe. Le bouton de lancement Nexus et l’enregistrement officiel dans Orbit restent à finaliser avant la production.'),
-('Lire le centre de contrôle','Les indicateurs proviennent des enregistrements accessibles dans la base. La mention DEMO distingue les biens de test du patrimoine réel. Les filtres et les droits déterminent les informations visibles.'),
+('Se connecter','Ouvrez KCS Assets depuis votre dashboard Nexus ou l’adresse officielle /kcs_orbit_sentinel/. Utilisez vos identifiants institutionnels existants. L’espace Nexus choisi et vos habilitations patrimoniales déterminent l’accès ; aucun nouveau mot de passe scolaire n’est créé.'),
+('Lire le centre de contrôle','Les indicateurs proviennent des enregistrements de production accessibles. Un zéro signifie qu’aucun élément enregistré n’est visible dans ce périmètre. Vérifiez filtres et droits avant toute interprétation. Un registre vide ne prouve pas l’absence de biens dans l’école.'),
 ('Qui peut agir ?','Le SuperAdmin attribue les droits et définit les règles. La direction supervise. Les gestionnaires du patrimoine, l’IT, la finance, la sécurité, les achats, la maintenance et les auditeurs reçoivent des pouvoirs précis. Les droits départementaux limitent le périmètre. Chaque détenteur consulte sa responsabilité.')]),
 ('02 | REGISTRES ET PASSEPORTS','Un dossier traçable pour chaque bien','passport-desktop-4k.png',[
 ('Créer et identifier','Dans Patrimoine matériel ou immatériel, créez une fiche avec catégorie, département, emplacement et identifiants utiles. Un code institutionnel stable et une étiquette QR révocable identifient le bien. Le QR ne prouve pas, à lui seul, sa possession.'),
 ('Consulter le passeport','Ouvrez une fiche pour consulter emplacement enregistré, état, responsabilité, pièces et événements. Les données financières exigent un droit financier. Le contrôle de version empêche une ancienne modification d’écraser une décision récente.'),
-('Corriger sans effacer l’histoire','Motivez les corrections. Les transferts et changements de responsabilité suivent leurs circuits dédiés. La réforme conserve l’historique. La correction des identifiants et la révocation d’étiquettes sont contrôlées côté serveur ; leur interface dédiée reste à finaliser avant production.')]),
+('Corriger sans effacer l’histoire','Motivez les corrections. Les transferts et changements de responsabilité suivent leurs circuits dédiés. La réforme conserve l’historique. La correction des identifiants et la révocation d’étiquettes sont contrôlées côté serveur ; leur interface dédiée reste une amélioration prévue.')]),
 ('03 | MOUVEMENTS ET PROTECTION','Séparer demande, approbation et contrôle','gate-desktop-4k.png',[
 ('Attribution et transfert','Créez une demande, sélectionnez biens et destinataire, puis indiquez le motif. Une seconde personne habilitée approuve. Remise, réception et acceptation établissent la responsabilité ; créer une demande ne déplace pas automatiquement le bien.'),
-('Prêt et restitution','Précisez la période de validité et le retour prévu. Sortie du prêt, retour et contrôle d’état constituent des actions distinctes. Un prêt actif incompatible est bloqué. Cette version réserve de manière prudente ; réservations avancées et prolongations restent à développer.'),
+('Prêt et restitution','Précisez la période de validité et le retour prévu. Sortie du prêt, retour et contrôle d’état constituent des actions distinctes. Un prêt actif incompatible est bloqué. La version actuelle réserve de manière prudente ; calendriers avancés de réservation et prolongations restent des améliorations prévues.'),
 ('Contrôle des sorties','Le laissez-passer approuvé est limité dans le temps et à usage unique. La sécurité contrôle le transporteur et les biens avant de consigner la sortie. Le retour précise l’état. Aucune autorisation de sortie hors ligne n’est possible ; le QR seul ne garantit pas l’absence de vol.')]),
 ('04 | OPÉRATIONS DE TERRAIN','Comparer l’attendu et le constaté','inventory-desktop-4k.png',[
 ('Campagne d’inventaire','Créez une campagne dans votre périmètre. Le système fige les biens attendus. Scannez l’étiquette, indiquez emplacement et état constatés, puis soumettez. Une autre personne habilitée clôture et rapproche la campagne.'),
@@ -111,10 +111,12 @@ CONTENT={
 ('05 | DOCUMENTS ET GOUVERNANCE','Des preuves consultables et vérifiables','reports-desktop-4k.png',[
 ('Préparer et lire','Rapports et documents produit des situations figées autorisées. Ouvrez le PDF dans le lecteur plein écran, imprimez ou téléchargez PDF, XLSX ou CSV selon le rapport. Les rapports de passeport et d’inventaire partent de la fiche concernée.'),
 ('Comprendre le QR','Les rapports générés portent logo KCS, filigrane centré, pagination, référence et QR en pied de page. La vérification publique contrôle l’empreinte enregistrée sans exposer les biens privés. Elle ne constitue pas une signature électronique qualifiée.'),
-('Administration et audit','Seul le SuperAdmin gère habilitations et règles. La finance utilise des politiques de valorisation approuvées. L’audit du compte applicatif est non modifiable et chaîné par empreintes ; le propriétaire de l’infrastructure reste une frontière de confiance. Relais Nexus, sauvegardes et production exigent encore des validations.')])]}}
+('Administration et audit','Seul le SuperAdmin gère habilitations et règles. La finance utilise des politiques de valorisation approuvées. L’audit du compte applicatif est non modifiable et chaîné par empreintes ; le propriétaire de l’infrastructure reste une frontière de confiance. Les notifications de production confirmées utilisent le relais Nexus. Les sauvegardes quotidiennes chiffrées et une restauration isolée ont été vérifiées. Le stockage externe reste à configurer.')])]}}
+
+ROLE_GUIDANCE={'en': [('SuperAdmin and School Management', 'SuperAdmin assigns role grants and scopes in Administration. School Management supervises the authorised registers, reports and audit. An independent approver is still required for protected workflows.'), ('Asset management, IT and departments', 'Asset Managers maintain registers and workflows. IT rights apply to the authorised equipment categories. Department Heads work only within explicitly assigned departments. A broad consultation right does not grant unrelated write or finance rights.'), ('Finance, procurement and maintenance', 'Finance accesses approved valuation and financial fields. Procurement prepares acquisitions. Maintenance staff process permitted interventions. Each action remains limited by its role, scope and workflow status.'), ('Security and inventory auditors', 'Security verifies the person and physical items for approved gate passes. Inventory auditors record and reconcile observations within their scope. These tasks do not permit financial decisions or self-approval.'), ('Teachers, employees, students and custodians', 'Consult your own assigned property, requests and reports. Record an incident or an authorised request; accept or return property only when its workflow allows it. Do not approve your own request. Read-only auditors cannot change business records.'), ('Install, read and download', 'Use Install this application when the browser offers it, or its installation menu. KCS Assets has its own manifest and /kcs_orbit_sentinel/ scope, distinct from Nexus and Attendance Sentinel. User guide opens EN/FR PDFs in the full-screen reader and offers Download PDF. Reconnect online for sensitive actions.')], 'fr': [('SuperAdmin et direction', 'Le SuperAdmin attribue les habilitations et périmètres dans Administration. La direction supervise les registres, rapports et audits autorisés. Une seconde personne habilitée reste nécessaire pour les circuits protégés.'), ('Gestion du patrimoine, IT et départements', 'Le gestionnaire tient les registres et les circuits de responsabilité. Les droits IT portent sur les catégories d’équipement autorisées. Les chefs de département restent limités aux départements attribués. La consultation générale ne donne aucun droit d’écriture ou financier supplémentaire.'), ('Finance, achats et maintenance', 'La finance consulte les valorisations approuvées et les champs financiers. Les achats préparent les acquisitions. La maintenance traite les interventions autorisées. Chaque action reste limitée par le rôle, le périmètre et le statut du dossier.'), ('Sécurité et auditeurs d’inventaire', 'La sécurité contrôle la personne et les biens d’un laissez-passer approuvé. Les auditeurs consignent et rapprochent les observations dans leur périmètre. Ces missions ne permettent ni décision financière ni auto-approbation.'), ('Enseignants, employés, élèves et détenteurs', 'Consultez vos biens attribués, demandes et rapports. Signalez un incident ou faites une demande autorisée. Acceptez ou restituez un bien seulement à l’étape prévue. N’approuvez pas votre propre demande. Les auditeurs en lecture seule ne modifient pas les dossiers métier.'), ('Installer, lire et télécharger', 'Utilisez Installer cette application si le navigateur le propose, ou son menu d’installation. KCS Assets possède son manifeste et son périmètre /kcs_orbit_sentinel/, distincts de Nexus et Sentinel Présences. Le manuel ouvre les PDF FR/EN dans le lecteur plein écran et propose Télécharger le PDF. Reconnectez-vous pour les actions sensibles.')]}
 
 def manual(lang):
-    d=CONTENT[lang];total=7;c=canvas.Canvas(str(OUT/('user-guide-'+lang+'.pdf')),pagesize=(W,H));c.setTitle('KCS Orbit Sentinel - '+d['manual'])
+    d=CONTENT[lang];total=8;c=canvas.Canvas(str(OUT/('user-guide-'+lang+'.pdf')),pagesize=(W,H));c.setTitle('KCS Orbit Sentinel - '+d['manual'])
     cover(c,lang,d['manual'],d['intro'],total);c.showPage()
     for n,(kick,title,shot,sections) in enumerate(d['pages'],2):
         chrome(c,d['manual'],n,total,lang);y=heading(c,kick,title)
@@ -122,12 +124,15 @@ def manual(lang):
         for title,body in sections:y=para(c,title,body,y)
         c.showPage()
     chrome(c,d['manual'],7,total,lang);y=heading(c,'06 | MODULES',('Your workspace map' if lang=='en' else 'Repères de votre espace'))
-    y=text(c,('Only modules permitted by your active grants are shown. Screenshots show the English staging interface; the language control switches the application to French.' if lang=='en' else 'Seuls les modules autorisés sont affichés. Les captures illustrent l’interface anglaise du staging ; le sélecteur de langue permet de passer en français.'),38,y,W-76)
+    y=text(c,('Only modules permitted by your active grants are shown. Illustrations were captured in the validation environment; their sample values are not official inventory. Switch the application language with EN/FR. User guide is available to every authorised role.' if lang=='en' else 'Seuls les modules autorisés sont affichés. Les illustrations proviennent de l’environnement de validation ; leurs valeurs ne constituent pas l’inventaire officiel. Utilisez EN/FR pour la langue. Le manuel est disponible pour chaque rôle autorisé.'),38,y,W-76)
     modules=json.loads((SRC/'shared/modules.json').read_text())
     for i,m in enumerate(modules):
         col=i//13;row=i%13;x=38+col*267;yy=y-row*34
         c.setFillColor(white);c.roundRect(x,yy-28,251,29,4,fill=1,stroke=0)
         text(c,str(i+1).zfill(2)+'  '+html.escape(m[lang]),x+7,yy-5,237,8.1,NAVY,True)
+    c.showPage()
+    chrome(c,d['manual'],8,total,lang);y=heading(c,'07 | RESPONSIBILITIES' if lang=='en' else '07 | RESPONSABILITÉS','Your role and installed application' if lang=='en' else 'Votre rôle et votre application installée')
+    for title,body in ROLE_GUIDANCE[lang]:y=para(c,title,body,y)
     c.showPage();c.save()
 
 def plan(lang):
@@ -178,7 +183,7 @@ def plan(lang):
 def presentation(lang):
     d=CONTENT[lang];c=canvas.Canvas(str(OUT/('presentation-'+lang+'.pdf')),pagesize=(W,H));c.setTitle('KCS Orbit Sentinel - '+d['presentation']);cover(c,lang,d['presentation'],('Protect. Track. Preserve. | Demonstration 0.1' if lang=='en' else 'Protect. Track. Preserve. | Démonstration 0.1'));c.showPage();c.save()
 
-for lang in ['en','fr']:manual(lang);plan(lang);presentation(lang)
+for lang in ['en','fr']:manual(lang)
 # Produce legible previews of actual screenshots, without changing application content.
 for name in ['command-center-desktop-4k','command-center-light-4k','command-center-tablet']:
     im=Image.open(SHOTS/(name+'.png')).convert('RGB');im.thumbnail((1800,1400));im.save(SHOTS/(name+'-preview.jpg'),quality=92)

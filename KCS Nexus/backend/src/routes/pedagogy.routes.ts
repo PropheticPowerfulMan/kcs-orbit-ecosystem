@@ -35,7 +35,7 @@ pedagogyRouter.use(asyncHandler(async(req:AuthenticatedRequest,res,next)=>{
   const a=Buffer.from(req.header('x-api-key')||''),b=Buffer.from(env.ACADEMY_INTEGRATION_KEY||'')
   if(!b.length||a.length!==b.length||!timingSafeEqual(a,b))throw new ApiError(401,'PEDAGOGY_SESSION_REQUIRED')
   const native=await readNexusAcademySession(req.header('x-academy-session'));
-  if(native){res.locals.academyWorkspace=native.nexusWorkspace;req.user={sub:native.nexusUserId,role:'admin'};req.url=req.url.replace(/^\/academy/,'');return next()}
+  if(native){if(!['superadmin','principal','senior','teacher','student'].includes(native.nexusWorkspace)&&!(req.method==='GET'&&/^\/academy\/resources(?:\/[^/]+(?:\/file)?)?$/.test(req.path)))throw new ApiError(403,'ACADEMY_LIBRARY_READ_ONLY');res.locals.academyLibraryRequest=req.method==='GET'&&/^\/academy\/resources(?:\/[^/]+(?:\/file)?)?$/.test(req.path);res.locals.academyWorkspace=native.nexusWorkspace;req.user={sub:native.nexusUserId,role:'admin'};req.url=req.url.replace(/^\/academy/,'');return next()}
   const r=await fetch((env.KCS_ORBIT_API_URL||'').replace(/\/$/,'')+'/api/academy/sso/validate',{method:'POST',headers:{'content-type':'application/json','x-api-key':env.ACADEMY_INTEGRATION_KEY!},body:JSON.stringify({token:req.header('x-academy-session')}),signal:AbortSignal.timeout(8000)})
   const identity=await r.json().catch(()=>null) as any
   if(!r.ok||identity?.organizationId!==env.KCS_ORBIT_ORGANIZATION_ID||!(identity.sourceIdentityId||identity.orbitId))throw new ApiError(401,'PEDAGOGY_SESSION_REQUIRED')
@@ -48,7 +48,7 @@ pedagogyRouter.use(asyncHandler(async(req:AuthenticatedRequest,res,next)=>{
 pedagogyRouter.use(asyncHandler(async(req:AuthenticatedRequest,res,next)=>{
  const a=await assertAccountAccess(req.user!.sub)
  const u=req.user!.sub==='configured-superadmin'?{id:req.user!.sub,role:'ADMIN',permissions:[] as string[],teacherProfile:null}:await prisma.user.findUnique({where:{id:req.user!.sub},include:{teacherProfile:true}})
- if(!u||u.permissions.includes('nexus:media-only'))throw new ApiError(403,'PEDAGOGY_ACCESS_REQUIRED')
+ if(!u||u.permissions.includes('nexus:media-only')&&!res.locals.academyLibraryRequest)throw new ApiError(403,'PEDAGOGY_ACCESS_REQUIRED')
  const workspace=academicWorkspaceFor(u,req.user!.sub==='configured-superadmin'||Boolean('email'in u&&process.env.SUPERADMIN_EMAIL&&String(u.email).toLowerCase()===process.env.SUPERADMIN_EMAIL.trim().toLowerCase()));
  res.locals.actor=u;res.locals.superAdmin=workspace==='superadmin';res.locals.manager=Boolean(workspace&&['superadmin','principal','senior'].includes(workspace)&&(!res.locals.academyWorkspace||['superadmin','principal','senior'].includes(res.locals.academyWorkspace)));res.set('Cache-Control','private, no-store');next()
 }))

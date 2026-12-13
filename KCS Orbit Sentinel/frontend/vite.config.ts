@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 const base=process.env.ASSET_WEB_BASE||'/assets/';
 const version=process.env.VITE_ASSET_VERSION||'0.1.0-staging-20261212';
-if(!/^\/[a-z0-9/-]*\/$/.test(base)||!/^[-a-zA-Z0-9._]+$/.test(version))throw Error('Invalid asset release base or version');
+if(!/^\/[a-z0-9_/-]*\/$/.test(base)||!/^[-a-zA-Z0-9._]+$/.test(version))throw Error('Invalid asset release base or version');
 export default defineConfig({
  base,plugins:[react(),{name:'asset-pwa-release',writeBundle(options){
   const out=options.dir||'dist',manifest=JSON.parse(fs.readFileSync(path.join(out,'manifest.webmanifest'),'utf8'));

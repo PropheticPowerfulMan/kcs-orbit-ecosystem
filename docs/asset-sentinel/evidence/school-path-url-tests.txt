@@ -1,0 +1,40 @@
+TAP version 13
+# Subtest: Assets launches at the approved school path
+ok 1 - Assets launches at the approved school path
+  ---
+  duration_ms: 7.74246
+  type: 'test'
+  ...
+# Subtest: Previously issued Assets links remain compatible during migration
+ok 2 - Previously issued Assets links remain compatible during migration
+  ---
+  duration_ms: 0.91501
+  type: 'test'
+  ...
+# Subtest: Assets rejects untrusted origins, credentials and unrelated school paths
+ok 3 - Assets rejects untrusted origins, credentials and unrelated school paths
+  ---
+  duration_ms: 2.245145
+  type: 'test'
+  ...
+# Subtest: Assets PWA paths never enter the Nexus service worker
+ok 4 - Assets PWA paths never enter the Nexus service worker
+  ---
+  duration_ms: 11.320925
+  type: 'test'
+  ...
+# Subtest: existing sibling PWA boundaries remain isolated
+ok 5 - existing sibling PWA boundaries remain isolated
+  ---
+  duration_ms: 3.68115
+  type: 'test'
+  ...
+1..5
+# tests 5
+# suites 0
+# pass 5
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 473.527545

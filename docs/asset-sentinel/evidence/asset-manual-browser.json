@@ -1,0 +1,15 @@
+{
+  "manualReaders": [
+    "en",
+    "fr"
+  ],
+  "pagesEach": 8,
+  "downloadVerified": true,
+  "responsiveViewports": [
+    1440,
+    768,
+    390
+  ],
+  "officialFavicon": true,
+  "pageErrors": 0
+}

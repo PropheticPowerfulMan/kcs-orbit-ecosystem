@@ -1,0 +1,9 @@
+import assert from 'node:assert/strict';import test from 'node:test'
+import {academyWorkspaceFor,selectedAcademyWorkspace,academyRoleFor} from './academyLibraryAccess.js'
+test('every active institutional base role has a library workspace',()=>{for(const[role,workspace]of[['STUDENT','student'],['PARENT','parent'],['STAFF','staff'],['TEACHER','teacher']])assert.equal(selectedAcademyWorkspace({role}),workspace)})
+test('Media is a reader and never elevated by a role hint',()=>{const u={role:'STAFF',permissions:['nexus:media-only']};assert.equal(selectedAcademyWorkspace(u),'media');for(const hint of ['teacher','principal','superadmin'])assert.equal(selectedAcademyWorkspace(u,false,hint),null)})
+test('teaching stays default while verified leadership can be selected',()=>{for(const[permission,workspace]of[['nexus:principal-workspace','principal'],['nexus:senior-teacher-workspace','senior']]){const u={role:'TEACHER',permissions:[permission]};assert.equal(selectedAcademyWorkspace(u),'teacher');assert.equal(selectedAcademyWorkspace(u,false,workspace),workspace);assert.equal(academyRoleFor(workspace as 'principal'|'senior'),'ADMIN')}})
+test('Parent and staff cannot request management',()=>{for(const role of ['PARENT','STAFF'])for(const hint of ['teacher','principal','senior','superadmin'])assert.equal(selectedAcademyWorkspace({role},false,hint),null)})
+test('Root and unknown identities remain distinct',()=>{assert.equal(selectedAcademyWorkspace({role:'ADMIN'},true),'superadmin');assert.equal(selectedAcademyWorkspace(null),null);assert.equal(selectedAcademyWorkspace({role:'UNKNOWN'}),null)})
+
+test('a teacher with an existing Staff workspace may use its library reader view',()=>assert.equal(selectedAcademyWorkspace({role:'TEACHER',permissions:['nexus:staff-workspace']},false,'staff'),'staff'))

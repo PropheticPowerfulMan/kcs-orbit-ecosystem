@@ -1,5 +1,5 @@
 import {academyNexusSessions,readNexusAcademySession} from '../services/academyNexusSessions.js';
-import {academicWorkspaceFor,selectedAcademicWorkspace,academyRoleFor,academicNexusHome} from '../utils/academicApplicationAccess.js';
+import {academyWorkspaceFor as academicWorkspaceFor,selectedAcademyWorkspace as selectedAcademicWorkspace,academyRoleFor,academyNexusHome as academicNexusHome} from '../utils/academyLibraryAccess.js';
 import { timingSafeEqual } from "node:crypto";
 import { Router } from "express";
 import { env } from "../config/env.js";
@@ -31,7 +31,7 @@ export const academyRouter = Router();
 academyRouter.post(
   "/launch",
   authenticate,
-  requireRoles("teacher", "student", "staff", "admin"),
+  requireRoles("teacher", "student", "parent", "staff", "admin"),
   asyncHandler(async (req: AuthenticatedRequest, res) => {
     if (
       !env.KCS_ORBIT_API_URL ||
@@ -128,6 +128,13 @@ academyRouter.post(
       throw new ApiError(403, "Academy identity mismatch");
     await assertAccountAccess(user.id);
     const applicationWorkspace = academicWorkspaceFor(user,Boolean(process.env.SUPERADMIN_EMAIL&&user.email.toLowerCase()===process.env.SUPERADMIN_EMAIL.trim().toLowerCase()));
+    const libraryWorkspace=({PARENT:'parent',STAFF:'staff',MEDIA:'media',DISCIPLINE:'discipline'} as const)[role as 'PARENT'|'STAFF'|'MEDIA'|'DISCIPLINE'];
+    const libraryOnly=Boolean(libraryWorkspace&&selectedAcademicWorkspace(user,false,libraryWorkspace)===libraryWorkspace)||Boolean(role==='STUDENT'&&user.role==='STUDENT'&&!user.studentProfile);
+    if(libraryOnly){
+      const calendars=await academicCalendars(),current=publishedSemesterScope(calendars,new Date().toLocaleDateString('en-CA',{timeZone:'Africa/Kinshasa'}));
+      res.set('Cache-Control','private, no-store');
+      return success(res,{source:'KCS_NEXUS_INSTITUTIONAL_RECORDS',syncedAt:new Date().toISOString(),displayName:[user.lastName,user.middleName,user.firstName].filter(Boolean).join(' '),dashboardAvatar:user.avatar,academicYear:current?.academicYear,semester:current?.semester||1,calendars:calendars.map(c=>({name:c.name,isCurrent:c.isCurrent,startDate:c.startDate,endDate:c.endDate,periods:c.periods||[]})),courses:[],dailySchedule:[],libraryOnly:true});
+    }
     const leader = applicationWorkspace && ["superadmin","principal","senior"].includes(applicationWorkspace);
     const teacher =
       (Boolean(user.teacherProfile) || user.role === "TEACHER") && ["TEACHER", "STAFF", "ADMIN"].includes(user.role);
@@ -467,7 +474,7 @@ academyRouter.post(
       include: { teacherProfile: true },
     });
     const plannerWorkspace = selectedAcademicWorkspace(user,Boolean(user&&process.env.SUPERADMIN_EMAIL&&user.email.toLowerCase()===process.env.SUPERADMIN_EMAIL.trim().toLowerCase()),native?.nexusWorkspace);
-    if (!user || !user.email || !plannerWorkspace || !["teacher","superadmin","principal","senior"].includes(plannerWorkspace))
+    if (!user || !user.email || !plannerWorkspace || !(plannerWorkspace==="teacher"||plannerWorkspace==="superadmin"||plannerWorkspace==="principal"||plannerWorkspace==="senior"))
       throw new ApiError(
         403,
         "Eduplanner is reserved for teachers and authorized school leaders",
@@ -483,7 +490,7 @@ academyRouter.post(
         middleName: user.middleName,
         lastName: user.lastName,
         role: user.role,
-        workspace: selectedAcademicWorkspace(user,Boolean(process.env.SUPERADMIN_EMAIL&&user.email.toLowerCase()===process.env.SUPERADMIN_EMAIL.trim().toLowerCase()),native?.nexusWorkspace) || undefined,
+        workspace: plannerWorkspace,
         accessRoles: [
           user.role.toLowerCase(),
           ...(user.teacherProfile ? ["teacher"] : []),

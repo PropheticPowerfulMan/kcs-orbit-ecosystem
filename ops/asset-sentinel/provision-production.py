@@ -31,10 +31,10 @@ owner='postgresql://asset_owner:'+quote(data['ownerPassword'],safe='')+'@asset_d
 runtime='postgresql://asset_runtime:'+quote(data['runtimePassword'],safe='')+'@asset_db:5432/asset_sentinel?schema=public'
 write('asset-db.env',{'POSTGRES_USER':'asset_owner','POSTGRES_DB':'asset_sentinel','POSTGRES_PASSWORD':data['ownerPassword']})
 write('asset-migrate.env',{'DATABASE_URL':owner})
-write('asset-api.env',{'NODE_ENV':'production','APP_ENV':'production','PORT':'4605','DATABASE_URL':runtime,'ASSET_PUBLIC_URL':'https://orbit-api.kinshasachristianschool.org/asset-sentinel/','NEXUS_API_URL':'http://nexus_api:5000','NEXUS_PUBLIC_URL':'https://kinshasachristianschool.org/','ASSET_INTEGRATION_KEY':data['bridgeKey'],'ASSET_ORGANIZATION_REF':org,'SESSION_ENCRYPTION_KEY':data['sessionKey'],'ASSET_STORAGE_ROOT':'/data/uploads','NEXUS_NOTIFICATION_RELAY':'true'})
+write('asset-api.env',{'NODE_ENV':'production','APP_ENV':'production','PORT':'4605','DATABASE_URL':runtime,'ASSET_PUBLIC_URL':'https://kinshasachristianschool.org/kcs_orbit_sentinel/','NEXUS_API_URL':'http://nexus_api:5000','NEXUS_PUBLIC_URL':'https://kinshasachristianschool.org/','ASSET_INTEGRATION_KEY':data['bridgeKey'],'ASSET_ORGANIZATION_REF':org,'SESSION_ENCRYPTION_KEY':data['sessionKey'],'ASSET_STORAGE_ROOT':'/data/uploads','NEXUS_NOTIFICATION_RELAY':'true'})
 # Activation remains an explicit deployment step after the dedicated database is ready.
 flag='false'
 if (root/'asset-nexus.env').exists():flag=entry(root/'asset-nexus.env','ASSET_SENTINEL_ENABLED')
-write('asset-nexus.env',{'ASSET_SENTINEL_ENABLED':flag,'ASSET_SENTINEL_PUBLIC_URL':'https://orbit-api.kinshasachristianschool.org/asset-sentinel/','ASSET_SENTINEL_INTEGRATION_KEY':data['bridgeKey'],'ASSET_SENTINEL_ORBIT_API_KEY':data['centralKey']})
+write('asset-nexus.env',{'ASSET_SENTINEL_ENABLED':flag,'ASSET_SENTINEL_PUBLIC_URL':'https://kinshasachristianschool.org/kcs_orbit_sentinel/','ASSET_SENTINEL_INTEGRATION_KEY':data['bridgeKey'],'ASSET_SENTINEL_ORBIT_API_KEY':data['centralKey']})
 write('asset-orbit.env',{'KCS_ASSET_SENTINEL_INTEGRATION_KEY':data['centralKey']})
 print(json.dumps({'application':'KCS_ASSET_SENTINEL','configured':True,'activation':flag,'existingAccountPasswordsChanged':False}))

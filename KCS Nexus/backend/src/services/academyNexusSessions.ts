@@ -1,5 +1,5 @@
 import {durableAcademySessions} from './durableAcademySessions.js'
-import {selectedAcademicWorkspace,academyRoleFor,academicNexusHome}from'../utils/academicApplicationAccess.js'
+import {selectedAcademyWorkspace as selectedAcademicWorkspace,academyRoleFor,academyNexusHome as academicNexusHome}from'../utils/academyLibraryAccess.js'
 import {prisma} from '../config/prisma.js'
 import {env} from '../config/env.js'
 import {assertAccountAccess} from './accountAccess.service.js'
