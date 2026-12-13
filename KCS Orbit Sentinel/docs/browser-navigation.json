@@ -1,0 +1,115 @@
+{
+  "checks": [
+    {
+      "name": "Canonical login / root / modules",
+      "pass": true
+    },
+    {
+      "name": "physical",
+      "pass": true
+    },
+    {
+      "name": "intangible",
+      "pass": true
+    },
+    {
+      "name": "devices",
+      "pass": true
+    },
+    {
+      "name": "assignments",
+      "pass": true
+    },
+    {
+      "name": "movements",
+      "pass": true
+    },
+    {
+      "name": "loans",
+      "pass": true
+    },
+    {
+      "name": "gate",
+      "pass": true
+    },
+    {
+      "name": "inventory",
+      "pass": true
+    },
+    {
+      "name": "incidents",
+      "pass": true
+    },
+    {
+      "name": "maintenance",
+      "pass": true
+    },
+    {
+      "name": "procurement",
+      "pass": true
+    },
+    {
+      "name": "lifecycle",
+      "pass": true
+    },
+    {
+      "name": "valuation",
+      "pass": true
+    },
+    {
+      "name": "licences",
+      "pass": true
+    },
+    {
+      "name": "stock",
+      "pass": true
+    },
+    {
+      "name": "locations",
+      "pass": true
+    },
+    {
+      "name": "intelligence",
+      "pass": true
+    },
+    {
+      "name": "reports",
+      "pass": true
+    },
+    {
+      "name": "notifications",
+      "pass": true
+    },
+    {
+      "name": "audit",
+      "pass": true
+    },
+    {
+      "name": "administration",
+      "pass": true
+    },
+    {
+      "name": "Mobile no overflow",
+      "pass": true
+    },
+    {
+      "name": "Tablet menu does not cover the workspace",
+      "pass": true
+    }
+  ],
+  "errors": [],
+  "captures": [
+    "login-desktop-4k.png",
+    "command-center-desktop-4k.png",
+    "physical-desktop-4k.png",
+    "gate-desktop-4k.png",
+    "inventory-desktop-4k.png",
+    "reports-desktop-4k.png",
+    "administration-desktop-4k.png",
+    "passport-desktop-4k.png",
+    "command-center-light-4k.png",
+    "command-center-mobile-light.png",
+    "command-center-mobile-dark.png",
+    "command-center-tablet.png"
+  ]
+}

@@ -1,0 +1,3 @@
+FROM node:22-alpine
+RUN apk add --no-cache python3 py3-reportlab py3-pillow poppler-utils ttf-dejavu
+WORKDIR /documents

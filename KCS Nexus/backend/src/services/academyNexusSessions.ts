@@ -1,11 +1,11 @@
-import {createAcademyNexusSessions} from '../utils/academyNexusSessions.js'
+import {durableAcademySessions} from './durableAcademySessions.js'
 import {selectedAcademicWorkspace,academyRoleFor,academicNexusHome}from'../utils/academicApplicationAccess.js'
 import {prisma} from '../config/prisma.js'
 import {env} from '../config/env.js'
 import {assertAccountAccess} from './accountAccess.service.js'
-export const academyNexusSessions=createAcademyNexusSessions()
+export const academyNexusSessions=durableAcademySessions
 export async function readNexusAcademySession(token:unknown){
- const session=academyNexusSessions.read(token);if(!session)return null;
+ const session=await academyNexusSessions.read(token);if(!session)return null;
  const user=await prisma.user.findUnique({where:{id:session.id},include:{teacherProfile:true}}),root=(process.env.SUPERADMIN_EMAIL||'').trim().toLowerCase();
  if(!user)return null;
  await assertAccountAccess(user.id);

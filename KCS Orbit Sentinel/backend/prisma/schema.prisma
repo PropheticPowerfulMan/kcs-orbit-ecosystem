@@ -1,0 +1,374 @@
+generator client {
+  provider = "prisma-client-js"
+  output = "../generated/client"
+}
+datasource db {
+  provider = "postgresql"
+  url = env("DATABASE_URL")
+}
+model Policy {
+  id String @id
+  settings Json @default("{}")
+  auditHead String @default("")
+  version Int @default(1)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+}
+model RoleGrant {
+  id String @id @default(uuid()) @db.Uuid
+  organizationId String
+  subjectRef String
+  role String
+  departmentIds String[]
+  grantedByRef String
+  revokedAt DateTime? @db.Timestamptz(3)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  @@index([organizationId, subjectRef, revokedAt])
+}
+model Session {
+  id String @id
+  subjectRef String
+  organizationId String
+  identityToken String
+  csrfHash String
+  expiresAt DateTime @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  @@index([expiresAt])
+}
+model LaunchTicket {
+  tokenHash String @id
+  identityToken String
+  workspace String?
+  expiresAt DateTime @db.Timestamptz(3)
+  consumedAt DateTime? @db.Timestamptz(3)
+  deviceHash String?
+  sessionToken String?
+}
+model Catalogue {
+  id String @id @default(uuid()) @db.Uuid
+  organizationId String
+  kind String
+  name String
+  code String
+  parentId String? @db.Uuid
+  parent Catalogue? @relation("Hierarchy",fields:[parentId],references:[id],onDelete:Restrict)
+  children Catalogue[] @relation("Hierarchy")
+  properties Json @default("{}")
+  archivedAt DateTime? @db.Timestamptz(3)
+  version Int @default(1)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  categoryAssets Asset[] @relation("Category")
+  departmentAssets Asset[] @relation("Department")
+  locationAssets Asset[] @relation("Location")
+  identifiers Identifier[]
+  @@unique([organizationId,kind,code])
+  @@index([organizationId,kind,archivedAt])
+}
+model Asset {
+  id String @id @default(uuid()) @db.Uuid
+  organizationId String
+  sequence Int @unique @default(autoincrement())
+  assetCode String @unique
+  kind String
+  name String
+  description String @default("")
+  categoryId String @db.Uuid
+  category Catalogue @relation("Category",fields:[categoryId],references:[id],onDelete:Restrict)
+  departmentId String? @db.Uuid
+  department Catalogue? @relation("Department",fields:[departmentId],references:[id],onDelete:Restrict)
+  locationId String? @db.Uuid
+  location Catalogue? @relation("Location",fields:[locationId],references:[id],onDelete:Restrict)
+  parentAssetId String? @db.Uuid
+  parentAsset Asset? @relation("Components",fields:[parentAssetId],references:[id],onDelete:Restrict)
+  components Asset[] @relation("Components")
+  manufacturer String?
+  brand String?
+  model String?
+  serialNumber String?
+  serialKey String?
+  imei String?
+  condition String @default("GOOD")
+  status String @default("AVAILABLE")
+  custodianRef String?
+  purchaseDate DateTime? @db.Timestamptz(3)
+  purchaseCost Decimal? @db.Decimal(18,2)
+  currency String @default("USD")
+  supplierRef String?
+  warrantyExpiresAt DateTime? @db.Timestamptz(3)
+  expiresAt DateTime? @db.Timestamptz(3)
+  renewalAt DateTime? @db.Timestamptz(3)
+  recurringCost Decimal? @db.Decimal(18,2)
+  billingFrequency String?
+  licenseQuantity Int @default(0)
+  replacementCost Decimal? @db.Decimal(18,2)
+  valuationPolicy Json @default("{}")
+  metadata Json @default("{}")
+  offCampus Boolean @default(false)
+  lastVerifiedAt DateTime? @db.Timestamptz(3)
+  nextVerificationAt DateTime? @db.Timestamptz(3)
+  archivedAt DateTime? @db.Timestamptz(3)
+  createdByRef String
+  version Int @default(1)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  identifiers Identifier[]
+  items WorkflowItem[]
+  inventoryLines InventoryLine[]
+  attachments Attachment[]
+  licenseSeats LicenseSeat[]
+  valuations ValuationRecord[]
+  @@unique([organizationId, categoryId, serialKey])
+  @@index([organizationId,kind,status])
+  @@index([organizationId,departmentId,locationId])
+  @@index([organizationId,custodianRef])
+}
+model Identifier {
+  id String @id @default(uuid()) @db.Uuid
+  organizationId String
+  type String @default("QR")
+  value String? @unique
+  assetId String? @db.Uuid
+  asset Asset? @relation(fields:[assetId],references:[id],onDelete:Restrict)
+  locationId String? @db.Uuid
+  location Catalogue? @relation(fields:[locationId],references:[id],onDelete:Restrict)
+  revokedAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+}
+model Workflow {
+  id String @id @default(uuid()) @db.Uuid
+  organizationId String
+  reference String @unique
+  type String
+  title String
+  status String @default("REQUESTED")
+  requestedByRef String
+  recipientRef String?
+  assignedToRef String?
+  approvedByRef String?
+  approvedAt DateTime? @db.Timestamptz(3)
+  expectedReturnAt DateTime? @db.Timestamptz(3)
+  validFrom DateTime? @db.Timestamptz(3)
+  expiresAt DateTime? @db.Timestamptz(3)
+  exitedAt DateTime? @db.Timestamptz(3)
+  returnedAt DateTime? @db.Timestamptz(3)
+  gateToken String? @unique @db.Uuid
+  data Json @default("{}")
+  version Int @default(1)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  items WorkflowItem[]
+  attachments Attachment[]
+  @@index([organizationId,type,status])
+  @@index([organizationId,requestedByRef,recipientRef])
+  @@index([expectedReturnAt,status])
+}
+model WorkflowItem {
+  id String @id @default(uuid()) @db.Uuid
+  workflowId String @db.Uuid
+  workflow Workflow @relation(fields:[workflowId],references:[id],onDelete:Restrict)
+  assetId String @db.Uuid
+  asset Asset @relation(fields:[assetId],references:[id],onDelete:Restrict)
+  initialCondition String
+  snapshot Json @default("{}")
+  expectedLocationId String?
+  @@unique([workflowId,assetId])
+  @@index([assetId])
+}
+model InventoryCampaign {
+  id String @id @default(uuid()) @db.Uuid
+  organizationId String
+  name String
+  cadence String
+  scope Json
+  status String @default("OPEN")
+  createdByRef String
+  approvedByRef String?
+  version Int @default(1)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  closedAt DateTime? @db.Timestamptz(3)
+  lines InventoryLine[]
+  @@index([organizationId,status])
+}
+model InventoryLine {
+  id String @id @default(uuid()) @db.Uuid
+  campaignId String @db.Uuid
+  campaign InventoryCampaign @relation(fields:[campaignId],references:[id],onDelete:Restrict)
+  assetId String @db.Uuid
+  asset Asset @relation(fields:[assetId],references:[id],onDelete:Restrict)
+  expected Boolean @default(true)
+  expectedLocationId String?
+  observedLocationId String?
+  result String @default("PENDING")
+  condition String?
+  notes String @default("")
+  verifiedByRef String?
+  verifiedAt DateTime? @db.Timestamptz(3)
+  version Int @default(1)
+  @@unique([campaignId,assetId])
+}
+model LicenseSeat {
+  id String @id @default(uuid()) @db.Uuid
+  assetId String @db.Uuid
+  asset Asset @relation(fields:[assetId],references:[id],onDelete:Restrict)
+  organizationId String
+  recipientRef String
+  assignedByRef String
+  assignedAt DateTime @default(now()) @db.Timestamptz(3)
+  releasedAt DateTime? @db.Timestamptz(3)
+  @@index([organizationId,assetId,releasedAt])
+}
+model StockItem {
+  id String @id @default(uuid()) @db.Uuid
+  organizationId String
+  name String
+  code String
+  unit String
+  balance Decimal @default(0) @db.Decimal(18,3)
+  minimum Decimal @default(0) @db.Decimal(18,3)
+  departmentId String?
+  locationId String?
+  version Int @default(1)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  movements StockMovement[]
+  @@unique([organizationId,code])
+}
+model StockMovement {
+  id String @id @default(uuid()) @db.Uuid
+  itemId String @db.Uuid
+  item StockItem @relation(fields:[itemId],references:[id],onDelete:Restrict)
+  organizationId String
+  delta Decimal @db.Decimal(18,3)
+  unit String
+  purpose String
+  recipientRef String?
+  lot String?
+  expiresAt DateTime? @db.Timestamptz(3)
+  recordedByRef String
+  balanceAfter Decimal @db.Decimal(18,3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  @@index([organizationId,itemId,createdAt])
+}
+model Attachment {
+  id String @id @default(uuid()) @db.Uuid
+  organizationId String
+  assetId String? @db.Uuid
+  asset Asset? @relation(fields:[assetId],references:[id],onDelete:Restrict)
+  workflowId String? @db.Uuid
+  workflow Workflow? @relation(fields:[workflowId],references:[id],onDelete:Restrict)
+  originalName String
+  storageName String @unique
+  mime String
+  size Int
+  checksum String
+  uploadedByRef String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  archivedAt DateTime? @db.Timestamptz(3)
+}
+model AuditEvent {
+  sequence Int @unique @default(autoincrement())
+  id String @id @db.Uuid
+  organizationId String
+  actorRef String
+  action String
+  resourceType String
+  resourceId String
+  before Json?
+  after Json?
+  reason String?
+  correlationId String
+  previousHash String
+  hash String @unique
+  createdAt DateTime @db.Timestamptz(3)
+  @@index([organizationId,createdAt])
+  @@index([organizationId,resourceType,resourceId])
+}
+model Operation {
+  id String @id @default(uuid()) @db.Uuid
+  organizationId String
+  actorRef String
+  key String @db.Uuid
+  inputHash String
+  authorizationHash String @default("")
+  response Json
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  @@unique([organizationId,actorRef,key])
+}
+model Notification {
+  id String @id @default(uuid()) @db.Uuid
+  organizationId String
+  recipientRef String
+  title String
+  message String
+  resourceType String
+  resourceId String
+  readAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  @@index([organizationId,recipientRef,readAt])
+}
+model OutboxEvent {
+  id String @id @default(uuid()) @db.Uuid
+  organizationId String
+  type String
+  payload Json
+  attempts Int @default(0)
+  nextAttemptAt DateTime @default(now()) @db.Timestamptz(3)
+  deliveredAt DateTime? @db.Timestamptz(3)
+  lastError String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  @@index([deliveredAt,nextAttemptAt])
+}
+model Alert {
+  id String @id @default(uuid()) @db.Uuid
+  organizationId String
+  fingerprint String @unique
+  assetId String?
+  type String
+  severity String
+  status String @default("OPEN")
+  assignedToRef String?
+  source Json
+  version Int @default(1)
+  acknowledgedByRef String?
+  resolvedAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  @@index([organizationId,status,type])
+}
+model ImportJob {
+  id String @id @default(uuid()) @db.Uuid
+  organizationId String
+  createdByRef String
+  status String @default("PREVIEW")
+  kind String
+  data Json
+  report Json
+  version Int @default(1)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  committedAt DateTime? @db.Timestamptz(3)
+}
+
+model ValuationRecord {
+ id String @id @default(uuid()) @db.Uuid
+ organizationId String
+ assetId String @db.Uuid
+ asset Asset @relation(fields:[assetId],references:[id],onDelete:Restrict)
+ effectiveAt DateTime @db.Timestamptz(3)
+ policy Json
+ approvedByRef String
+ workflowId String @db.Uuid
+ createdAt DateTime @default(now()) @db.Timestamptz(3)
+ @@index([organizationId,assetId,effectiveAt])
+}
+model ExportJob {
+ id String @id @default(uuid()) @db.Uuid
+ organizationId String
+ actorRef String
+ reportType String
+ language String
+ filters Json
+ snapshot Json
+ hash String
+ confidentiality String
+ createdAt DateTime @default(now()) @db.Timestamptz(3)
+ revokedAt DateTime? @db.Timestamptz(3)
+ @@index([organizationId,actorRef,createdAt])
+}

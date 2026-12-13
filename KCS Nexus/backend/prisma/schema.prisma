@@ -300,6 +300,8 @@ enum DisciplineResolutionStatus {
 }
 
 model User {
+  academyLaunchTickets NexusAcademyLaunchTicket[]
+  academySessions NexusAcademySession[]
   remoteLessons RemoteLesson[] @relation("RemoteLessonOwner")
   remoteConnections RemoteConnection[]
   assignmentDrafts AssignmentDraft[]
@@ -381,6 +383,8 @@ model User {
   juryDraftKey_user JuryDraftKey[] @relation("JuryDraftKey_user")
   juryRoleGrant_user JuryRoleGrant[] @relation("JuryRoleGrant_user")
   valueWordAssignments ValueWordAssignment[]
+
+  assetLaunchTickets AssetLaunchTicket[]
 
 }
 
@@ -2705,4 +2709,37 @@ model InternalMessageAttachment {
  @@unique([messageId, attachmentId])
  @@unique([messageId, position])
  @@index([attachmentId])
+}
+
+model AssetLaunchTicket {
+  tokenHash String @id
+  userId String
+  user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  workspace String
+  expiresAt DateTime @db.Timestamptz(3)
+  usedAt DateTime? @db.Timestamptz(3)
+  consumeKeyHash String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  @@index([userId,expiresAt])
+}
+
+model NexusAcademyLaunchTicket {
+ tokenHash String @id
+ userId String
+ workspace String?
+ credentialStamp String
+ expiresAt DateTime
+ createdAt DateTime @default(now())
+ user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+ @@index([expiresAt])
+}
+model NexusAcademySession {
+ tokenHash String @id
+ userId String
+ workspace String?
+ credentialStamp String
+ expiresAt DateTime
+ createdAt DateTime @default(now())
+ user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+ @@index([userId,expiresAt])
 }

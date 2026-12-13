@@ -1,0 +1,24 @@
+{
+  "checks": [
+    {
+      "name": "Real authenticated PDF renders in full-screen reader",
+      "pass": true
+    },
+    {
+      "name": "Public verification works without login and discloses no asset details",
+      "pass": true
+    },
+    {
+      "name": "Offline device draft is persisted encrypted with a non-extractable key",
+      "pass": true
+    },
+    {
+      "name": "Draft survives reload and decrypts only for its actor",
+      "pass": true
+    },
+    {
+      "name": "Explicit discard removes encrypted draft",
+      "pass": true
+    }
+  ]
+}

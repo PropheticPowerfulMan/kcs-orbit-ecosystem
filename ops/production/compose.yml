@@ -99,7 +99,10 @@ services:
     <<: *service-defaults
     image: kcs/orbit-api:${ORBIT_API_RELEASE:-${KCS_RELEASE:?set KCS_RELEASE}}
     networks: [kcs_edge, kcs_private]
-    env_file: /etc/kcs-orbit/orbit-api.env
+    env_file:
+      - /etc/kcs-orbit/orbit-api.env
+      - path: /etc/kcs-orbit/asset-orbit.env
+        required: false
     depends_on: { orbit_db: { condition: service_healthy } }
     healthcheck: { test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4500/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"], interval: 15s, timeout: 5s, retries: 10, start_period: 30s }
 
@@ -107,7 +110,12 @@ services:
     <<: *service-defaults
     image: kcs/nexus-api:${NEXUS_API_RELEASE:-${KCS_RELEASE:?set KCS_RELEASE}}
     networks: [kcs_edge, kcs_private]
-    env_file: [/etc/kcs-orbit/nexus-api.env, /etc/kcs-orbit/jury.env, /etc/kcs-orbit/classroom.env]
+    env_file:
+      - /etc/kcs-orbit/nexus-api.env
+      - /etc/kcs-orbit/jury.env
+      - /etc/kcs-orbit/classroom.env
+      - path: /etc/kcs-orbit/asset-nexus.env
+        required: false
     environment:
       NEXUS_UPLOADS_DIR: /app/uploads
       SAVANEX_API_URL: http://savanex-api:8000

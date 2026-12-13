@@ -1,0 +1,315 @@
+[
+  {
+    "id": "command",
+    "en": "Command Center",
+    "fr": "Centre de contrôle",
+    "icon": "LayoutDashboard",
+    "group": "overview",
+    "kind": "dashboard",
+    "roles": []
+  },
+  {
+    "id": "manuals",
+    "en": "User guide",
+    "fr": "Manuel d’utilisation",
+    "icon": "BookOpen",
+    "group": "overview",
+    "kind": "manuals",
+    "roles": []
+  },
+  {
+    "id": "physical",
+    "en": "Physical assets",
+    "fr": "Patrimoine matériel",
+    "icon": "Package",
+    "group": "registers",
+    "kind": "assets",
+    "roles": []
+  },
+  {
+    "id": "intangible",
+    "en": "Intangible assets",
+    "fr": "Patrimoine immatériel",
+    "icon": "Layers",
+    "group": "registers",
+    "kind": "assets",
+    "roles": [
+      "ASSET_MANAGER",
+      "IT_ADMIN",
+      "FINANCE_OFFICER",
+      "SCHOOL_MANAGEMENT",
+      "READ_ONLY_AUDITOR"
+    ]
+  },
+  {
+    "id": "devices",
+    "en": "Devices & tablets",
+    "fr": "Appareils et tablettes",
+    "icon": "Laptop",
+    "group": "registers",
+    "kind": "assets",
+    "roles": [
+      "ASSET_MANAGER",
+      "IT_ADMIN",
+      "SCHOOL_MANAGEMENT",
+      "READ_ONLY_AUDITOR"
+    ]
+  },
+  {
+    "id": "passports",
+    "en": "Digital passports",
+    "fr": "Passeports numériques",
+    "icon": "BookOpen",
+    "group": "registers",
+    "kind": "passport",
+    "roles": []
+  },
+  {
+    "id": "labels",
+    "en": "QR & barcode center",
+    "fr": "Centre QR et codes-barres",
+    "icon": "QrCode",
+    "group": "registers",
+    "kind": "labels",
+    "roles": [
+      "ASSET_MANAGER",
+      "INVENTORY_AUDITOR",
+      "IT_ADMIN"
+    ]
+  },
+  {
+    "id": "assignments",
+    "en": "Assignments & custody",
+    "fr": "Attributions et responsabilité",
+    "icon": "UserRoundCheck",
+    "group": "accountability",
+    "kind": "workflow",
+    "roles": [],
+    "workflow": "ASSIGNMENT"
+  },
+  {
+    "id": "movements",
+    "en": "Movements & transfers",
+    "fr": "Mouvements et transferts",
+    "icon": "ArrowLeftRight",
+    "group": "accountability",
+    "kind": "workflow",
+    "roles": [
+      "ASSET_MANAGER",
+      "DEPARTMENT_HEAD",
+      "IT_ADMIN",
+      "SCHOOL_MANAGEMENT",
+      "READ_ONLY_AUDITOR"
+    ],
+    "workflow": "TRANSFER"
+  },
+  {
+    "id": "loans",
+    "en": "Loans & reservations",
+    "fr": "Prêts et réservations",
+    "icon": "CalendarClock",
+    "group": "accountability",
+    "kind": "workflow",
+    "roles": [],
+    "workflow": "LOAN"
+  },
+  {
+    "id": "gate",
+    "en": "Security gate",
+    "fr": "Contrôle des sorties",
+    "icon": "ShieldCheck",
+    "group": "protection",
+    "kind": "workflow",
+    "roles": [
+      "ASSET_MANAGER",
+      "SECURITY_OFFICER",
+      "SCHOOL_MANAGEMENT",
+      "READ_ONLY_AUDITOR"
+    ],
+    "workflow": "GATE_PASS"
+  },
+  {
+    "id": "inventory",
+    "en": "Inventory & audit",
+    "fr": "Inventaires et vérifications",
+    "icon": "ScanLine",
+    "group": "protection",
+    "kind": "inventory",
+    "roles": [
+      "ASSET_MANAGER",
+      "INVENTORY_AUDITOR",
+      "SCHOOL_MANAGEMENT",
+      "READ_ONLY_AUDITOR"
+    ]
+  },
+  {
+    "id": "incidents",
+    "en": "Incidents & recovery",
+    "fr": "Incidents et récupération",
+    "icon": "ShieldAlert",
+    "group": "protection",
+    "kind": "workflow",
+    "roles": [],
+    "workflow": "INCIDENT"
+  },
+  {
+    "id": "maintenance",
+    "en": "Maintenance",
+    "fr": "Maintenance",
+    "icon": "Wrench",
+    "group": "operations",
+    "kind": "workflow",
+    "roles": [
+      "ASSET_MANAGER",
+      "IT_ADMIN",
+      "MAINTENANCE_TECHNICIAN",
+      "SCHOOL_MANAGEMENT",
+      "READ_ONLY_AUDITOR"
+    ],
+    "workflow": "MAINTENANCE"
+  },
+  {
+    "id": "procurement",
+    "en": "Acquisitions",
+    "fr": "Acquisitions",
+    "icon": "ShoppingBag",
+    "group": "operations",
+    "kind": "workflow",
+    "roles": [
+      "ASSET_MANAGER",
+      "PROCUREMENT_OFFICER",
+      "FINANCE_OFFICER",
+      "SCHOOL_MANAGEMENT",
+      "READ_ONLY_AUDITOR"
+    ],
+    "workflow": "ACQUISITION"
+  },
+  {
+    "id": "lifecycle",
+    "en": "Lifecycle & disposal",
+    "fr": "Cycle de vie et réforme",
+    "icon": "RefreshCcw",
+    "group": "operations",
+    "kind": "workflow",
+    "roles": [
+      "ASSET_MANAGER",
+      "SCHOOL_MANAGEMENT",
+      "READ_ONLY_AUDITOR"
+    ],
+    "workflow": "DISPOSAL"
+  },
+  {
+    "id": "valuation",
+    "en": "Valuation & depreciation",
+    "fr": "Valorisation et dépréciation",
+    "icon": "ChartNoAxesCombined",
+    "group": "finance",
+    "kind": "valuation",
+    "roles": [
+      "ASSET_MANAGER",
+      "FINANCE_OFFICER",
+      "SCHOOL_MANAGEMENT",
+      "READ_ONLY_AUDITOR"
+    ]
+  },
+  {
+    "id": "licences",
+    "en": "Licences & renewals",
+    "fr": "Licences et renouvellements",
+    "icon": "KeyRound",
+    "group": "finance",
+    "kind": "licences",
+    "roles": [
+      "ASSET_MANAGER",
+      "IT_ADMIN",
+      "FINANCE_OFFICER",
+      "SCHOOL_MANAGEMENT",
+      "READ_ONLY_AUDITOR"
+    ]
+  },
+  {
+    "id": "stock",
+    "en": "Consumables & stock",
+    "fr": "Consommables et stocks",
+    "icon": "Boxes",
+    "group": "operations",
+    "kind": "stock",
+    "roles": [
+      "ASSET_MANAGER",
+      "DEPARTMENT_HEAD",
+      "SCHOOL_MANAGEMENT",
+      "READ_ONLY_AUDITOR"
+    ]
+  },
+  {
+    "id": "locations",
+    "en": "Facilities & locations",
+    "fr": "Sites et emplacements",
+    "icon": "Building2",
+    "group": "operations",
+    "kind": "catalogue",
+    "roles": [
+      "ASSET_MANAGER",
+      "DEPARTMENT_HEAD",
+      "INVENTORY_AUDITOR",
+      "SCHOOL_MANAGEMENT",
+      "READ_ONLY_AUDITOR"
+    ]
+  },
+  {
+    "id": "intelligence",
+    "en": "Verified intelligence",
+    "fr": "Analyses vérifiées",
+    "icon": "Sparkles",
+    "group": "insights",
+    "kind": "intelligence",
+    "roles": [
+      "ASSET_MANAGER",
+      "IT_ADMIN",
+      "FINANCE_OFFICER",
+      "SCHOOL_MANAGEMENT",
+      "READ_ONLY_AUDITOR"
+    ]
+  },
+  {
+    "id": "reports",
+    "en": "Reports & documents",
+    "fr": "Rapports et documents",
+    "icon": "FileCheck2",
+    "group": "insights",
+    "kind": "reports",
+    "roles": []
+  },
+  {
+    "id": "notifications",
+    "en": "Notifications",
+    "fr": "Notifications",
+    "icon": "Bell",
+    "group": "insights",
+    "kind": "notifications",
+    "roles": []
+  },
+  {
+    "id": "audit",
+    "en": "Audit & compliance",
+    "fr": "Audit et conformité",
+    "icon": "Fingerprint",
+    "group": "governance",
+    "kind": "audit",
+    "roles": [
+      "SCHOOL_MANAGEMENT",
+      "READ_ONLY_AUDITOR"
+    ]
+  },
+  {
+    "id": "administration",
+    "en": "Administration",
+    "fr": "Administration",
+    "icon": "Settings2",
+    "group": "governance",
+    "kind": "administration",
+    "roles": [
+      "SUPER_ADMIN"
+    ]
+  }
+]

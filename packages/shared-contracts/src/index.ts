@@ -9,6 +9,7 @@ export const AppSlugSchema = z.enum([
   "KCS_NEXUS",
   "KCS_KITCHEN",
   "KCS_SENTINEL",
+  "KCS_ASSET_SENTINEL",
   "EDUPAY",
   "EDUSYNCAI",
   "SAVANEX"
@@ -25,6 +26,7 @@ export const CanonicalIdAppPrefix = {
   KCS_NEXUS: "KCSNEX",
   KCS_KITCHEN: "KCSKIT",
   KCS_SENTINEL: "KCSSEN",
+  KCS_ASSET_SENTINEL: "KCSAST",
   EDUPAY: "EDUPAY",
   EDUSYNCAI: "EDUSAI",
   SAVANEX: "SAV"

@@ -1,0 +1,2 @@
+{"passed":11,"tests":["8 sessions survive Nexus restart","unexchanged ticket survives restart","correct account after exchange","ticket replay rejected"]}
+\n
