@@ -14,8 +14,10 @@
   # Preserve old Assets links without creating another DNS name.
   @legacy_asset path /asset-sentinel /asset-sentinel/*
   handle @legacy_asset {
-    uri strip_prefix /asset-sentinel
-    redir https://kinshasachristianschool.org/kcs_orbit_sentinel{uri} 308
+    route {
+      uri strip_prefix /asset-sentinel
+      redir https://kinshasachristianschool.org/kcs_orbit_sentinel{uri} 308
+    }
   }
   handle {
     reverse_proxy orbit_api:4500
@@ -47,8 +49,10 @@
   }
   @asset_main path /asset-sentinel /asset-sentinel/*
   handle @asset_main {
-    uri strip_prefix /asset-sentinel
-    redir /kcs_orbit_sentinel{uri} 308
+    route {
+      uri strip_prefix /asset-sentinel
+      redir https://kinshasachristianschool.org/kcs_orbit_sentinel{uri} 308
+    }
   }
 
   redir /jury /jury/ 308
