@@ -1,0 +1,14 @@
+import{readFileSync,writeFileSync,copyFileSync,realpathSync}from'node:fs';
+import{resolve,join}from'node:path';
+import{createHash}from'node:crypto';
+const[folder,worker,expectedApp]=process.argv.slice(2);
+if(!folder||!worker||!expectedApp)throw Error('Usage: node refresh-static-release.mjs <built-web-root> <new-sw.js> <expected-app-id>');
+const root=realpathSync(folder),source=realpathSync(worker),manifestPath=join(root,'app-version.json'),indexPath=join(root,'index.html');
+const manifest=JSON.parse(readFileSync(manifestPath,'utf8')),old=manifest.id;
+if(manifest.app!==expectedApp||!/^[a-f0-9]{20}$/.test(old)||manifest.mandatory!==true)throw Error('Unexpected release metadata');
+const content=readFileSync(source),id=createHash('sha256').update(old).update(Buffer.from([0])).update(content).digest('hex').slice(0,20);
+const html=readFileSync(indexPath,'utf8');
+if(!html.includes('data-kcs-update-app="'+expectedApp+'"')||!html.includes(old))throw Error('The built HTML does not own this update runtime');
+copyFileSync(source,join(root,'sw.js'));manifest.id=id;
+writeFileSync(indexPath,html.replaceAll(old,id));writeFileSync(manifestPath,JSON.stringify(manifest));
+console.log(JSON.stringify({app:expectedApp,previous:old,id,scope:manifest.scope,businessBundlesChanged:false}));
