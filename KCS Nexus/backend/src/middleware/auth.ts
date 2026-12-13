@@ -41,7 +41,7 @@ export const authenticate = async (req: AuthenticatedRequest, _res: Response, ne
     if(assetScope.sessionScope==='asset-sentinel'){
       const pathname=new URL(req.originalUrl,'http://nexus.internal').pathname
       if(assetScope.aud!=='KCS_ASSET_SENTINEL'||req.method!=='GET'||!['/api/asset-sentinel/identity','/api/asset-sentinel/calendar'].includes(pathname))throw new ApiError(403,'This asset session is restricted to identity and calendar verification.')
-      if(req.get('X-Nexus-Workspace')&&req.get('X-Nexus-Workspace')!==assetScope.assetWorkspace)throw new ApiError(403,'This delegated workspace cannot be elevated.')
+      if((req.get('X-Asset-Workspace')||req.get('X-Nexus-Workspace'))&&(req.get('X-Asset-Workspace')||req.get('X-Nexus-Workspace'))!==assetScope.assetWorkspace)throw new ApiError(403,'This delegated workspace cannot be elevated.')
     }
     const account=await assertAccountAccess(payload.sub)
     const mediaOnly=isMediaAccount(account)

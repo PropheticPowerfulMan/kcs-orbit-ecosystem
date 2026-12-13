@@ -52,15 +52,12 @@ academyRouter.post(
             include: { teacherProfile: true, studentProfile: true },
           });
     const applicationWorkspace = selectedAcademicWorkspace(user, req.user!.sub === "configured-superadmin" || Boolean(user?.role === "ADMIN" && process.env.SUPERADMIN_EMAIL && user.email.toLowerCase() === process.env.SUPERADMIN_EMAIL.trim().toLowerCase()), req.header("X-Nexus-Academic-Workspace"));
-    const isTeacher =
-      user?.role === "TEACHER" ||
-      (user?.role === "STAFF" && Boolean(user.teacherProfile));
-    if (!user || !applicationWorkspace || (!isTeacher && !["STUDENT", "ADMIN"].includes(user.role)))
+    if (!user || !applicationWorkspace)
       throw new ApiError(403, "Academy access is not enabled for this role");
 
     await assertAccountAccess(user.id);
     const url=new URL('api/auth/callback',env.ACADEMY_PUBLIC_URL.endsWith('/')?env.ACADEMY_PUBLIC_URL:env.ACADEMY_PUBLIC_URL+'/');
-    url.searchParams.set('ticket',academyNexusSessions.issue(user.id,applicationWorkspace,req.body?.entryMode==='login'?300000:60000));url.searchParams.set('issuer','nexus');url.searchParams.set('nexusReturn',academicNexusHome(applicationWorkspace));
+    url.searchParams.set('ticket',await academyNexusSessions.issue(user.id,applicationWorkspace,req.body?.entryMode==='login'?300000:60000));url.searchParams.set('issuer','nexus');url.searchParams.set('nexusReturn',academicNexusHome(applicationWorkspace));
     return success(res,{url:url.toString()});
   }),
 );
@@ -73,12 +70,19 @@ function validAcademyKey(provided: string | undefined) {
   return left.length === right.length && timingSafeEqual(left, right);
 }
 
+academyRouter.get('/readiness',asyncHandler(async(req,res)=>{
+ if(!validAcademyKey(req.header('x-api-key')))throw new ApiError(401,'Unauthorized Academy service');
+ await prisma.$queryRaw`SELECT 1 FROM "NexusAcademyLaunchTicket" LIMIT 1`;
+ await prisma.$queryRaw`SELECT 1 FROM "NexusAcademySession" LIMIT 1`;
+ res.set('Cache-Control','no-store');return success(res,{ready:true,durableSessions:true});
+}));
+
 // Academy validates its Orbit session first; this service maps the bound identity to live Nexus grants.
 for(const operation of ['exchange','validate','revoke'] as const)academyRouter.post('/nexus-session/'+operation,asyncHandler(async(req,res)=>{
  res.set('Cache-Control','private, no-store');
  if(!validAcademyKey(req.header('x-api-key')))throw new ApiError(401,'Unauthorized Academy service');
- if(operation==='revoke'){academyNexusSessions.revoke(req.body?.token);return success(res,{ok:true})}
- const issued=operation==='exchange'?academyNexusSessions.exchange(req.body?.ticket):null;
+ if(operation==='revoke'){await academyNexusSessions.revoke(req.body?.token);return success(res,{ok:true})}
+ const issued=operation==='exchange'?await academyNexusSessions.exchange(req.body?.ticket):null;
  const token=issued?.token||req.body?.token;
  if(operation==='exchange'&&!issued)throw new ApiError(401,'Academy launch expired or already used');
  const identity=await readNexusAcademySession(token);if(!identity)throw new ApiError(401,'Academy session expired or access denied');
@@ -155,7 +159,7 @@ academyRouter.post(
       throw new ApiError(400, "Select a published academic year and semester");
     const where =
       role === "TEACHER"
-        ? { teacherId: user.teacherProfile!.id }
+        ? user.teacherProfile ? { teacherId: user.teacherProfile.id } : { id: { in: [] as string[] } }
         : role === "STUDENT"
           ? { enrollments: { some: { studentId: user.studentProfile!.id } } }
           : {};
@@ -462,7 +466,8 @@ academyRouter.post(
       where: native?{id:native.nexusUserId}:{ orbitUserId: identity.sourceIdentityId || identity.orbitId },
       include: { teacherProfile: true },
     });
-    if (!user || !user.email || (!user.teacherProfile && user.role !== "ADMIN"))
+    const plannerWorkspace = selectedAcademicWorkspace(user,Boolean(user&&process.env.SUPERADMIN_EMAIL&&user.email.toLowerCase()===process.env.SUPERADMIN_EMAIL.trim().toLowerCase()),native?.nexusWorkspace);
+    if (!user || !user.email || !plannerWorkspace || !["teacher","superadmin","principal","senior"].includes(plannerWorkspace))
       throw new ApiError(
         403,
         "Eduplanner is reserved for teachers and authorized school leaders",

@@ -1,0 +1,20 @@
+ARG NODE_IMAGE=node:22-alpine
+FROM ${NODE_IMAGE}
+RUN apk add --no-cache openssl
+WORKDIR /app/backend
+COPY backend/package.json backend/package-lock.json ./
+RUN npm ci --ignore-scripts --no-fund --no-audit --cache /tmp/asset-npm && rm -rf /tmp/asset-npm
+COPY backend/prisma ./prisma
+RUN DATABASE_URL=postgresql://build:unused@127.0.0.1:5432/asset_build npx prisma validate && DATABASE_URL=postgresql://build:unused@127.0.0.1:5432/asset_build npx prisma generate && DATABASE_URL=postgresql://build:unused@127.0.0.1:5432/asset_build npx prisma migrate diff --from-empty --to-schema-datamodel prisma/schema.prisma --script > /tmp/initial.sql
+
+RUN apk add --no-cache ttf-dejavu
+ARG SOURCE_REVISION=uncommitted
+LABEL org.opencontainers.image.title="KCS Assets - Protection" org.opencontainers.image.revision="${SOURCE_REVISION}"
+COPY backend/src ./src
+COPY backend/assets ./assets
+COPY shared /app/shared
+COPY documents /app/documents
+COPY frontend/dist /app/frontend/dist
+USER 1000:1000
+EXPOSE 4605
+CMD ["node","src/server.mjs"]

@@ -1,0 +1,2 @@
+{"passed":9,"scope":"isolated staging fixtures","checks":["malformed ticket","concurrent single-use exchange","read","fresh process module","revocation","password change ticket","password change session","blocked account","expired ticket"]}
+\n

@@ -1,3 +1,4 @@
+import AssetWorkspaceLauncher from '../shared/AssetWorkspaceLauncher'
 import ManualButton from '../shared/ManualButton'
 import { Video, Mail, Sunrise } from 'lucide-react'
 import JuryWorkspaceLauncher from '@/components/shared/JuryWorkspaceLauncher'
@@ -462,7 +463,7 @@ const PortalSidebar = ({ badges = {} }: PortalSidebarProps) => {
             <UserCheck size={18}/>{<span>{currentLanguage==='fr'?'Espace Staff':'Staff workspace'}</span>}
           </Link>
         )}
-        <JuryWorkspaceLauncher className={isMobile?'nexus-mobile-action':('sidebar-link w-full ')} compact={false}/>
+        {!mediaAccount&&<AssetWorkspaceLauncher className={isMobile?'nexus-mobile-action':'sidebar-link w-full'}/>}<JuryWorkspaceLauncher className={isMobile?'nexus-mobile-action':('sidebar-link w-full ')} compact={false}/>
         {electionAudience&&<a href={linkedWorkspaceLogin('elections',{audience:electionAudience,returnPath:location.pathname,language,theme})} target="_blank" rel="noopener noreferrer" data-election-launch={electionAudience} data-election-native-launch className={isMobile?'nexus-mobile-action':('sidebar-link w-full ')} title={electionLabel}>
           <Vote size={18}/>{<span>{electionLabel}</span>}
         </a>}

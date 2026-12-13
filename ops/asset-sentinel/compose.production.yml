@@ -1,0 +1,60 @@
+name: kcs-asset-sentinel-production
+services:
+  asset_db:
+    image: postgres:16-alpine
+    container_name: kcs-asset-db-production
+    env_file: /etc/kcs-orbit/asset-db.env
+    volumes: [asset_database:/var/lib/postgresql/data]
+    networks: [asset_private]
+    labels: {kcs.application: KCS_ASSET_SENTINEL, kcs.environment: production}
+    mem_limit: 350m
+    pids_limit: 180
+    restart: unless-stopped
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 10s
+      timeout: 5s
+      retries: 12
+  asset_web:
+    image: ${ASSET_SENTINEL_IMAGE:?Set the tested immutable asset image}
+    container_name: kcs-asset-web-production
+    env_file: /etc/kcs-orbit/asset-api.env
+    user: '1000:1000'
+    read_only: true
+    tmpfs: ['/tmp:rw,noexec,nosuid,size=64m']
+    volumes: [asset_uploads:/data/uploads]
+    networks: [asset_private, kcs_edge]
+    labels: {kcs.application: KCS_ASSET_SENTINEL, kcs.environment: production}
+    mem_limit: 500m
+    cpus: 1.0
+    pids_limit: 200
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    depends_on: {asset_db: {condition: service_healthy}}
+    healthcheck:
+      test: [CMD, node, -e, 'fetch("http://127.0.0.1:4605/health").then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))']
+      interval: 15s
+      timeout: 5s
+      retries: 12
+  asset_migrate:
+    image: ${ASSET_SENTINEL_IMAGE:?Set the tested immutable asset image}
+    profiles: [migration]
+    env_file: /etc/kcs-orbit/asset-migrate.env
+    command: [./node_modules/.bin/prisma, migrate, deploy]
+    networks: [asset_private]
+    read_only: true
+    tmpfs: ['/tmp:rw,noexec,nosuid,size=64m']
+    mem_limit: 450m
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+networks:
+  asset_private:
+    name: kcs-asset-sentinel-production-internal
+    internal: true
+  kcs_edge:
+    external: true
+    name: kcs-orbit-production_kcs_edge
+volumes:
+  asset_database: {name: kcs_asset_sentinel_production_database}
+  asset_uploads: {name: kcs_asset_sentinel_production_uploads}

@@ -300,6 +300,8 @@ enum DisciplineResolutionStatus {
 }
 
 model User {
+  academyLaunchTickets NexusAcademyLaunchTicket[]
+  academySessions NexusAcademySession[]
   remoteLessons RemoteLesson[] @relation("RemoteLessonOwner")
   remoteConnections RemoteConnection[]
   assignmentDrafts AssignmentDraft[]
@@ -2719,4 +2721,25 @@ model AssetLaunchTicket {
   consumeKeyHash String?
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   @@index([userId,expiresAt])
+}
+
+model NexusAcademyLaunchTicket {
+ tokenHash String @id
+ userId String
+ workspace String?
+ credentialStamp String
+ expiresAt DateTime
+ createdAt DateTime @default(now())
+ user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+ @@index([expiresAt])
+}
+model NexusAcademySession {
+ tokenHash String @id
+ userId String
+ workspace String?
+ credentialStamp String
+ expiresAt DateTime
+ createdAt DateTime @default(now())
+ user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+ @@index([userId,expiresAt])
 }

@@ -1,0 +1,8 @@
+[Unit]
+Description=Verified encrypted backup of KCS Assets
+[Service]
+Type=oneshot
+User=root
+UMask=0077
+ExecStart=/usr/bin/python3 /opt/kcs-orbit/app/ops/asset-sentinel/backup-production.py
+Nice=10
