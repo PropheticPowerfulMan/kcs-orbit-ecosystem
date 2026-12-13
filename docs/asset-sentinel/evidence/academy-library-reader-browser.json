@@ -1,0 +1,31 @@
+{
+  "passed": 4,
+  "results": [
+    {
+      "role": "parent",
+      "formLogin": true,
+      "automaticRole": true,
+      "libraryReader": true,
+      "pdfReader": true
+    },
+    {
+      "role": "staff",
+      "correctReaderNavigation": true
+    },
+    {
+      "role": "media",
+      "correctReaderNavigation": true
+    },
+    {
+      "role": "discipline",
+      "correctReaderNavigation": true
+    }
+  ],
+  "loginSelectors": 0,
+  "pageErrors": 0,
+  "responsiveWidths": [
+    1440,
+    768,
+    390
+  ]
+}

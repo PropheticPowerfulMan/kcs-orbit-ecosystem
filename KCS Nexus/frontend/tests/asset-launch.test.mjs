@@ -1,0 +1,5 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {workspaceUrl} from '../src/utils/launchNexusWorkspace.ts';
+globalThis.window={location:{origin:'https://kinshasachristianschool.org'}};
+test('Assets launches at the approved school path',()=>assert.equal(workspaceUrl('assets','https://kinshasachristianschool.org/kcs_orbit_sentinel/?lang=fr#ticket=opaque'),'https://kinshasachristianschool.org/kcs_orbit_sentinel/?lang=fr#ticket=opaque'));
+test('Previously issued Assets links remain compatible during migration',()=>assert.equal(workspaceUrl('assets','https://orbit-api.kinshasachristianschool.org/asset-sentinel/'),'https://orbit-api.kinshasachristianschool.org/asset-sentinel/'));
+test('Assets rejects untrusted origins, credentials and unrelated school paths',()=>{for(const url of ['https://evil.invalid/kcs_orbit_sentinel/','https://user:password@kinshasachristianschool.org/kcs_orbit_sentinel/','https://kinshasachristianschool.org/sentinel/','https://kinshasachristianschool.org/kcs_orbit_sentinel-extra/','https://orbit-api.kinshasachristianschool.org/kcs_orbit_sentinel/'])assert.throws(()=>workspaceUrl('assets',url))});

@@ -1,10 +1,11 @@
 export type LinkedWorkspace='academy'|'elections'|'eduplanner'|'assets'
-const origins:Record<LinkedWorkspace,string>={assets:'https://orbit-api.kinshasachristianschool.org',academy:'https://academy.kinshasachristianschool.org',elections:'https://kcsparentelection.kinshasachristianschool.org',eduplanner:'https://kinshasachristianschool.org'}
+const origins:Record<LinkedWorkspace,string>={assets:'https://kinshasachristianschool.org',academy:'https://academy.kinshasachristianschool.org',elections:'https://kcsparentelection.kinshasachristianschool.org',eduplanner:'https://kinshasachristianschool.org'}
 export class WorkspaceLaunchError extends Error {}
 export function workspaceUrl(app:LinkedWorkspace,value:string){
  const url=new URL(value,window.location.origin)
- if(url.origin!==origins[app]||url.username||url.password)throw new WorkspaceLaunchError('INVALID_DESTINATION')
- const path=app==='assets'?/^\/asset-sentinel\/$/:app==='academy'?/^\/(?:api\/auth\/callback\/?|login\/?)$/:app==='eduplanner'?/^\/lesson-plan\/$/:/^\/(?:admin\/|student-government\/)?(?:sso|login)\/$/
+ const legacyAssets=app==='assets'&&url.origin==='https://orbit-api.kinshasachristianschool.org'&&/^\/asset-sentinel\/$/.test(url.pathname)
+ if((url.origin!==origins[app]&&!legacyAssets)||url.username||url.password)throw new WorkspaceLaunchError('INVALID_DESTINATION')
+ const path=app==='assets'?/^\/(?:kcs_orbit_sentinel|asset-sentinel)\/$/:app==='academy'?/^\/(?:api\/auth\/callback\/?|login\/?)$/:app==='eduplanner'?/^\/lesson-plan\/$/:/^\/(?:admin\/|student-government\/)?(?:sso|login)\/$/
  if(!path.test(url.pathname))throw new WorkspaceLaunchError('INVALID_DESTINATION')
  return url.href
 }

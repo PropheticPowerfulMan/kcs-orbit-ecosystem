@@ -2,8 +2,8 @@
 
 ## Locations
 - Review: https://staging.kinshasachristianschool.org/assets/
-- Live Assets: https://orbit-api.kinshasachristianschool.org/asset-sentinel/
-- Nexus compatibility path redirects to the separate-origin application.
+- Live Assets: https://kinshasachristianschool.org/kcs_orbit_sentinel/
+- The application uses the school website path; old Assets URLs redirect to it. No new subdomain is required.
 - Existing Attendance Sentinel remains a separate application and is not deployed by this release.
 
 ## Identity and scope

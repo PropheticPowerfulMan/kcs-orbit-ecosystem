@@ -11,10 +11,11 @@
 }
 {$ORBIT_API_DOMAIN} {
   import security_headers
-  # Separate asset PWA origin: it cannot read Nexus browser credentials.
-  redir /asset-sentinel /asset-sentinel/ 308
-  handle /asset-sentinel/* {
-    reverse_proxy asset_web:4605
+  # Preserve old Assets links without creating another DNS name.
+  @legacy_asset path /asset-sentinel /asset-sentinel/*
+  handle @legacy_asset {
+    uri strip_prefix /asset-sentinel
+    redir https://kinshasachristianschool.org/kcs_orbit_sentinel{uri} 308
   }
   handle {
     reverse_proxy orbit_api:4500
@@ -39,9 +40,16 @@
     reverse_proxy {$KCS_CLASSROOM_UPSTREAM:172.19.0.1:7880}
   }
 
-  # Compatibility link redirects to the isolated asset application origin.
+  # Independent Assets PWA scope; attendance Sentinel remains /sentinel/.
+  redir /kcs_orbit_sentinel /kcs_orbit_sentinel/ 308
+  handle /kcs_orbit_sentinel/* {
+    reverse_proxy asset_web:4605
+  }
   @asset_main path /asset-sentinel /asset-sentinel/*
-  redir @asset_main https://{$ORBIT_API_DOMAIN}{uri} 308
+  handle @asset_main {
+    uri strip_prefix /asset-sentinel
+    redir /kcs_orbit_sentinel{uri} 308
+  }
 
   redir /jury /jury/ 308
   handle_path /jury/api/* {

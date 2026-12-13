@@ -12,6 +12,7 @@ export function mediaRequestAllowed(method:string,originalUrl:string,userId:stri
  if(method==='POST'&&path==='/api/notifications/bulk-delete')return true
  if(method==='GET')return path==='/api/auth/me'||path==='/api/auth/avatar/'+encodeURIComponent(userId)
  if(method==='PUT')return ['/api/auth/profile','/api/auth/change-password','/api/auth/access-code'].includes(path)
+ if(method==='POST'&&path==='/api/academy/launch')return true
  if(method==='POST')return ['/api/auth/2fa/setup','/api/auth/2fa/toggle','/api/auth/2fa/verify'].includes(path)
  return false
 }

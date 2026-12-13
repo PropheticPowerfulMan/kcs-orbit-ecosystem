@@ -10,7 +10,7 @@ trap cleanup EXIT
 git -C "$ROOT" archive "$RELEASE:KCS Orbit Sentinel" | tar -xf - -C "$WORK"
 docker run --rm --network bridge --memory 1500m \
  --tmpfs /tmp:rw,exec,size=256m --tmpfs /app/node_modules:rw,exec,size=512m \
- -e "ASSET_WEB_BASE=${ASSET_WEB_BASE:-/asset-sentinel/}" \
+ -e "ASSET_WEB_BASE=${ASSET_WEB_BASE:-/kcs_orbit_sentinel/}" \
  -e "VITE_ASSET_VERSION=$RELEASE" -e VITE_ASSET_ENV=production \
  -e "VITE_NEXUS_PUBLIC_URL=${NEXUS_PUBLIC_URL:-https://kinshasachristianschool.org/}" \
  -v "$WORK/frontend:/app" -w /app node:22-alpine \

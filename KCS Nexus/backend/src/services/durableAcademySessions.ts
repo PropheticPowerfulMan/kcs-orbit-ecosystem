@@ -1,6 +1,6 @@
 import {createHash,randomBytes} from 'node:crypto'
 import {prisma} from '../config/prisma.js'
-import type {AcademicWorkspace} from '../utils/academicApplicationAccess.js'
+import type {AcademyWorkspace as AcademicWorkspace} from '../utils/academyLibraryAccess.js'
 const hash=(value:string)=>createHash('sha256').update(value).digest('hex')
 const stamp=(password:string|null)=>hash('academy-credential:'+String(password))
 type Row={userId:string;workspace:AcademicWorkspace|null;expiresAt:Date;credentialStamp:string}
