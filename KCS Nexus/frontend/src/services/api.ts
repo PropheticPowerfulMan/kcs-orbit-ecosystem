@@ -296,7 +296,7 @@ export const studentsAPI = {
   submitInteractiveAssignment: (submissionId: string, answers: Array<{ questionId: string; answer: unknown }>) => api.post(`/students/me/assignments/${submissionId}/submit-quiz`, { answers }, { timeout: 60_000 }),
   submitMyAssignment: (submissionId: string, fileName: string) => api.patch(`/students/me/assignments/${submissionId}/submit`, { fileName }),
   update: (id: string, data: object, config?: object) => api.put(`/students/${id}`, data, config),
-  delete: (id: string, data: { confirmation: 'ARCHIVER'; reason: string }) => api.delete(`/students/${id}`, { data }),
+  delete: (id: string, data?: object) => api.post('/entity-archives', { ...data, kind: 'student', identifier: id }),
 }
 
 // --- Registry API ---
@@ -315,7 +315,7 @@ export const registryAPI = {
   resetAccess: (entityType: 'parent' | 'student' | 'teacher', identifier: string) => api.post(`/registry/entities/${entityType}/${encodeURIComponent(identifier)}/reset-access`),
   parentAccessStatuses: () => api.get('/registry/parents/access-statuses'),
   setParentAccess: (identifier: string, blocked: boolean, reason?: string) => api.patch('/registry/parents/' + encodeURIComponent(identifier) + '/account-access', { blocked, reason }),
-  deleteEntity: (entityType: 'parent' | 'student' | 'teacher', identifier: string, identifierType: 'orbitId' | 'externalId' = 'orbitId') => api.delete(`/registry/entities/${entityType}/${identifier}`, { params: { identifierType } }),
+  deleteEntity: (entityType: 'parent' | 'student' | 'teacher', identifier: string, _identifierType: 'orbitId' | 'externalId' = 'orbitId', data?: object) => api.post('/entity-archives', { ...data, kind: entityType === 'teacher' ? 'employee' : entityType, identifier }),
   registerFamily: (data: object) => api.post('/registry/families', data),
 }
 
@@ -369,7 +369,7 @@ export const employeesAPI = {
   getById: (id: string) => api.get('/employees/' + id),
   create: (data: object) => api.post('/employees', data),
   update: (id: string, data: object) => api.patch('/employees/' + id, data),
-  delete: (id: string) => api.delete('/employees/' + id),
+  delete: (id: string, data: {confirmation: string; reason: string; identifier?: string}) => api.post('/entity-archives', { ...data, kind: 'employee', identifier: data.identifier || id }),
   resetAccess: (id: string) => api.post(`/registry/entities/teacher/${encodeURIComponent(id)}/reset-access`),
 }
 
@@ -725,4 +725,10 @@ export const teachingAttendanceAPI = {
  regularity: (params:object) => api.get('/teaching-attendance/regularity',{params}),
  schedule: (params:object) => api.get('/teaching-attendance/schedule',{params}),
  publishSchedule: (data:object) => api.put('/teaching-attendance/schedule',data,teachingMutation),
+}
+
+export const entityArchivesAPI = {
+ list:()=>api.get('/entity-archives'),
+ resume:(id:string)=>api.post('/entity-archives/'+encodeURIComponent(id)+'/resume',{confirmation:'ARCHIVER'}),
+ restore:(id:string,reason:string)=>api.post('/entity-archives/'+encodeURIComponent(id)+'/restore',{confirmation:'RESTAURER',reason}),
 }

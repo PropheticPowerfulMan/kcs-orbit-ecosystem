@@ -23,6 +23,20 @@ export async function submitCourseFinalGrades(actorId: string, payload: Submissi
     const course = await tx.course.findUnique({ where: { id: payload.courseId }, include: { teacher: true, enrollments: { select: { studentId: true, student: { select: { studentNumber: true, user: { select: { orbitUserId: true } } } } } } } })
     if (!course) throw new ApiError(404, 'Course not found')
     if (course.teacher.userId !== actorId) throw new ApiError(403, 'Only the assigned teacher may submit these grades')
+    const periods = academicTermAliases(payload.term).map(term => academicPeriodKey(payload.academicYear, term as Parameters<typeof academicPeriodKey>[1], 'SUBMITTED'))
+    const derivedTerms = ['Semester 1', 'Semester 2', 'Annual final'].filter(term => reportCardSourceTerms(term).includes(payload.term))
+    const approvedPeriods = [payload.term, ...derivedTerms].flatMap(academicTermAliases).map(term => academicPeriodKey(payload.academicYear, term as Parameters<typeof academicPeriodKey>[1], 'APPROVED'))
+    const targetApproved = academicTermAliases(payload.term).map(term => academicPeriodKey(payload.academicYear, term as Parameters<typeof academicPeriodKey>[1], 'APPROVED'))
+    // Reconcile the whole submitted course/cycle, including learners withdrawn since the last submission.
+    // Explicitly ungraded learners still enrolled keep their previous submitted results.
+    const previous = await tx.grade.findMany({ where: { courseId: course.id, assignmentId: null, period: { in: [...periods,...targetApproved] } }, select: { id:true,studentId: true, score:true,maxScore:true,percentage: true,letterGrade:true, period: true,createdAt:true } })
+    const candidateIds=[...new Set([...course.enrollments.map(row=>row.studentId),...previous.map(row=>row.studentId)])].sort()
+    if(candidateIds.length)await tx.$queryRawUnsafe('SELECT id FROM "StudentProfile" WHERE id = ANY($1::text[]) ORDER BY id FOR UPDATE',candidateIds)
+    const preservedProfiles=await tx.studentProfile.findMany({where:{id:{in:candidateIds},OR:[{archive:{isNot:null}},{status:{in:['archived','graduated','dismissed','expelled','deleted','inactive'],mode:'insensitive'}}]},select:{id:true}})
+    const archivedLearnerIds=preservedProfiles.map(row=>row.id),archivedLearners=new Set(archivedLearnerIds)
+    // An archived learner keeps the official results issued before archival.
+    // Ordinary withdrawals of active learners continue through roster reconciliation.
+    course.enrollments=course.enrollments.filter(row=>!archivedLearners.has(row.studentId))
     const lookup = new Map<string, string>()
     for (const row of course.enrollments) for (const key of [row.studentId, row.student.studentNumber, row.student.user.orbitUserId]) if (key) lookup.set(key.trim().toLowerCase(), row.studentId)
     const results = payload.results.map(row => ({ ...row, studentId: [row.studentId, row.studentNumber].map(key => key ? lookup.get(key.trim().toLowerCase()) : undefined).find(Boolean) ?? row.studentId }))
@@ -33,19 +47,12 @@ export async function submitCourseFinalGrades(actorId: string, payload: Submissi
     const covered = new Set([...ids, ...ungradedIds])
     if (new Set(ungradedIds).size !== ungradedIds.length || ungradedIds.some(id => ids.includes(id) || !course.enrollments.some(enrollment => enrollment.studentId === id))) throw new ApiError(400, 'Invalid or overlapping ungraded learner list')
     if (covered.size !== course.enrollments.length) throw new ApiError(409, 'The submission must account for every enrolled learner, with a result or an explicit ungraded status. Refresh the roster before submitting.')
-    const periods = academicTermAliases(payload.term).map(term => academicPeriodKey(payload.academicYear, term as Parameters<typeof academicPeriodKey>[1], 'SUBMITTED'))
-    const derivedTerms = ['Semester 1', 'Semester 2', 'Annual final'].filter(term => reportCardSourceTerms(term).includes(payload.term))
-    const approvedPeriods = [payload.term, ...derivedTerms].flatMap(academicTermAliases).map(term => academicPeriodKey(payload.academicYear, term as Parameters<typeof academicPeriodKey>[1], 'APPROVED'))
-    const targetApproved = academicTermAliases(payload.term).map(term => academicPeriodKey(payload.academicYear, term as Parameters<typeof academicPeriodKey>[1], 'APPROVED'))
-    // Reconcile the whole submitted course/cycle, including learners withdrawn since the last submission.
-    // Explicitly ungraded learners still enrolled keep their previous submitted results.
-    const previous = await tx.grade.findMany({ where: { courseId: course.id, assignmentId: null, period: { in: [...periods,...targetApproved] } }, select: { id:true,studentId: true, score:true,maxScore:true,percentage: true,letterGrade:true, period: true,createdAt:true } })
-    const {withdrawnIds,affectedIds:reconciledIds}=reconcileSubmissionRoster(course.enrollments.map(row=>row.studentId),ids,previous.map(row=>row.studentId))
+    const {withdrawnIds,affectedIds:reconciledIds}=reconcileSubmissionRoster(course.enrollments.map(row=>row.studentId),ids,previous.filter(row=>!archivedLearners.has(row.studentId)).map(row=>row.studentId))
     const affectedIds=options.withdrawalsOnly?withdrawnIds:reconciledIds
-    if(!affectedIds.length)return {count:0,withdrawnLearnersReconciled:0,reportCardDraftsUpdated:0,propagationVerified:true}
+    if(!affectedIds.length)return {count:0,withdrawnLearnersReconciled:0,reportCardDraftsUpdated:0,archivedLearnersPreserved:archivedLearnerIds.length,propagationVerified:true}
     const withdrawnApprovedGrades=withdrawnIds.length?await tx.grade.findMany({where:{courseId:course.id,studentId:{in:withdrawnIds},assignmentId:null,period:{in:approvedPeriods}}}):[]
     // The course lock above and ordered learner locks serialize roster changes and concurrent subject submissions.
-    await tx.$queryRaw(Prisma.sql`SELECT id FROM "StudentProfile" WHERE id IN (${Prisma.join(affectedIds)}) ORDER BY id FOR UPDATE`)
+    // Candidate learner rows are already locked above, before archive-status checks.
     await tx.grade.deleteMany({ where: { courseId: course.id, studentId: { in: affectedIds }, assignmentId: null, period: { in: periods } } })
     // Remove the withdrawn subject's frozen quarter/aggregate results before recalculating the cards.
     if(withdrawnIds.length)await tx.grade.deleteMany({where:{courseId:course.id,studentId:{in:withdrawnIds},assignmentId:null,period:{in:approvedPeriods}}})
@@ -95,9 +102,9 @@ export async function submitCourseFinalGrades(actorId: string, payload: Submissi
       }
     }
     await tx.grade.deleteMany({ where: { studentId: { in: affectedIds }, assignmentId: null, period: { in: approvedPeriods } } })
-    await tx.auditLog.create({ data: { actorId, action: options.withdrawalsOnly?'FINAL_GRADES_WITHDRAWALS_RECONCILED':'FINAL_GRADES_SUBMITTED', targetType: 'Course', targetId: course.id, metadata: JSON.parse(JSON.stringify({ academicYear: payload.academicYear, term: payload.term, count: created.count, results, ungradedStudentIds: ungradedIds, withdrawnApprovedGrades,withdrawalsOnly:options.withdrawalsOnly===true,withdrawnStudentIds:withdrawnIds,affectedStudentIds:affectedIds,missingResultPolicy: 'Preserve previous submissions only for ungraded learners still enrolled', replacesPreviousSubmission: previous.length > 0, previousGrades: previous, previousCards: currentCards, reportCardDraftsUpdated: cards.length })) } })
+    await tx.auditLog.create({ data: { actorId, action: options.withdrawalsOnly?'FINAL_GRADES_WITHDRAWALS_RECONCILED':'FINAL_GRADES_SUBMITTED', targetType: 'Course', targetId: course.id, metadata: JSON.parse(JSON.stringify({ academicYear: payload.academicYear, term: payload.term, count: created.count, results, ungradedStudentIds: ungradedIds, withdrawnApprovedGrades,withdrawalsOnly:options.withdrawalsOnly===true,withdrawnStudentIds:withdrawnIds,affectedStudentIds:affectedIds,missingResultPolicy: 'Preserve previous submissions only for ungraded learners still enrolled', replacesPreviousSubmission: previous.length > 0, previousGrades: previous, archivedLearnerIds, previousCards: currentCards, reportCardDraftsUpdated: cards.length })) } })
     if (recipients.length) await tx.notification.createMany({ data: recipients.map(({ id: userId }) => ({ userId, title: options.withdrawalsOnly?'Course enrollment correction ready for review':previous.length ? 'Updated final course grades ready for review' : 'Final course grades ready for review', message: course.name + ': ' + (options.withdrawalsOnly?withdrawnIds.length+' withdrawn learner record(s) reconciled':created.count+' final grade(s)') + ', ' + termLabel, type: 'INFO', link: '/admin/report-cards' })) })
     await synchronizeStudentAcademicMetrics(tx, affectedIds)
-    return { course: { id: course.id, name: course.name, code: course.code }, academicYear: payload.academicYear, term: payload.term, count: created.count, ungradedCount: ungradedIds.length, officialEnrollmentCount: course.enrollments.length, reportCardDraftsUpdated: options.withdrawalsOnly?0:ids.length, withdrawnLearnersReconciled:withdrawnIds.length, affectedReportCardDraftsUpdated:cards.length, superAdministrationQueued: true, superAdministrationNotified: recipients.length, propagationVerified: true, replacesPreviousSubmission: previous.length > 0 }
+    return { course: { id: course.id, name: course.name, code: course.code }, academicYear: payload.academicYear, term: payload.term, count: created.count, ungradedCount: ungradedIds.length, officialEnrollmentCount: course.enrollments.length, reportCardDraftsUpdated: options.withdrawalsOnly?0:ids.length, archivedLearnersPreserved:archivedLearnerIds.length,withdrawnLearnersReconciled:withdrawnIds.length, affectedReportCardDraftsUpdated:cards.length, superAdministrationQueued: true, superAdministrationNotified: recipients.length, propagationVerified: true, replacesPreviousSubmission: previous.length > 0 }
   }, { maxWait: 10_000, timeout: 60_000 })
 }

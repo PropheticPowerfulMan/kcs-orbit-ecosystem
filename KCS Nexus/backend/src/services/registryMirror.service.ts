@@ -30,8 +30,8 @@ export function matchCanonicalMirror(entity:OrbitRegistryEntitySnapshot,users:an
  const compatible=users.filter(user=>!user.orbitUserId&&(type==='student'?user.studentProfile&&keys.has(user.studentProfile.studentNumber):type==='teacher'?[user.teacherProfile?.employeeNumber,user.staffProfile?.employeeNumber].some(key=>key&&keys.has(key)):user.role==='PARENT'&&entity.email&&String(user.email).toLowerCase()===entity.email.toLowerCase()))
  return compatible.length===1?compatible[0]:null
 }
-async function archiveDeletedMirror(identity:OrbitDeletedIdentity,users:any[]){
- const user=matchCanonicalMirror(identity,users,identity.entityType);if(!user||user.id==='configured-superadmin')return false
+async function archiveDeletedMirror(identity:OrbitDeletedIdentity,users:any[],fetchStartedAt=Infinity){
+ const user=matchCanonicalMirror(identity,users,identity.entityType);if(!user||user.id==='configured-superadmin'||user.updatedAt.getTime()>fetchStartedAt)return false
  const staleParentLinks=user.role==='PARENT'?await prisma.parentStudentLink.count({where:{parentId:user.id}}):0
  if(user.accountBlockedAt&&(!user.studentProfile||user.studentProfile.archive)&&!staleParentLinks)return false
  const actor=await prisma.user.findUnique({where:{email:env.SUPERADMIN_EMAIL},select:{id:true}})
@@ -59,7 +59,7 @@ export function reconcileRegistryMirrors(directory?:OrbitSharedDirectory){
   const snapshot=directory??await getOrbitSharedDirectory(true,true)
   const users=await prisma.user.findMany({include:{studentProfile:{include:{archive:{select:{id:true}},parentLinks:{select:{parentId:true,relation:true,parent:{select:{orbitUserId:true}}}}}},teacherProfile:true,staffProfile:true}})
   let updated=0,archived=0,failed=0
-  for(const identity of snapshot.deletedEntities??[]){try{if(await archiveDeletedMirror(identity,users))archived++}catch(error){failed++;console.error('[registry-mirror] Confirmed deletion could not be applied',{id:identity.id,error:error instanceof Error?error.message:'unknown'})}}
+  for(const identity of snapshot.deletedEntities??[]){try{if(await archiveDeletedMirror(identity,users,fetchStartedAt))archived++}catch(error){failed++;console.error('[registry-mirror] Confirmed deletion could not be applied',{id:identity.id,error:error instanceof Error?error.message:'unknown'})}}
   for(const[type,rows]of [['parent',snapshot.parents],['student',snapshot.students],['teacher',snapshot.teachers]] as const){
    for(const entity of rows){if(snapshot.deletedEntities?.some(row=>row.entityType===type&&row.id===entity.id))continue;const user=matchCanonicalMirror(entity,users,type);if(!user||user.studentProfile?.archive||user.updatedAt.getTime()>fetchStartedAt)continue;const patch=canonicalIdentityPatch(entity,user,type);if(!Object.keys(patch).length)continue
     try{const canonical:OrbitRegistryEntitySnapshot={...entity};delete canonical.accessCode;delete canonical.dateOfBirth;await synchronizeOrbitEntityToNexus({entityType:type,entity:canonical,patch,identifier:entity.id,preserveAdditionalParentLinks:true,expectedUpdatedAt:user.updatedAt,expectedStudentClass:user.studentProfile?{grade:user.studentProfile.grade,section:user.studentProfile.section}:undefined});updated++}catch(error){failed++;console.error('[registry-mirror] Canonical update could not be applied',{id:entity.id,error:error instanceof Error?error.message:'unknown'})}

@@ -1,3 +1,4 @@
+import {deletedRegistryIdentityIds} from '../services/registry-deletion';
 import { Request, Response } from "express";
 import { prisma } from "../db";
 import { eventBus } from "../events/eventBus";
@@ -56,12 +57,13 @@ export async function listStudents(req: Request, res: Response) {
     return res.json({ visibility: directory.visibility, students: directory.students });
   }
 
+  const [removedStudents,removedParents]=await Promise.all([deletedRegistryIdentityIds(prisma,getOrganizationId(req),'student'),deletedRegistryIdentityIds(prisma,getOrganizationId(req),'parent')]);
   const students = await prisma.student.findMany({
-    where: organizationWhere(req),
+    where: {...organizationWhere(req),id:{notIn:removedStudents}},
     include: { class: true, parent: true },
     orderBy: { createdAt: "desc" }
   });
-  res.json(students);
+  res.json(students.map(row=>row.parentId&&removedParents.includes(row.parentId)?{...row,parentId:null,parent:null}:row));
 }
 
 export async function createParent(req: Request, res: Response) {
@@ -78,9 +80,10 @@ export async function listParents(req: Request, res: Response) {
     return res.json({ visibility: directory.visibility, parents: directory.parents });
   }
 
+  const [removedParents,removedStudents]=await Promise.all([deletedRegistryIdentityIds(prisma,getOrganizationId(req),'parent'),deletedRegistryIdentityIds(prisma,getOrganizationId(req),'student')]);
   const parents = await prisma.parent.findMany({
-    where: organizationWhere(req),
-    include: { students: true }
+    where: {...organizationWhere(req),id:{notIn:removedParents}},
+    include: { students: {where:{id:{notIn:removedStudents}}} }
   });
   res.json(parents);
 }
@@ -99,7 +102,8 @@ export async function listTeachers(req: Request, res: Response) {
     return res.json({ visibility: directory.visibility, teachers: directory.teachers });
   }
 
-  const teachers = await prisma.teacher.findMany({ where: organizationWhere(req) });
+  const removed=await deletedRegistryIdentityIds(prisma,getOrganizationId(req),'teacher');
+  const teachers = await prisma.teacher.findMany({ where: {...organizationWhere(req),id:{notIn:removed}} });
   res.json(teachers);
 }
 
@@ -112,11 +116,12 @@ export async function createClass(req: Request, res: Response) {
 }
 
 export async function listClasses(req: Request, res: Response) {
+  const [removedTeachers,removedStudents]=await Promise.all([deletedRegistryIdentityIds(prisma,getOrganizationId(req),'teacher'),deletedRegistryIdentityIds(prisma,getOrganizationId(req),'student')]);
   const classes = await prisma.class.findMany({
     where: organizationWhere(req),
-    include: { teacher: true, students: true }
+    include: { teacher: true, students: {where:{id:{notIn:removedStudents}}} }
   });
-  res.json(classes);
+  res.json(classes.map(row=>row.teacherId&&removedTeachers.includes(row.teacherId)?{...row,teacherId:null,teacher:null}:row));
 }
 
 export async function createPayment(req: Request, res: Response) {

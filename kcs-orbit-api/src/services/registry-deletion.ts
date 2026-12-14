@@ -19,3 +19,9 @@ export async function registryIdentityWasDeleted(db:Pick<Prisma.TransactionClien
 export async function deletedRegistryIdentifiers(db:Pick<Prisma.TransactionClient,'auditLog'>,organizationId:string,identifiers:unknown[]){const hashes=new Set(identifiers.filter(Boolean).map(accessHash));if(!hashes.size)return false;const rows=await db.auditLog.findMany({where:{organizationId,action:'ECOSYSTEM_ACCOUNT_ACCESS_POLICY'},select:{metadata:true}});return rows.some(row=>{const m=row.metadata as {registryDeletion?:boolean;blocked?:boolean;identifierHashes?:string[]}|null;return m?.registryDeletion===true&&m.blocked===true&&m.identifierHashes?.some(hash=>hashes.has(hash))})}
 
 export async function staleSourceRegistryReplay(db:Pick<Prisma.TransactionClient,'auditLog'|'externalLink'>,organizationId:string,entityType:string,externalId:string,occurredAt:string,appSlug:any){const date=new Date(occurredAt);if(!Number.isFinite(date.getTime()))return false;const link=await db.externalLink.findFirst({where:{organizationId,entityType,externalId,appSlug},select:{nexusEntityId:true}});if(!link)return false;return Boolean(await db.auditLog.findFirst({where:{organizationId,entityType,entityId:link.nexusEntityId,action:'REGISTRY_DIRECT_EDIT',createdAt:{gt:date}},select:{id:true}}))}
+
+/** Reversible archive tombstones hide current directory entries without removing history. */
+export async function deletedRegistryIdentityIds(db:Pick<Prisma.TransactionClient,'auditLog'>,organizationId:string|undefined,type:'parent'|'student'|'teacher'){
+ const rows=await db.auditLog.findMany({where:{...(organizationId?{organizationId}:{}),action:'ECOSYSTEM_ACCOUNT_ACCESS_POLICY'},select:{metadata:true}});
+ return rows.flatMap(row=>{const m=row.metadata as {registryDeletion?:boolean;blocked?:boolean;entityType?:string;entityId?:string}|null;return m?.registryDeletion===true&&m.blocked===true&&m.entityType===type&&typeof m.entityId==='string'?[m.entityId]:[]});
+}

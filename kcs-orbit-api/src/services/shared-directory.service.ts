@@ -184,7 +184,7 @@ function pickEntityDisplayId(
 export async function loadSharedDirectory(organizationId?: string): Promise<SharedDirectoryPayload> {
   const where = buildWhere(organizationId);
 
-  const [students, parents, teachers, externalLinks] = await Promise.all([
+  const [allStudents, allParents, allTeachers, externalLinks] = await Promise.all([
     prisma.student.findMany({
       where,
       select: {
@@ -280,6 +280,10 @@ export async function loadSharedDirectory(organizationId?: string): Promise<Shar
 
   const deletionPolicies=await prisma.auditLog.findMany({where:{...where,action:'ECOSYSTEM_ACCOUNT_ACCESS_POLICY'},select:{metadata:true}});
   const deletedEntities=deletionPolicies.flatMap(row=>{const m=row.metadata as Record<string,unknown>|null;return m?.registryDeletion===true&&m.blocked===true&&typeof m.entityId==='string'&&['student','parent','teacher'].includes(String(m.entityType))?[{id:m.entityId,entityType:String(m.entityType),externalIds:Array.isArray(m.externalIds)?m.externalIds as Array<{appSlug:string;externalId:string}>:[]}]:[]});
+  const removed=new Set(deletedEntities.map(row=>row.entityType+':'+row.id));
+  const students=allStudents.filter(row=>!removed.has('student:'+row.id)),parents=allParents.filter(row=>!removed.has('parent:'+row.id)),teachers=allTeachers.filter(row=>!removed.has('teacher:'+row.id));
+  const activeStudentIds=new Set(students.map(row=>row.id));
+  const activeParentIds=new Set(parents.map(row=>row.id));
   const typedLinks = externalLinks as Array<{ nexusEntityId: string; entityType: string; appSlug: string; externalId: string }>;
   const studentExternalIds = mapExternalIds(students.map((student) => student.id), typedLinks.filter((link) => link.entityType === "student"));
   const parentExternalIds = mapExternalIds(parents.map((parent) => parent.id), typedLinks.filter((link) => link.entityType === "parent"));
@@ -295,7 +299,7 @@ export async function loadSharedDirectory(organizationId?: string): Promise<Shar
       displayId: pickEntityDisplayId(externalIds, "family", parent.id),
       familyLabel: `${familyName} Family`,
       parentIds: [parent.id],
-      studentIds: parent.students.map((student) => student.id),
+      studentIds: parent.students.filter(student=>activeStudentIds.has(student.id)).map((student) => student.id),
       organizationId: parent.organizationId,
       externalIds,
     };
@@ -339,7 +343,7 @@ export async function loadSharedDirectory(organizationId?: string): Promise<Shar
           relatedClassName: student.class?.name,
           classId: student.classId,
         }),
-        parentId: student.parentId,
+        parentId: student.parentId&&activeParentIds.has(student.parentId)?student.parentId:null,
         organizationId: student.organizationId,
         externalIds,
       };
@@ -365,7 +369,7 @@ export async function loadSharedDirectory(organizationId?: string): Promise<Shar
         additionalEmails: parent.additionalEmails ?? [],
         familyContacts: Array.isArray(parent.familyContacts) ? parent.familyContacts : [],
         organizationId: parent.organizationId,
-        studentIds: parent.students.map((student) => student.id),
+        studentIds: parent.students.filter(student=>activeStudentIds.has(student.id)).map((student) => student.id),
         externalIds,
       };
     }),

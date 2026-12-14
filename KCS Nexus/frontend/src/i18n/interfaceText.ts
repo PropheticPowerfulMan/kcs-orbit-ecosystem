@@ -1,7 +1,8 @@
+import {archiveFrenchText} from './archiveText'
 import {globalFrenchText} from './globalText'
 import {auditedFrenchText,auditedEnglishAliases} from './auditText'
 
-export const interfacePhrases:Record<string,string>={...globalFrenchText,...auditedFrenchText}
+export const interfacePhrases:Record<string,string>={...globalFrenchText,...auditedFrenchText,...archiveFrenchText}
 const englishByFrench = {...Object.fromEntries(Object.entries(interfacePhrases).map(([english, french]) => [french, english])), ...auditedEnglishAliases}
 const normalize = (value: string) => value.replace(/\s+/g, ' ').trim()
 const frenchByNormalizedEnglish = Object.fromEntries(Object.entries(interfacePhrases).map(([english, french]) => [normalize(english), french]))

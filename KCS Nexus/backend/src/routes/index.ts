@@ -1,3 +1,4 @@
+import {entityArchivesRouter} from './entity-archives.routes.js'
 import {learningResourceMediaRouter} from './learning-videos.routes.js'
 import {valueWordRouter} from './value-word.routes.js'
 import{classroomPassesRouter}from'./classroom-passes.routes.js'
@@ -91,6 +92,7 @@ router.use('/contact', contactRouter)
 router.use('/notifications', notificationsRouter)
 router.use('/ai', aiRouter)
 router.use('/admin', adminRouter)
+router.use('/entity-archives',entityArchivesRouter)
 router.use('/registry', registryRouter)
 router.use('/forum', forumRouter)
 router.use('/student-forum', studentForumRouter)
