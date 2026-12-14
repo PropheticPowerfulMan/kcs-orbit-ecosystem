@@ -45,6 +45,8 @@
   # Independent Assets PWA scope; attendance Sentinel remains /sentinel/.
   redir /kcs_orbit_sentinel /kcs_orbit_sentinel/ 308
   handle /kcs_orbit_sentinel/* {
+    @asset_static path /kcs_orbit_sentinel/vendor/* /kcs_orbit_sentinel/assets/* /kcs_orbit_sentinel/ /kcs_orbit_sentinel/index.html /kcs_orbit_sentinel/sw.js /kcs_orbit_sentinel/kcs-update.js /kcs_orbit_sentinel/app-version.json /kcs_orbit_sentinel/manifest.webmanifest
+    encode @asset_static zstd gzip
     reverse_proxy asset_web:4605
   }
   @asset_main path /asset-sentinel /asset-sentinel/*
