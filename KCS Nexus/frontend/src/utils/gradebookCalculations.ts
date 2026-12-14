@@ -4,7 +4,9 @@ export function gradebookScorePercentage(value: string, maxPoints: number): numb
   const normalized = value.trim().toUpperCase()
   if (!normalized || normalized === 'E' || normalized === 'I') return null
   if (normalized === 'U' || normalized === 'M') return 0
-  const numeric = Number(normalized)
+  // Accept the decimal separator used by French keyboards without rewriting saved scores.
+  const decimal = /^[+-]?(?:\d+(?:,\d*)?|,\d+)$/.test(normalized) ? normalized.replace(',', '.') : normalized
+  const numeric = Number(decimal)
   if (!Number.isFinite(numeric)) return null
   return Math.max(0, Math.min(100, numeric / Math.max(maxPoints, 1) * 100))
 }

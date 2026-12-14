@@ -271,6 +271,7 @@ const AdvancedGradebook = ({ courses, students, selectedCourseId, onSelectCourse
   const [rankingLimit, setRankingLimit] = useState('3')
   const [periodConfirmation, setPeriodConfirmation] = useState<'task' | 'submission' | null>(null)
   const [confirmedPeriod, setConfirmedPeriod] = useState(false)
+  const [confirmedExcludedWeights, setConfirmedExcludedWeights] = useState('')
   const [calendarPeriods, setCalendarPeriods] = useState<Array<{ type: string; sequence: number; startDate: string; endDate: string }>>([])
   const saveActionRef = useRef<(silent?: boolean) => Promise<boolean>>(async () => false)
   const weightRequests = useRef(new Map<string, Promise<unknown>>())
@@ -639,6 +640,7 @@ const AdvancedGradebook = ({ courses, students, selectedCourseId, onSelectCourse
 
   const getWeightedAverage = (studentId: string) => gradebookWeightedAverage(studentId, visibleAssignments, displayCategories, scores)
   const excludedAssessments = zeroWeightScoredAssessments(visibleAssignments, displayCategories, scores, enrolledCourseStudents.map(student => student.id))
+  const excludedWeightKey = cycleKey + '::' + excludedAssessments.map(task => task.id + ':' + task.category).sort().join('|')
   const proposedWeights = proposeScoredCategoryWeights(categories, excludedAssessments.map(task => task.category), defaultCategories)
   const applyWeightCorrection = async () => {
     if (periodReadOnly || weightFixSaving || loadedScope !== cycleKey) return
@@ -909,7 +911,7 @@ const AdvancedGradebook = ({ courses, students, selectedCourseId, onSelectCourse
     const ungradedRows = submissionAnalytics.filter(item => item.average === null)
     if (!gradedRows.length && excludedAssessments.length) { setWeightFixOpen(true); return }
     if (!gradedRows.length) return onAction(tr('Saisissez au moins une note numérique avant de soumettre ce cours.', 'Enter at least one numeric grade before submitting this course.'), true)
-    if (!periodVerified) { setConfirmedPeriod(false); setPeriodConfirmation('submission'); return }
+    if (!periodVerified || (excludedAssessments.length > 0 && confirmedExcludedWeights !== excludedWeightKey)) { setConfirmedPeriod(false); setConfirmedExcludedWeights(''); setPeriodConfirmation('submission'); return }
     setPeriodConfirmation(null)
     setSubmittingFinals(true)
     try {
@@ -1433,7 +1435,15 @@ const AdvancedGradebook = ({ courses, students, selectedCourseId, onSelectCourse
         <p className="text-[10px] font-black uppercase tracking-widest text-sky-700 dark:text-sky-300">{tr('Cours concerné', 'Selected course')}</p><p className="mt-1 break-words text-lg font-bold">{selectedCourse?.name}</p>
         <div className="mt-4 grid gap-3 sm:grid-cols-[.8fr_1.2fr]"><div className="rounded-xl bg-white p-3 shadow-sm dark:bg-kcs-blue-900"><span className="block text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-sky-200">{tr('Année scolaire', 'Academic year')}</span><b className="mt-1 block text-lg">{academicYear}</b></div><div className="rounded-xl bg-sky-800 p-3 text-white shadow-sm dark:bg-sky-700"><span className="block text-[10px] font-black uppercase tracking-wider text-sky-100">{tr('Période de destination', 'Destination period')}</span><b className="mt-1 block text-lg">{term}</b></div></div>
         <p className="mt-2 text-sm">{periodConfirmation === 'task' ? draft.title + ' · ' + draft.date : tr('Soumission des résultats disponibles du cours', 'Submit available course results')}</p>
-        </div><AcademicPeriodConfirmationSummary academicYear={academicYear} term={term}/>{periodConfirmation === 'submission' && <p className="mb-4 rounded-xl bg-sky-50 p-3 text-sm text-sky-900 dark:bg-sky-950 dark:text-sky-100">{tr('Les cellules vides sont exclues du calcul. Les élèves sans aucune note ne sont pas resoumis et leurs anciennes soumissions sont conservées.', 'Blank cells are excluded from calculations. Learners without any grades are not resubmitted and their earlier submissions are preserved.')} {submissionAnalytics.filter(item => item.average !== null).length} / {submissionAnalytics.length}</p>}{periodConfirmation === 'task' && dateSuggestedTerm && dateSuggestedTerm !== term && <div className="mb-4 rounded-xl bg-amber-50 p-4 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100">
+        </div><AcademicPeriodConfirmationSummary academicYear={academicYear} term={term}/>
+        {periodConfirmation === 'submission' && excludedAssessments.length > 0 && <div className="mb-4 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100">
+          <p className="font-bold"><AlertTriangle size={16} className="mr-2 inline"/>{tr('Des notes sont exclues de la moyenne', 'Some scores are excluded from the average')}</p>
+          <p className="mt-2">{tr('Ces évaluations contiennent des notes, mais leur catégorie vaut 0 %. Elles ne modifient donc pas la moyenne soumise.', 'These assessments have scores, but their category has a 0% weight. They do not change the submitted average.')}</p>
+          <ul className="mt-2 max-h-32 list-inside list-disc overflow-auto">{excludedAssessments.map(task => <li key={task.id}>{task.title} · {displayCategories.find(category => category.id === task.category)?.name || task.category} · 0%</li>)}</ul>
+          <button type="button" className="mt-3 rounded-xl border border-amber-600 px-3 py-2 font-bold" onClick={() => { setPeriodConfirmation(null); setWeightFixOpen(true) }}>{tr('Vérifier et corriger les poids', 'Review and correct weights')}</button>
+          <label className="mt-3 flex cursor-pointer items-start gap-3 font-semibold"><input type="checkbox" className="mt-1 h-5 w-5 shrink-0" checked={confirmedExcludedWeights === excludedWeightKey} onChange={event => setConfirmedExcludedWeights(event.target.checked ? excludedWeightKey : '')}/><span>{tr('Je confirme que ces évaluations doivent rester à 0 % pour cette soumission.', 'I confirm that these assessments should remain at 0% for this submission.')}</span></label>
+        </div>}
+{periodConfirmation === 'submission' && <p className="mb-4 rounded-xl bg-sky-50 p-3 text-sm text-sky-900 dark:bg-sky-950 dark:text-sky-100">{tr('Les cellules vides sont exclues du calcul. Les élèves sans aucune note ne sont pas resoumis et leurs anciennes soumissions sont conservées.', 'Blank cells are excluded from calculations. Learners without any grades are not resubmitted and their earlier submissions are preserved.')} {submissionAnalytics.filter(item => item.average !== null).length} / {submissionAnalytics.length}</p>}{periodConfirmation === 'task' && dateSuggestedTerm && dateSuggestedTerm !== term && <div className="mb-4 rounded-xl bg-amber-50 p-4 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100">
         <p>{tr('La date saisie correspond au calendrier officiel de', 'The entered date belongs to the official calendar period')} <b>{dateSuggestedTerm}</b>.</p>
         <button type="button" disabled={isFutureGradebookPeriod(periodAccess, academicYear, dateSuggestedTerm)} onClick={() => { chooseTerm(dateSuggestedTerm); setConfirmedPeriod(false) }} className="mt-3 rounded-lg bg-amber-700 px-4 py-2 font-bold text-white">{tr('Utiliser la période de cette date', 'Use the period for this date')}</button>{isFutureGradebookPeriod(periodAccess, academicYear, dateSuggestedTerm) && <p className="mt-2 font-semibold">{tr('La saisie reste dans le quarter ouvert par le SuperAdmin.', 'Grade entry remains in the quarter opened by the SuperAdmin.')}</p>}
         </div>}<label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-semibold text-emerald-950 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-100">
@@ -1442,7 +1452,7 @@ const AdvancedGradebook = ({ courses, students, selectedCourseId, onSelectCourse
         </label>
         <div className="mt-6 grid grid-cols-1 gap-3 border-t border-slate-100 pt-5 dark:border-sky-900 sm:grid-cols-2">
         <button type="button" onClick={() => setPeriodConfirmation(null)} className="rounded-xl border px-5 py-3 font-bold dark:border-slate-700 dark:text-white">{tr('Annuler', 'Cancel')}</button>
-        <button type="button" disabled={!confirmedPeriod} onClick={() => periodConfirmation === 'task' ? void addAssignment(true) : void submitFinalGrades(true)} className="rounded-xl bg-emerald-700 px-5 py-3 font-bold text-white disabled:opacity-40">{tr('Confirmer et continuer', 'Confirm and continue')}</button>
+        <button type="button" disabled={!confirmedPeriod || (periodConfirmation === 'submission' && excludedAssessments.length > 0 && confirmedExcludedWeights !== excludedWeightKey)} onClick={() => periodConfirmation === 'task' ? void addAssignment(true) : void submitFinalGrades(true)} className="rounded-xl bg-emerald-700 px-5 py-3 font-bold text-white disabled:opacity-40">{tr('Confirmer et continuer', 'Confirm and continue')}</button>
         </div>
         </section>
         </div>, document.body)}
