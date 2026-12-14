@@ -1,0 +1,38 @@
+
+import React,{useState} from 'react';
+import {useApp,useLoad,api,BASE,Button,Field,Icon,Section,Busy,ErrorState} from './core';
+export function AccountAccess(){
+ const{t,refresh,run}=useApp(),{data,error}=useLoad('/auth/account',refresh);
+ if(!data)return error?<ErrorState error={error}/>:<Busy/>;
+ if(data.type!=='LOCAL_MANAGER')return <Section title={t('Super Administrator access','Accès du Superadministrateur')} subtitle={t('Your existing Nexus credentials remain the authority for this account.','Vos identifiants Nexus habituels restent la référence pour ce compte.')} icon="ShieldCheck"><div className="notice"><Icon name="LockKeyhole"/>{t('The dedicated Assets manager uses a separate account. Its email and password never replace yours.','Le gestionnaire du patrimoine utilise un compte distinct. Son e-mail et son mot de passe ne remplacent jamais les vôtres.')}</div></Section>;
+ return <OwnAccessForm key={data.account.version} account={data.account}/>;
+}
+function OwnAccessForm({account}:any){
+ const{t,run}=useApp(),[email,setEmail]=useState(account.email),[name,setName]=useState(account.displayName),[current,setCurrent]=useState(''),[password,setPassword]=useState(''),[show,setShow]=useState(false);
+ return <Section title={t('My Assets access','Mon accès Patrimoine')} subtitle={t('A dedicated account, independent from other school applications.','Un compte dédié, indépendant des autres applications de l’école.')} icon="KeyRound"><form className="form-grid" onSubmit={e=>{e.preventDefault();run(async()=>{await api('/auth/account',{method:'POST',body:{version:account.version,email,displayName:name,currentPassword:current,...(password?{newPassword:password}:{})}});location.assign(BASE+'?access-updated=1')})}}>
+ <Field label={t('Manager name','Nom du gestionnaire')}><input required minLength={3} maxLength={180} value={name} onChange={e=>setName(e.target.value)}/></Field>
+ <Field label={t('Assets sign-in email','E-mail de connexion Patrimoine')}><input type="email" required maxLength={254} autoComplete="username" value={email} onChange={e=>setEmail(e.target.value)}/></Field>
+ <Field label={t('Current Assets password','Mot de passe Patrimoine actuel')}><input type="password" required maxLength={200} autoComplete="current-password" value={current} onChange={e=>setCurrent(e.target.value)}/></Field>
+ <Field label={t('New password · optional','Nouveau mot de passe · facultatif')} help={t('At least 16 characters. Leave empty to keep your current password.','Au moins 16 caractères. Laissez vide pour conserver le mot de passe actuel.')}><div className="credential"><input type={show?'text':'password'} minLength={16} maxLength={128} autoComplete="new-password" value={password} onChange={e=>setPassword(e.target.value)}/><button type="button" aria-label={t('Show or hide password','Afficher ou masquer le mot de passe')} onClick={()=>setShow(!show)}><Icon name={show?'EyeOff':'Eye'} size={18}/></button></div></Field>
+ <div className="notice full"><Icon name="ShieldCheck"/>{t('Saving closes all sessions of this Assets manager. Sign in again with the updated details. Other applications are unaffected.','L’enregistrement ferme toutes les sessions de ce gestionnaire Patrimoine. Reconnectez-vous avec les informations à jour. Les autres applications ne sont pas affectées.')}</div>
+ <Button type="submit" variant="primary" icon="Save">{t('Save my access','Enregistrer mon accès')}</Button></form></Section>;
+}
+export function ManagerAccessPanel({manager}:any){
+ const{t,open}=useApp();
+ return <Section title={t('Dedicated manager access','Accès du gestionnaire dédié')} subtitle={t('Only the Super Administrator and this manager can enter Assets.','Seuls le Superadministrateur et ce gestionnaire peuvent accéder au patrimoine.')} icon="ShieldCheck" action={manager&&<Button variant="primary" icon="KeyRound" onClick={()=>open(t('Manage the dedicated account','Gérer le compte dédié'),<ManagerEditForm manager={manager}/>)}>{t('Manage access','Gérer l’accès')}</Button>}>
+ <div className="notice"><Icon name="LockKeyhole"/>{t('Additional staff, parent and learner roles cannot grant entry. Existing institutional asset-role grants no longer allow access.','Les autres rôles du personnel, des parents et des élèves ne donnent pas accès. Les anciennes autorisations patrimoniales institutionnelles ne permettent plus d’entrer.')}</div>
+ {manager?<div className="facts-grid"><div><small>{t('Manager','Gestionnaire')}</small><strong>{manager.displayName}</strong></div><div><small>{t('Sign-in email','E-mail de connexion')}</small><strong className="break-word">{manager.email}</strong></div><div><small>{t('Access','Accès')}</small><strong>{manager.enabled?t('Enabled','Activé'):t('Suspended','Suspendu')}</strong></div><div><small>{t('Super Administrator','Superadministrateur')}</small><strong>{t('Existing Nexus credentials','Identifiants Nexus habituels')}</strong></div></div>:<p className="muted">{t('The manager account has not been provisioned yet.','Le compte du gestionnaire n’est pas encore créé.')}</p>}
+ </Section>;
+}
+function ManagerEditForm({manager}:any){
+ const{t,run,bump,close}=useApp(),[email,setEmail]=useState(manager.email),[name,setName]=useState(manager.displayName),[enabled,setEnabled]=useState(manager.enabled),[password,setPassword]=useState(''),[show,setShow]=useState(false),[reason,setReason]=useState(''),[confirmed,setConfirmed]=useState(false);
+ return <form onSubmit={e=>{e.preventDefault();run(async()=>{await api('/administration/manager',{method:'POST',body:{version:manager.version,email,displayName:name,enabled,reason,...(password?{newPassword:password}:{})}});close();bump()},t('The dedicated access was updated. All manager sessions were closed.','L’accès dédié a été mis à jour. Toutes les sessions du gestionnaire ont été fermées.'))}}>
+ <Field label={t('Manager name','Nom du gestionnaire')}><input required minLength={3} maxLength={180} value={name} onChange={e=>setName(e.target.value)}/></Field>
+ <Field label={t('Assets sign-in email','E-mail de connexion Patrimoine')}><input type="email" required maxLength={254} autoComplete="off" value={email} onChange={e=>setEmail(e.target.value)}/></Field>
+ <Field label={t('Access status','État de l’accès')}><select value={enabled?'on':'off'} onChange={e=>setEnabled(e.target.value==='on')}><option value="on">{t('Enabled','Activé')}</option><option value="off">{t('Suspended','Suspendu')}</option></select></Field>
+ <Field label={t('Reset password · optional','Réinitialiser le mot de passe · facultatif')} help={t('At least 16 characters. Leave empty to keep the current password.','Au moins 16 caractères. Laissez vide pour conserver le mot de passe actuel.')}><div className="credential"><input type={show?'text':'password'} minLength={16} maxLength={128} autoComplete="new-password" value={password} onChange={e=>setPassword(e.target.value)}/><button type="button" aria-label={t('Show or hide password','Afficher ou masquer le mot de passe')} onClick={()=>setShow(!show)}><Icon name={show?'EyeOff':'Eye'} size={18}/></button></div></Field>
+ <Field label={t('Reason for this change','Motif de la modification')}><textarea required minLength={8} maxLength={2000} value={reason} onChange={e=>setReason(e.target.value)}/></Field>
+ <label className="checkbox"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/>{t('I confirm this change and the closure of all manager sessions.','Je confirme cette modification et la fermeture de toutes les sessions du gestionnaire.')}</label>
+ <Button type="submit" disabled={!confirmed} variant="primary" icon="ShieldCheck">{t('Confirm access update','Confirmer la mise à jour de l’accès')}</Button>
+ </form>;
+}
