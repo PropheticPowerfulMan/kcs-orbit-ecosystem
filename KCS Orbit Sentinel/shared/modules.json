@@ -18,6 +18,15 @@
     "roles": []
   },
   {
+    "id": "account",
+    "en": "My access",
+    "fr": "Mon accès",
+    "icon": "KeyRound",
+    "group": "overview",
+    "kind": "account",
+    "roles": []
+  },
+  {
     "id": "physical",
     "en": "Physical assets",
     "fr": "Patrimoine matériel",

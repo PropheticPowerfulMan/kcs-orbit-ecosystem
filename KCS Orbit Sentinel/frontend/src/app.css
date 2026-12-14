@@ -19,3 +19,11 @@ body[data-theme=light] .pdf-pages{background:#cdd9d1}
 .pdf-page-area canvas{margin:0 auto;display:block}
 .pdf-opening{position:sticky;top:0;z-index:2;margin:0 auto 12px;display:flex;align-items:center;justify-content:center;gap:9px;width:max-content;max-width:100%;padding:8px 14px;border:1px solid var(--line);border-radius:20px;background:var(--surface);color:var(--text);font-size:12px;box-shadow:var(--shadow)}
 @media(max-width:640px){.pdf-navigation{padding:8px 12px;gap:7px}.pdf-navigation>div,.pdf-navigation label{gap:5px}.pdf-pages.pdf-page-area{padding:12px}}
+
+/* Dedicated manager access must remain contained on phones and narrow dialogs. */
+.modal-body form,.field,.credential{min-width:0;max-width:100%}
+.credential input{min-width:0;max-width:100%;flex:1 1 0}
+.credential button{flex-shrink:0}
+.facts-grid>div{min-width:0}.facts-grid strong,.break-word{overflow-wrap:anywhere;word-break:break-word}
+.checkbox{display:flex;align-items:flex-start;gap:10px;min-width:0;overflow-wrap:anywhere}
+.checkbox input{width:auto;flex:0 0 auto;margin-top:3px}
