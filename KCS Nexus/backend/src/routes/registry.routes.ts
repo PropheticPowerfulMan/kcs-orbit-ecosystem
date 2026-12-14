@@ -1,3 +1,5 @@
+import {archiveEntity} from '../services/entityArchive.service.js'
+import {databaseActorId} from '../utils/databaseActor.js'
 import { withOfficialPhotoPreview } from '../services/officialPhotoPreview.js'
 import { applyConfirmedRegistryDeletions } from '../services/registryMirror.service.js'
 import { Router, type Response } from 'express'
@@ -760,32 +762,12 @@ registryRouter.post('/entities/:entityType/:identifier/reset-access', authentica
   }, 'Acces temporaire regenere et transmis')
 }))
 
-registryRouter.delete('/entities/:entityType/:identifier', authenticate, requireSuperAdmin(), asyncHandler(async (req, res) => {
-  const entityType = z.enum(['parent', 'student', 'teacher']).parse(req.params.entityType) as RegistryEntityType
-  const identifierType = z.enum(['orbitId', 'externalId']).default('orbitId').parse(req.query.identifierType)
-
-  const directoryBefore = orbitRegistryIsEnabled() ? await getSharedDirectoryFromOrbit() : null
-  const before = directoryBefore ? findDirectoryEntity(directoryBefore, entityType, String(req.params.identifier)) : undefined
-  if (!orbitRegistryIsEnabled()) {
-    if (entityType !== 'parent') {
-      throw new ApiError(409, 'Local registry deletion is currently enabled for parent entities only.')
-    }
-
-    const deletedLocalParent = await deleteLocalParentEntity(String(req.params.identifier))
-    return success(res, deletedLocalParent, 'Parent deleted from local registry')
-  }
-
-  const deleted = await deleteRegistryEntityInOrbit(entityType, String(req.params.identifier), env.KCS_ORBIT_ORGANIZATION_ID!, identifierType)
-  confirmOrbitRegistryDeletion((deleted as {removed?:OrbitDeletedIdentity[]}).removed??[{id:String(req.params.identifier),entityType}])
-  const receipts=(deleted as {removed?:OrbitDeletedIdentity[]}).removed??[{id:String(req.params.identifier),entityType}]
-  const localSynchronization=await applyConfirmedRegistryDeletions(receipts.map(row=>({...row,email:row.id===before?.id?before.email:undefined}))).catch(error=>{console.error('[registry-delete] Confirmed deletion awaiting local reconciliation',error instanceof Error?error.message:'unknown');return {degraded:true,reconciliationPending:true}})
-  if(entityType==='parent'&&before)await prisma.auditLog.create({data:{action:'PARENT_OFFICIAL_RECORD_ARCHIVED',targetType:'ParentArchive',targetId:String(before.id),metadata:JSON.parse(JSON.stringify({snapshot:before,removedAt:new Date().toISOString()}))}})
-  const notificationDelivery = await (entityType === 'parent' ? Promise.resolve({email:[],sms:[],dashboard:false,archived:true}) : deliverEntityChange(directoryBefore, entityType, before, 'deleted')).catch((error) => {
-    const reason = error instanceof Error ? error.message : 'Unknown notification delivery failure'
-    console.error('[registry-delete] Entity deleted, but secondary delivery is degraded', { entityType, identifier: req.params.identifier, reason })
-    return { email: [], sms: [], dashboard: false, degraded: true as const, reason }
-  })
-  return success(res, { ...(deleted as object), localSynchronization, notificationDelivery }, 'Shared entity deleted through Orbit')
+registryRouter.delete('/entities/:entityType/:identifier', authenticate, requireSuperAdmin(), asyncHandler(async (req:AuthenticatedRequest, res) => {
+ const kind=z.enum(['parent','student','teacher']).parse(req.params.entityType)
+ const payload=z.object({confirmation:z.literal('ARCHIVER'),reason:z.string().trim().min(10).max(1000)}).parse(req.body)
+ const actorId=await databaseActorId(req.user!.sub)
+ if(!actorId)throw new ApiError(409,'The administrative audit identity is unavailable.')
+ return success(res,await archiveEntity(kind==='teacher'?'employee':kind,String(req.params.identifier),payload.reason,actorId),'Record archived. It can be restored from Archives.')
 }))
 
 registryRouter.post('/families', authenticate, requireSuperAdmin(), asyncHandler(async (req, res) => {

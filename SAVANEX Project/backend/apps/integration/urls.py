@@ -1,9 +1,11 @@
+from .lifecycle import registry_lifecycle_view
 from django.urls import path
 
 from .views import ecosystem_account_access_view, archive_student_access_view, document_verification_issue_view, document_verification_view, authenticate_ecosystem_identity_view, create_shared_entity_view, reset_ecosystem_identity_access_view, change_ecosystem_identity_password_view, shared_directory_view, shared_entity_detail_view, ecosystem_employees_view, ecosystem_employee_detail_view
 
 
 urlpatterns = [
+    path('registry-lifecycle/', registry_lifecycle_view),
     path('account-access/', ecosystem_account_access_view),
     path('students/archive-access/', archive_student_access_view),
     path('employees/', ecosystem_employees_view),

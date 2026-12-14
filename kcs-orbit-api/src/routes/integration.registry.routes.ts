@@ -1,6 +1,6 @@
 import { AppSlug } from "@prisma/client";
 import { NextFunction, Request, Response, Router } from "express";
-import { createRegistryEntity, deleteRegistryEntity, updateRegistryEntity } from "../controllers/integration.registry.controller";
+import { archiveRegistryEntity, restoreRegistryEntity, createRegistryEntity, deleteRegistryEntity, updateRegistryEntity } from "../controllers/integration.registry.controller";
 import { asyncHandler } from "../middleware/async-handler";
 import { requireAnyIntegrationAccess } from "../middleware/auth";
 
@@ -30,6 +30,9 @@ function restrictRegistryEntityScope(req: Request, res: Response, next: NextFunc
   }
   return next();
 }
+
+router.post("/archive/:entityType/:identifier", requireAnyIntegrationAccess(AppSlug.KCS_NEXUS), asyncHandler(archiveRegistryEntity));
+router.post("/restore/:entityType/:identifier", requireAnyIntegrationAccess(AppSlug.KCS_NEXUS), asyncHandler(restoreRegistryEntity));
 
 router.post("/:entityType", requireAnyIntegrationAccess(AppSlug.KCS_NEXUS, AppSlug.SAVANEX, AppSlug.EDUPAY), restrictRegistryEntityScope, asyncHandler(createRegistryEntity));
 router.put("/:entityType/:identifier", requireAnyIntegrationAccess(AppSlug.KCS_NEXUS, AppSlug.SAVANEX, AppSlug.EDUPAY), restrictRegistryEntityScope, asyncHandler(updateRegistryEntity));

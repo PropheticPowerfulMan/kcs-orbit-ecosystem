@@ -1,3 +1,6 @@
+import {archiveEntity} from '../services/entityArchive.service.js'
+import {databaseActorId} from '../utils/databaseActor.js'
+import type {AuthenticatedRequest} from '../middleware/auth.js'
 import { officialPhotoPreview } from '../services/officialPhotoPreview.js'
 import { queueEmployeeChangeNotice } from '../services/employeeChangeDelivery.service.js'
 import { Router } from 'express'
@@ -14,4 +17,9 @@ employeesRouter.get('/',asyncHandler(async(_q,res)=>{const employees=await call(
 employeesRouter.post('/',asyncHandler(async(q,res)=>success(res,await call('employees/',{method:'POST',body:JSON.stringify(q.body)}),'Employee created',201)))
 employeesRouter.get('/:id',asyncHandler(async(q,res)=>success(res,await call('employees/'+id.parse(q.params.id)+'/'))))
 employeesRouter.patch('/:id',asyncHandler(async(q,res)=>{const employee=await call('employees/'+id.parse(q.params.id)+'/',{method:'PATCH',body:JSON.stringify(q.body),headers:{'x-kcs-notification-owner':'NEXUS'}});const notificationDelivery=await queueEmployeeChangeNotice(employee).catch(()=>({queued:false,degraded:true}));return success(res,{...employee,notificationDelivery})}))
-employeesRouter.delete('/:id',asyncHandler(async(q,res)=>success(res,await call('employees/'+id.parse(q.params.id)+'/',{method:'DELETE'}))))
+employeesRouter.delete('/:id',asyncHandler(async(q:AuthenticatedRequest,res)=>{
+ const payload=z.object({confirmation:z.literal('ARCHIVER'),reason:z.string().trim().min(10).max(1000)}).parse(q.body)
+ const actorId=await databaseActorId(q.user!.sub);if(!actorId)throw new ApiError(409,'The administrative audit identity is unavailable.')
+ const employeeId=id.parse(q.params.id),employee=await call('employees/'+employeeId+'/')
+ return success(res,await archiveEntity('employee',String(employeeId),payload.reason,actorId,employee),'Employee archived. Employment history and credentials are preserved.')
+}))

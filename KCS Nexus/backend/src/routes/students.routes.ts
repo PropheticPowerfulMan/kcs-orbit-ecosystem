@@ -1,3 +1,5 @@
+import {archiveEntity} from '../services/entityArchive.service.js'
+import {databaseActorId} from '../utils/databaseActor.js'
 import { withOfficialPhotoPreview } from '../services/officialPhotoPreview.js'
 import {filterAcademicPayload} from '../services/academicVisibility.service.js'
 import {hasNumericGpa} from '../utils/academicGpa.js'
@@ -1413,58 +1415,9 @@ studentsRouter.put('/:id', authenticate, requireSuperAdmin(), asyncHandler(async
   return success(res, { ...student, notificationDelivery }, 'Student updated successfully')
 }))
 
-studentsRouter.delete('/:id', authenticate, requireSuperAdmin(), asyncHandler(async (req: AuthenticatedRequest, res) => {
-  const studentId = getRouteParam(req.params.id)
-  const payload = z.object({
-    confirmation: z.literal('ARCHIVER'),
-    reason: z.string().trim().min(10).max(1000),
-  }).parse(req.body)
-
-  const actorId = req.user?.sub === 'configured-superadmin'
-    ? (await prisma.user.findUnique({ where: { email: process.env.SUPERADMIN_EMAIL || 'superadmin@kcsnexus.com' }, select: { id: true } }))?.id
-    : req.user?.sub
-  if (!actorId) throw new ApiError(409, 'The Super Administrator audit identity is unavailable')
-
-  let student = await prisma.studentProfile.findUnique({
-    where: { id: studentId },
-    include: { user: true, archive: true, parentLinks: true, enrollments: { select: { id: true, courseId: true } }, _count: { select: { grades: true, submissions: true, attendanceRecords: true, reportCards: true, transcripts: true, disciplineCases: true } } },
-  })
-
-  if (orbitRegistryIsEnabled()) {
-    const directory = await getSharedDirectoryFromOrbit()
-    const target = directory.students.find((entry) => entry.id === studentId || entry.id === student?.user.orbitUserId || entry.externalIds?.some(link => link.externalId === studentId))
-    if (!target) throw new ApiError(404, 'Student not found')
-    const studentNumber = orbitExternalId(target)
-    student ??= await prisma.studentProfile.findFirst({
-      where: { OR: [{ studentNumber }, { user: { orbitUserId: target.id } }] },
-      include: { user: true, archive: true, parentLinks: true, enrollments: { select: { id: true, courseId: true } }, _count: { select: { grades: true, submissions: true, attendanceRecords: true, reportCards: true, transcripts: true, disciplineCases: true } } },
-    })
-    if (!student) throw new ApiError(409, 'The learner must be synchronized locally before archival. Refresh the official registry and retry.')
-    await updateOrbitStudentStatus({ orbitUserId: student.user.orbitUserId || target.id, studentNumber }, 'dismissed')
-    invalidateOrbitSharedDirectory()
-  }
-
-  if (!student) throw new ApiError(404, 'Student not found')
-  if (student.archive) throw new ApiError(409, 'This learner is already archived')
-
-  const familyParents = await prisma.user.findMany({where:{id:{in:student.parentLinks.map(link=>link.parentId)}},select:{id:true,orbitUserId:true,firstName:true,middleName:true,lastName:true,email:true,phone:true}})
-  const fullName = [student.user.lastName, student.user.middleName, student.user.firstName].filter(Boolean).join(' ')
-  const snapshot = {
-    archiveType: 'ADMINISTRATIVE_REMOVAL',
-    familyParents,
-    identity: { userId: student.userId, orbitUserId: student.user.orbitUserId, studentNumber: student.studentNumber, fullName, email: student.user.email, accessCode: student.user.accessCode },
-    academicPlacement: { grade: student.grade, section: student.section, enrollmentDate: student.enrollmentDate },
-    parentUserIds: student.parentLinks.map((link) => link.parentId), courseEnrollments: student.enrollments,
-    recordCounts: student._count, statusBeforeArchive: student.status,
-  }
-  const archive = await prisma.$transaction(async (tx) => {
-    const created = await tx.studentArchive.create({ data: { studentId: student.id, userId: student.userId, studentNumber: student.studentNumber, orbitUserId: student.user.orbitUserId, fullName, grade: student.grade, section: student.section, reason: payload.reason, effectiveDate: new Date(), archivedSnapshot: snapshot, archivedById: actorId } })
-    await tx.enrollment.deleteMany({ where: { studentId: student.id } })
-    await tx.refreshToken.deleteMany({ where: { userId: student.userId } })
-    await tx.studentProfile.update({ where: { id: student.id }, data: { status: 'archived' } })
-    await tx.user.update({ where: { id: student.userId }, data: { accountBlockedAt: new Date(), accountBlockedReason: `Archived by Super Administration: ${payload.reason}`, accountBlockedBy: actorId, loginLockedUntil: null } })
-    await tx.auditLog.create({ data: { actorId, action: 'STUDENT_REMOVED_FROM_ACTIVE_ECOSYSTEM_AND_ARCHIVED', targetType: 'StudentArchive', targetId: created.id, metadata: { studentId: student.id, studentNumber: student.studentNumber, reason: payload.reason, snapshot } as Prisma.InputJsonValue } })
-    return created
-  })
-  return success(res, { id: student.id, archived: true, archiveId: archive.id }, 'Student removed from active registers and archived')
+studentsRouter.delete('/:id', authenticate, requireSuperAdmin(), asyncHandler(async (req:AuthenticatedRequest, res) => {
+ const payload=z.object({confirmation:z.literal('ARCHIVER'),reason:z.string().trim().min(10).max(1000)}).parse(req.body)
+ const actorId=await databaseActorId(req.user!.sub)
+ if(!actorId)throw new ApiError(409,'The administrative audit identity is unavailable.')
+ return success(res,await archiveEntity('student',getRouteParam(req.params.id),payload.reason,actorId),'Learner archived. Academic records remain available and the record can be restored from Archives.')
 }))

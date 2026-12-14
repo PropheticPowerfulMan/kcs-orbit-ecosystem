@@ -1,3 +1,4 @@
+import EntityArchivesCenter from '@/components/admin/EntityArchivesCenter'
 import WebsiteContactInbox from '@/components/admin/WebsiteContactInbox'
 import SummaryIndicators,{indicatorTone} from '@/components/shared/SummaryIndicators'
 import {uiLocale} from '@/utils/uiLocale'
@@ -11,7 +12,7 @@ import { printAdminInstitutionalReport } from '@/utils/adminInstitutionalReportP
 import {ParentProfileView,LearnerProfileView} from '@/components/admin/RegistryProfileView'
 import { adminDashboardText, adminDashboardMonth } from '@/utils/adminDashboardLanguage'
 import '@/components/admin/adminOverview.css'
-import { confirmPortalAction, promptPortalAction } from '@/utils/portalActionDialogs'
+import { confirmPortalAction, promptPortalAction , requestArchiveDecision } from '@/utils/portalActionDialogs'
 import RegistryRecordBanner, { useRegistryDialogFocus } from '@/components/admin/RegistryRecordBanner'
 import PeopleRegistryHeader from '@/components/admin/PeopleRegistryHeader'
 import AcademicVisibilityControlCenter from '@/components/admin/AcademicVisibilityControlCenter'
@@ -2119,17 +2120,8 @@ const AdminSectionView = ({
   }
 
   const deleteOfficialStudent = async (student: AdminStudentRecord) => {
-    if (!student.isDeletable) {
-      setStudentNotice(`L’élève ${student.name} est géré par ${student.managingApp || 'une autre application'} et doit être supprimé dans son système source.`)
-      return
-    }
-
-    const confirmed = await confirmPortalAction(`Retirer ${student.name} de tous les registres actifs et archiver son dossier ?\n\nCette opération bloque son accès, mais préserve ses preuves académiques dans Archives.`)
-    if (!confirmed) return
-    const secondConfirmation = await promptPortalAction('Pour confirmer cette décision, tapez exactement ARCHIVER :')
-    if (secondConfirmation !== 'ARCHIVER') return setStudentNotice('Décision annulée : aucune donnée n’a été modifiée.')
-    const reason = await promptPortalAction(`Motif officiel de l’archivage de ${student.name} (10 caractères minimum) :`)
-    if (!reason || reason.trim().length < 10) return setStudentNotice('Un motif officiel d’au moins 10 caractères est obligatoire.')
+    const reason = await requestArchiveDecision({name:student.name,kind:'student',identifier:student.studentNumber||student.id})
+    if(!reason)return
     try {
       const response = await studentsAPI.delete(student.id, { confirmation: 'ARCHIVER', reason: reason.trim() })
       rosterRequestRef.current += 1
@@ -2138,7 +2130,7 @@ const AdminSectionView = ({
       setViewingStudent(current=>current?.id===student.id?null:current)
       setEditingStudent(current=>current?.id===student.id?null:current)
       refreshRegistryAfterCommit()
-      setStudentNotice(response.data?.message || `${student.name} a été retiré des registres actifs et archivé.`)
+      setStudentNotice(tr('Dossier archivé. Restauration disponible dans Archives.','Record archived. Restoration is available in Archives.'))
     } catch (error) {
       setStudentNotice(extractStudentApiMessage(error, `Impossible de supprimer ${student.name} pour le moment.`))
       return
@@ -2401,16 +2393,15 @@ const AdminSectionView = ({
     }
   }
   const deleteParentRecord = async (parent: AdminParentRecord) => {
-    const confirmed = await confirmPortalAction(tr(`Retirer ${parent.name} des registres actifs et archiver son dossier ? Les dossiers des enfants sont conservés.`,`Remove ${parent.name} from active registries and archive the record? Learner records are preserved.`))
-    if (!confirmed) return
-
+    const reason = await requestArchiveDecision({name:parent.name,kind:'parent',identifier:parent.email||parent.id})
+    if(!reason)return
     try {
-      const response = await registryAPI.deleteEntity('parent', parent.id, parent.identifierType)
+      const response = await registryAPI.deleteEntity('parent', parent.id, parent.identifierType, {confirmation:'ARCHIVER',reason})
       commitParentDirectory(null, parent.id)
       refreshRegistryAfterCommit()
       setSelectedParent((current) => current?.id === parent.id ? null : current)
       setEditingParent((current) => current?.id === parent.id ? null : current)
-      setParentNotice(response.data?.message || `${parent.name} a ete supprime du registre parent.`)
+      setParentNotice(tr('Dossier archivé. Restauration disponible dans Archives.','Record archived. Restoration is available in Archives.'))
     } catch (error) {
       setParentNotice(extractStudentApiMessage(error, `Impossible de supprimer ${parent.name} pour le moment.`))
     }
@@ -2466,9 +2457,10 @@ const AdminSectionView = ({
   }
 
   const deleteTeacherRecord = async (teacher: SharedDirectoryTeacher) => {
-    if (!await confirmPortalAction(`Supprimer ${teacher.fullName} du registre partagé ?`)) return
+    const reason = await requestArchiveDecision({name:teacher.fullName,kind:'employee',identifier:teacher.employeeId||teacher.id})
+    if(!reason)return
     try {
-      const response = await registryAPI.deleteEntity('teacher', teacher.id)
+      const response = await registryAPI.deleteEntity('teacher', teacher.id, 'orbitId', {confirmation:'ARCHIVER',reason})
       if (editingTeacherId === teacher.id) clearTeacherForm()
       await refreshOfficialRoster(true)
       setTeacherNotice(response.data?.message || `${teacher.fullName} a été supprimé et la suppression a été propagée.`)
@@ -3218,7 +3210,7 @@ const AdminSectionView = ({
   if (segment === 'report-cards') return <AcademicRecordsControlCenter view="report-cards" />
   if (segment === 'distance-learning') return <RemoteLearningWorkspace />
   if (segment === 'certificates') return <CertificateControlCenter />
-  if (segment === 'student-archives') return <StudentArchivesCenter />
+  if (segment === 'student-archives') return <div className="space-y-6"><EntityArchivesCenter onRestored={refreshRegistryAfterCommit}/><details className="rounded-2xl border border-slate-200 p-4 dark:border-sky-800 dark:text-white"><summary className="cursor-pointer text-sm font-bold">{tr('Archives historiques des élèves · outils existants','Historical learner archives · existing tools')}</summary><div className="mt-4"><StudentArchivesCenter/></div></details></div>
 
   if (segment === 'attendance' || segment === 'staff-attendance') return <AttendanceManagementPanel />
 

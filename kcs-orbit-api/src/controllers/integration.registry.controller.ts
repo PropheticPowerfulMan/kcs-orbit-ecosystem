@@ -1,3 +1,4 @@
+import {archiveRegistryIdentity,restoreRegistryIdentity} from '../services/registry-archive';
 import {revokeDeletedRegistryAccess,type DeletedRegistryIdentity} from '../services/registry-deletion';
 import { AppSlug, Prisma } from "@prisma/client";
 import { buildCanonicalExternalId, RegistryEntityTypeSchema } from "@ecosystem/shared-contracts";
@@ -1056,4 +1057,20 @@ export async function deleteRegistryEntity(req: Request, res: Response) {
   }
 
   return res.json({ entityType, orbitId: target.orbitId, deleted: true, archived: entityType==='student'||entityType==='family', removed });
+}
+
+const recoverableArchiveBody=z.object({organizationId:z.string().min(1),reason:z.string().trim().min(10).max(1000),confirmation:z.enum(['ARCHIVER','RESTAURER']),stateId:z.string().optional(),generation:z.number().int().positive().optional()});
+export async function archiveRegistryEntity(req:Request,res:Response){
+ const body=recoverableArchiveBody.parse(req.body),kind=z.enum(['parent','student','teacher']).parse(req.params.entityType),actor=getAppSlug(req);
+ if(actor!==AppSlug.KCS_NEXUS)return res.status(403).json({message:'Only verified Nexus administration can archive records here'});
+ if(body.confirmation!=='ARCHIVER')return res.status(400).json({message:'Explicit archive confirmation is required'});
+ try{return res.json(await archiveRegistryIdentity({organizationId:body.organizationId,kind,id:String(req.params.identifier),reason:body.reason,actor}))}
+ catch(error){return res.status((error as any).status||500).json({message:error instanceof Error?error.message:'Archive failed'})}
+}
+export async function restoreRegistryEntity(req:Request,res:Response){
+ const body=recoverableArchiveBody.parse(req.body),kind=z.enum(['parent','student','teacher']).parse(req.params.entityType),actor=getAppSlug(req);
+ if(actor!==AppSlug.KCS_NEXUS)return res.status(403).json({message:'Only verified Nexus administration can restore records here'});
+ if(body.confirmation!=='RESTAURER'||!body.stateId||!body.generation)return res.status(400).json({message:'The current archive version and explicit restore confirmation are required'});
+ try{return res.json(await restoreRegistryIdentity({organizationId:body.organizationId,kind,id:String(req.params.identifier),stateId:body.stateId,generation:body.generation,reason:body.reason,actor}))}
+ catch(error){return res.status((error as any).status||500).json({message:error instanceof Error?error.message:'Restoration failed'})}
 }
