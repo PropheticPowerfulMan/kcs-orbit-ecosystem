@@ -11,7 +11,7 @@ import PrincipalRecordDialog from './PrincipalRecordDialog'
 import './principalWorkspace.css'
 import '@/components/shared/portalWorkspace.css'
 import TeacherActivityReportsInbox from '@/components/admin/TeacherActivityReportsInbox'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
@@ -160,11 +160,15 @@ const StaffPortal = () => {
   const [financeQuery, setFinanceQuery] = useState('')
   const [financeClassFilter, setFinanceClassFilter] = useState('ALL')
   const [directory, setDirectory] = useState<any>({ students: [], parents: [], teachers: [], counts: {} })
+  const directorySnapshot = useRef<any>(null)
+  const directoryRequest = useRef(0), loadRequest = useRef(0)
+  const [directoryStatus, setDirectoryStatus] = useState<'loading'|'ready'|'error'>('loading')
   const [messages, setMessages] = useState<any[]>([])
   const [contacts, setContacts] = useState<any[]>([])
   const [contactsLoading,setContactsLoading]=useState(true)
   const [finance, setFinance] = useState<any>(null)
-  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [overviewStatus, setOverviewStatus] = useState<'loading' | 'ready' | 'error'>('loading')
+  const status = directoryStatus === 'loading' || overviewStatus === 'loading' ? 'loading' : directoryStatus === 'error' || overviewStatus === 'error' ? 'error' : 'ready'
   const [notice, setNotice] = useState('')
   const [query, setQuery] = useState('')
   useEffect(()=>setDirectoryPage(1),[query,directoryGrade,segment])
@@ -174,41 +178,69 @@ const StaffPortal = () => {
   const [busy, setBusy] = useState(false)
   const [messageAttachment, setMessageAttachment] = useState<File | null>(null)
 
-  const load = async () => {
-    setStatus('loading');setContactsLoading(true)
-    const results = await Promise.allSettled([
-      adminAPI.getStaffOverview(),
-      registryAPI.getDirectory().catch(() => registryAPI.getDirectory(true)),
-      isAdministrator ? Promise.resolve({data:{data:[]}}) : messagesAPI.getHistory({ box: 'all' }),
-      messagesAPI.getContacts().then(response=>{setContacts(response.data?.data??[]);setContactsLoading(false);return response},error=>{setContactsLoading(false);throw error}),
-      financeAPI.getEduPaySummary(),
-      admissionsAPI.getAll(),
-    ])
-    if (results[0].status === 'fulfilled') setOverview(results[0].value.data?.data ?? {})
-    if (results[1].status === 'fulfilled') {
-      const next = results[1].value.data?.data ?? {}
-      setDirectory((current: any) => {
-        const currentCount = (current.students?.length ?? 0) + (current.parents?.length ?? 0)
-        const nextCount = (next.students?.length ?? 0) + (next.parents?.length ?? 0)
-        if (currentCount >= 10 && nextCount < Math.floor(currentCount * 0.7)) {
-          setNotice(language === 'fr' ? 'Une chute anormale du registre Orbit a été bloquée; la dernière liste cohérente reste affichée.' : 'An abnormal Orbit directory drop was blocked; the last coherent list remains displayed.')
-          return current
-        }
-        return next
-      })
+  const loadDirectory = async (force = false) => {
+    const request = ++directoryRequest.current
+    setDirectoryStatus('loading')
+    try {
+      // The registry has its own bounded request; never download every original portrait.
+      const response = await registryAPI.getDirectory(force, false, true)
+      if (request !== directoryRequest.current) return false
+      const next = response.data?.data
+      if (!next || !Array.isArray(next.students) || !Array.isArray(next.parents) || !Array.isArray(next.teachers)) throw new Error('INVALID_DIRECTORY')
+      const current = directorySnapshot.current
+      const previousCount = (current?.students?.length ?? 0) + (current?.parents?.length ?? 0)
+      const nextCount = next.students.length + next.parents.length
+      const removed = new Set((next.deletedEntities ?? []).filter((item:any)=>item.entityType==='student'||item.entityType==='parent').map((item:any)=>item.id))
+      const confirmedRemovals = [...(current?.students ?? []), ...(current?.parents ?? [])].filter((item:any)=>removed.has(item.id)).length
+      if (previousCount >= 10 && nextCount + confirmedRemovals < Math.floor(previousCount * 0.7)) throw new Error('INCOMPLETE_DIRECTORY')
+      directorySnapshot.current = next
+      setDirectory(next)
+      setDirectoryStatus('ready')
+      return true
+    } catch {
+      if (request !== directoryRequest.current) return false
+      // Keep the last successful directory visible while offering a targeted retry.
+      setDirectoryStatus('error')
+      return false
     }
-    if (results[2].status === 'fulfilled') setMessages(results[2].value.data?.data ?? [])
-    if (results[3].status === 'fulfilled') {
-      const next = results[3].value.data?.data ?? []
-      setContacts(next)
-      setMessageDraft((draft) => ({ ...draft, recipientId: draft.recipientId || next[0]?.id || '' }))
-    }
-    if (results[4].status === 'fulfilled') setFinance(results[4].value.data?.data ?? null)
-    if (results[5].status === 'fulfilled') setAdmissionRecords(results[5].value.data?.data ?? [])
-    setStatus(results.slice(0, 4).some((result) => result.status === 'rejected') ? 'error' : 'ready')
   }
 
-  useEffect(() => { void load() }, [])
+  const load = async () => {
+    const request = ++loadRequest.current
+    const current = () => request === loadRequest.current
+    setOverviewStatus('loading'); setContactsLoading(true)
+    const overviewRequest = adminAPI.getStaffOverview().then(response => {
+      if (current()) { setOverview(response.data?.data ?? {}); setOverviewStatus('ready') }
+    }, error => { if (current()) setOverviewStatus('error'); throw error })
+    const directoryResult = loadDirectory()
+    // Optional services update as they arrive and cannot hold back Parents / Students.
+    void Promise.allSettled([
+      isAdministrator ? Promise.resolve() : messagesAPI.getHistory({ box: 'all' }).then(response => {
+        if (current()) setMessages(response.data?.data ?? [])
+      }),
+      messagesAPI.getContacts().then(response => {
+        if (!current()) return
+        const next = response.data?.data ?? []
+        setContacts(next)
+        setContactsLoading(false)
+        setMessageDraft(draft => ({ ...draft, recipientId: draft.recipientId || next[0]?.id || '' }))
+      }, () => { if (current()) setContactsLoading(false) }),
+      financeAPI.getEduPaySummary().then(response => { if (current()) setFinance(response.data?.data ?? null) }),
+      admissionsAPI.getAll().then(response => { if (current()) setAdmissionRecords(response.data?.data ?? []) }),
+    ])
+    await Promise.allSettled([overviewRequest, directoryResult])
+  }
+
+  useEffect(() => {
+    void load()
+    return () => { loadRequest.current++; directoryRequest.current++ }
+  }, [])
+
+  const directoryFeedback = directoryStatus === 'error'
+    ? <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-700 dark:bg-amber-950/30 dark:text-amber-100"><span>{tr('Le registre n’a pas pu être actualisé. La dernière liste chargée reste disponible. Réessayez sans quitter cette page.','The registry could not be refreshed. The last loaded list remains available. Retry without leaving this page.')}</span><button type="button" onClick={()=>void loadDirectory(true)} className="shrink-0 rounded-lg border border-amber-600 bg-amber-100 px-3 py-2 font-bold text-amber-950 hover:bg-amber-200 dark:border-amber-500 dark:bg-amber-900 dark:text-amber-50 dark:hover:bg-amber-800">{tr('Réessayer le registre','Retry registry')}</button></div>
+    : directoryStatus === 'loading'
+      ? <p role="status" className="mb-4 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm font-semibold text-slate-700 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-100">{tr('Chargement du registre officiel…','Loading the official registry…')}</p>
+      : null
 
   const students = directory.students ?? []
   const filteredStudents = useMemo(() => {
@@ -272,7 +304,7 @@ const StaffPortal = () => {
   const studentsView = <div className="space-y-6">
     <section className={card}>
       <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between"><div><p className="text-xs font-bold uppercase tracking-[.16em] text-kcs-blue-600">{language === 'fr' ? 'Registre officiel' : 'Official registry'}</p><h2 className="mt-1 text-2xl font-bold dark:text-white">{language === 'fr' ? 'Élèves' : 'Students'}</h2><p className="text-sm text-gray-500">{language === 'fr' ? 'Même tableau que la Super Administration, strictement en lecture seule.' : 'The same table as Super Administration, strictly read-only.'}</p></div><label className="relative block w-full lg:max-w-md"><Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16}/><input value={query} onChange={(event)=>setQuery(event.target.value)} className="w-full rounded-xl border py-2.5 pl-9 pr-3 text-sm dark:bg-kcs-blue-950" placeholder={language === 'fr' ? 'Nom, ID, classe, parent ou e-mail' : 'Name, ID, class, parent or email'}/></label></div>
-      {directoryTools(filteredStudents.length)}<div className="overflow-x-auto"><table className="min-w-[980px] w-full text-sm"><thead className="bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500 dark:bg-kcs-blue-950 dark:text-gray-400"><tr><th className="px-5 py-3">Élève</th><th className="px-5 py-3">ID élève</th><th className="px-5 py-3">Classe</th><th className="px-5 py-3">{tr('Parent responsable','Responsible parent')}</th><th className="px-5 py-3">Contact</th><th className="px-5 py-3">{tr('Statut','Status')}</th><th className="px-5 py-3 text-right">Action</th></tr></thead><tbody className="divide-y dark:divide-kcs-blue-800">{pagedStudents.map((student:any)=>{const parent=parentById.get(student.parentId) as any;return <tr key={student.id} className="hover:bg-gray-50 dark:hover:bg-kcs-blue-800/20"><td className="px-5 py-4 font-semibold text-kcs-blue-900 dark:text-white">{personName(student)}</td><td className="px-5 py-4 font-mono text-xs">{student.studentNumber ?? '—'}</td><td className="px-5 py-4">{cleanClassName(student.className)}</td><td className="px-5 py-4">{parent ? personName(parent) : '—'}</td><td className="px-5 py-4 text-xs"><p>{parent?.email ?? student.email ?? '—'}</p><p className="mt-1">{parent?.phone ?? '—'}</p></td><td className="px-5 py-4"><span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700">{student.status ?? 'ACTIVE'}</span></td><td className="px-5 py-4 text-right"><button onClick={()=>setSelected(student)} className="rounded-lg border border-kcs-blue-300 bg-kcs-blue-50 px-3 py-2 text-xs font-bold text-kcs-blue-800 hover:bg-kcs-blue-100 dark:border-sky-400 dark:bg-sky-400 dark:text-kcs-blue-950 dark:hover:bg-sky-300">{language === 'fr' ? 'Voir' : 'View'}</button></td></tr>})}</tbody></table></div>{directoryPager(filteredStudents.length)}
+      {directoryFeedback}{directoryTools(filteredStudents.length)}<div className="overflow-x-auto"><table className="min-w-[980px] w-full text-sm"><thead className="bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500 dark:bg-kcs-blue-950 dark:text-gray-400"><tr><th className="px-5 py-3">Élève</th><th className="px-5 py-3">ID élève</th><th className="px-5 py-3">Classe</th><th className="px-5 py-3">{tr('Parent responsable','Responsible parent')}</th><th className="px-5 py-3">Contact</th><th className="px-5 py-3">{tr('Statut','Status')}</th><th className="px-5 py-3 text-right">Action</th></tr></thead><tbody className="divide-y dark:divide-kcs-blue-800">{pagedStudents.map((student:any)=>{const parent=parentById.get(student.parentId) as any;return <tr key={student.id} className="hover:bg-gray-50 dark:hover:bg-kcs-blue-800/20"><td className="px-5 py-4 font-semibold text-kcs-blue-900 dark:text-white">{personName(student)}</td><td className="px-5 py-4 font-mono text-xs">{student.studentNumber ?? '—'}</td><td className="px-5 py-4">{cleanClassName(student.className)}</td><td className="px-5 py-4">{parent ? personName(parent) : '—'}</td><td className="px-5 py-4 text-xs"><p>{parent?.email ?? student.email ?? '—'}</p><p className="mt-1">{parent?.phone ?? '—'}</p></td><td className="px-5 py-4"><span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700">{student.status ?? 'ACTIVE'}</span></td><td className="px-5 py-4 text-right"><button onClick={()=>setSelected(student)} className="rounded-lg border border-kcs-blue-300 bg-kcs-blue-50 px-3 py-2 text-xs font-bold text-kcs-blue-800 hover:bg-kcs-blue-100 dark:border-sky-400 dark:bg-sky-400 dark:text-kcs-blue-950 dark:hover:bg-sky-300">{language === 'fr' ? 'Voir' : 'View'}</button></td></tr>})}</tbody></table></div>{directoryPager(filteredStudents.length)}
       {filteredStudents.length===0&&empty(language === 'fr' ? 'Aucun élève ne correspond aux filtres.' : 'No student matches the filters.')}
     </section>
     {selected&&<PrincipalRecordDialog label={personName(selected)} onClose={()=>setSelected(null)}><section className="principal-record-dialog max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl dark:bg-kcs-blue-950" onClick={(event)=>event.stopPropagation()}><div className="flex justify-between gap-4"><div><p className="text-xs font-bold uppercase text-kcs-blue-600">{language==='fr'?'Consultation uniquement':'View only'}</p><h3 className="mt-2 text-2xl font-bold dark:text-white">{personName(selected)}</h3></div><button onClick={()=>setSelected(null)} className="rounded-xl border px-4 py-2 text-sm font-bold">{language==='fr'?'Fermer':'Close'}</button></div><div className="mt-6 grid gap-3 sm:grid-cols-2">{[['ID élève',selected.studentNumber],['E-mail scolaire',selected.email],['Classe',cleanClassName(selected.className)],['Statut',selected.status],['Parent responsable',parentById.get(selected.parentId)?personName(parentById.get(selected.parentId)):null],['Téléphone parent',(parentById.get(selected.parentId) as any)?.phone]].map(([label,value])=><div key={String(label)} className="rounded-xl bg-sky-50 p-4 dark:bg-kcs-blue-900"><p className="text-xs font-bold uppercase text-gray-400">{label}</p><p className="mt-2 break-words font-semibold dark:text-white">{value||'—'}</p></div>)}</div><div className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-5 dark:border-amber-700/60 dark:bg-amber-950/30"><p className="text-xs font-black uppercase tracking-wider text-amber-700 dark:text-amber-300">{language==='fr'?'Situation financi\u00e8re EduPay':'EduPay financial profile'}</p><div className="mt-3 grid gap-3 sm:grid-cols-3"><div><p className="text-xs text-gray-500">{language==='fr'?'Classe':'Class'}</p><p className="font-bold dark:text-white">{cleanClassName(selected.className)}</p></div><div><p className="text-xs text-gray-500">{language==='fr'?'Pay\u00e9':'Paid'}</p><p className="font-bold text-emerald-700 dark:text-emerald-300">{currency.format(Number(studentFinanceAccount(selected)?.paid ?? studentFinanceAccount(selected)?.totalPaid ?? 0))}</p></div><div><p className="text-xs text-gray-500">{language==='fr'?'Reste \u00e0 payer':'Outstanding'}</p><p className="font-bold text-amber-700 dark:text-amber-300">{currency.format(Number(studentFinanceAccount(selected)?.debt ?? studentFinanceAccount(selected)?.totalDebt ?? 0))}</p></div></div></div><p className="mt-5 rounded-xl border border-sky-200 bg-sky-50 p-4 text-sm font-semibold text-kcs-blue-800 dark:border-kcs-blue-700 dark:bg-kcs-blue-900 dark:text-sky-100">{language==='fr'?'Aucune modification, suppression ou réinitialisation d’accès n’est autorisée dans cet espace Principal.':'No edit, deletion or access reset is permitted in this Principal workspace.'}</p></section></PrincipalRecordDialog>}
@@ -281,7 +313,7 @@ const StaffPortal = () => {
   const parentsView = <div className="space-y-6">
     <section className={card}>
       <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between"><div><p className="text-xs font-bold uppercase tracking-[.16em] text-kcs-blue-600">{language === 'fr' ? 'Registre officiel' : 'Official registry'}</p><h2 className="mt-1 text-2xl font-bold dark:text-white">Parents</h2><p className="text-sm text-gray-500">{language === 'fr' ? 'Même tableau que la Super Administration, strictement en lecture seule.' : 'The same table as Super Administration, strictly read-only.'}</p></div><label className="relative block w-full lg:max-w-md"><Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16}/><input value={query} onChange={(event)=>setQuery(event.target.value)} className="w-full rounded-xl border py-2.5 pl-9 pr-3 text-sm dark:bg-kcs-blue-950" placeholder={language === 'fr' ? 'Nom, email, téléphone ou identifiant' : 'Name, email, phone or identifier'}/></label></div>
-      {directoryTools(filteredParents.length)}<div className="overflow-x-auto"><table className="min-w-[920px] w-full text-sm"><thead className="bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500 dark:bg-kcs-blue-950 dark:text-gray-400"><tr><th className="px-5 py-3">{tr('Parent responsable','Responsible parent')}</th><th className="px-5 py-3">{tr('Identifiant','Identifier')}</th><th className="px-5 py-3">{tr('Enfants liés','Linked children')}</th><th className="px-5 py-3">Contact</th><th className="px-5 py-3">{tr('Statut','Status')}</th><th className="px-5 py-3 text-right">Action</th></tr></thead><tbody className="divide-y dark:divide-kcs-blue-800">{pagedParents.map((parent:any)=>{const linked=students.filter((student:any)=>parent.studentIds?.includes(student.id)||student.parentId===parent.id);return <tr key={parent.id} className="hover:bg-gray-50 dark:hover:bg-kcs-blue-800/20"><td className="px-5 py-4 font-semibold text-kcs-blue-900 dark:text-white">{personName(parent)}</td><td className="px-5 py-4 font-mono text-xs">{parent.parentNumber ?? parent.displayId ?? '—'}</td><td className="px-5 py-4"><p className="font-bold">{linked.length}</p><p className="mt-1 max-w-xs truncate text-xs text-gray-500">{linked.map((student:any)=>personName(student)+' / '+cleanClassName(student.className)).join(', ')||'—'}</p></td><td className="px-5 py-4 text-xs"><p>{parent.email??'—'}</p><p className="mt-1">{parent.phone??'—'}</p></td><td className="px-5 py-4"><span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700">{linked.length?language==='fr'?'Actif':'Active':language==='fr'?'Sans enfant lié':'No linked child'}</span></td><td className="px-5 py-4 text-right"><button onClick={()=>setSelectedParent(parent)} className="rounded-lg border border-kcs-blue-300 bg-kcs-blue-50 px-3 py-2 text-xs font-bold text-kcs-blue-800 hover:bg-kcs-blue-100 dark:border-sky-400 dark:bg-sky-400 dark:text-kcs-blue-950 dark:hover:bg-sky-300">{language==='fr'?'Voir':'View'}</button></td></tr>})}</tbody></table></div>{directoryPager(filteredParents.length)}
+      {directoryFeedback}{directoryTools(filteredParents.length)}<div className="overflow-x-auto"><table className="min-w-[920px] w-full text-sm"><thead className="bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500 dark:bg-kcs-blue-950 dark:text-gray-400"><tr><th className="px-5 py-3">{tr('Parent responsable','Responsible parent')}</th><th className="px-5 py-3">{tr('Identifiant','Identifier')}</th><th className="px-5 py-3">{tr('Enfants liés','Linked children')}</th><th className="px-5 py-3">Contact</th><th className="px-5 py-3">{tr('Statut','Status')}</th><th className="px-5 py-3 text-right">Action</th></tr></thead><tbody className="divide-y dark:divide-kcs-blue-800">{pagedParents.map((parent:any)=>{const linked=students.filter((student:any)=>parent.studentIds?.includes(student.id)||student.parentId===parent.id);return <tr key={parent.id} className="hover:bg-gray-50 dark:hover:bg-kcs-blue-800/20"><td className="px-5 py-4 font-semibold text-kcs-blue-900 dark:text-white">{personName(parent)}</td><td className="px-5 py-4 font-mono text-xs">{parent.parentNumber ?? parent.displayId ?? '—'}</td><td className="px-5 py-4"><p className="font-bold">{linked.length}</p><p className="mt-1 max-w-xs truncate text-xs text-gray-500">{linked.map((student:any)=>personName(student)+' / '+cleanClassName(student.className)).join(', ')||'—'}</p></td><td className="px-5 py-4 text-xs"><p>{parent.email??'—'}</p><p className="mt-1">{parent.phone??'—'}</p></td><td className="px-5 py-4"><span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700">{linked.length?language==='fr'?'Actif':'Active':language==='fr'?'Sans enfant lié':'No linked child'}</span></td><td className="px-5 py-4 text-right"><button onClick={()=>setSelectedParent(parent)} className="rounded-lg border border-kcs-blue-300 bg-kcs-blue-50 px-3 py-2 text-xs font-bold text-kcs-blue-800 hover:bg-kcs-blue-100 dark:border-sky-400 dark:bg-sky-400 dark:text-kcs-blue-950 dark:hover:bg-sky-300">{language==='fr'?'Voir':'View'}</button></td></tr>})}</tbody></table></div>{directoryPager(filteredParents.length)}
       {filteredParents.length===0&&empty(language === 'fr' ? 'Aucun parent ne correspond aux filtres.' : 'No parent matches the filters.')}
     </section>
     {selectedParent&&<PrincipalRecordDialog label={personName(selectedParent)} onClose={()=>setSelectedParent(null)}><section className="principal-record-dialog max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl dark:bg-kcs-blue-950" onClick={(event)=>event.stopPropagation()}><div className="flex justify-between gap-4"><div><p className="text-xs font-bold uppercase text-kcs-blue-600">{language==='fr'?'Consultation uniquement':'View only'}</p><h3 className="mt-2 text-2xl font-bold dark:text-white">{personName(selectedParent)}</h3></div><button onClick={()=>setSelectedParent(null)} className="rounded-xl border px-4 py-2 text-sm font-bold">{language==='fr'?'Fermer':'Close'}</button></div><div className="mt-6 grid gap-3 sm:grid-cols-2">{[['E-mail',selectedParent.email],['Téléphone',selectedParent.phone],['Identifiant',selectedParent.parentNumber??selectedParent.displayId],['Enfants liés',students.filter((student:any)=>selectedParent.studentIds?.includes(student.id)||student.parentId===selectedParent.id).map((student:any)=>personName(student)+' / '+cleanClassName(student.className)).join(', ')]].map(([label,value])=><div key={String(label)} className="rounded-xl bg-sky-50 p-4 dark:bg-kcs-blue-900"><p className="text-xs font-bold uppercase text-gray-400">{label}</p><p className="mt-2 break-words font-semibold dark:text-white">{value||'—'}</p></div>)}</div><div className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-5 dark:border-amber-700/60 dark:bg-amber-950/30"><p className="text-xs font-black uppercase tracking-wider text-amber-700 dark:text-amber-300">{language==='fr'?'Suivi financier familial EduPay':'EduPay family finance tracking'}</p><div className="mt-3 grid gap-3 sm:grid-cols-3"><div><p className="text-xs text-gray-500">{language==='fr'?'\u00c9l\u00e8ves li\u00e9s':'Linked students'}</p><p className="font-bold dark:text-white">{students.filter((student:any)=>selectedParent.studentIds?.includes(student.id)||student.parentId===selectedParent.id).length}</p></div><div><p className="text-xs text-gray-500">{language==='fr'?'Pay\u00e9':'Paid'}</p><p className="font-bold text-emerald-700 dark:text-emerald-300">{currency.format(Number(parentFinanceAccount(selectedParent)?.totalPaid ?? 0))}</p></div><div><p className="text-xs text-gray-500">{language==='fr'?'Reste \u00e0 payer':'Outstanding'}</p><p className="font-bold text-amber-700 dark:text-amber-300">{currency.format(Number(parentFinanceAccount(selectedParent)?.totalDebt ?? 0))}</p></div></div></div><p className="mt-5 rounded-xl border border-sky-200 bg-sky-50 p-4 text-sm font-semibold text-kcs-blue-800 dark:border-kcs-blue-700 dark:bg-kcs-blue-900 dark:text-sky-100">{language==='fr'?'Aucune modification, suppression, blocage ou réinitialisation d’accès n’est autorisée dans cet espace Principal.':'No edit, deletion, blocking or access reset is permitted in this Principal workspace.'}</p></section></PrincipalRecordDialog>}

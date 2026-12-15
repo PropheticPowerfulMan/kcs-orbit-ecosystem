@@ -449,6 +449,7 @@ const App = () => {
               }
             />
             <Route path="/portal/admin" element={<Navigate to="/admin" replace />} />
+            <Route path="/portal/admin/student-archives" element={<Navigate to={"/admin/student-archives"+location.search+location.hash} replace />} />
             <Route path="/admin/dashboard" element={<Navigate to="/admin" replace />} />
             <Route
               path="/admin/data-migration"
