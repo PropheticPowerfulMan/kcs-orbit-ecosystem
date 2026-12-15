@@ -1,0 +1,11 @@
+[Unit]
+Description=KCS continuity drill
+
+[Timer]
+OnCalendar=Sun *-*-* 03:15:00 Africa/Kinshasa
+Persistent=true
+AccuracySec=1min
+Unit=kcs-continuity-drill.service
+
+[Install]
+WantedBy=timers.target

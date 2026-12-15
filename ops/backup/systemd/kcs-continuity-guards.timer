@@ -1,0 +1,11 @@
+[Unit]
+Description=KCS continuity guards
+
+[Timer]
+OnCalendar=*-*-* *:05,20,35,50:00 Africa/Kinshasa
+Persistent=true
+AccuracySec=1min
+Unit=kcs-continuity-guards.service
+
+[Install]
+WantedBy=timers.target
