@@ -1,3 +1,4 @@
+import {schoolAwardsRouter} from './school-awards.routes.js'
 import {entityArchivesRouter} from './entity-archives.routes.js'
 import {learningResourceMediaRouter} from './learning-videos.routes.js'
 import {valueWordRouter} from './value-word.routes.js'
@@ -105,6 +106,7 @@ router.use('/data-migration', dataMigrationRouter)
 
 router.use('/school-history',schoolHistoryRouter)
 router.use('/academic-calendar', academicCalendarRouter)
+router.use('/school-awards',schoolAwardsRouter)
 router.use('/academic-records', academicRecordsRouter)
 router.use('/attendance', attendanceRouter)
 router.use('/teaching-attendance', teachingAttendanceRouter)

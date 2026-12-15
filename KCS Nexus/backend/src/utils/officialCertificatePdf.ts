@@ -1,3 +1,4 @@
+import {schoolAwardNarrative,type SchoolAwardPresentation} from './schoolAwards.js';
 import {certificateNarrative} from './certificateNarrative.js';
 import PDFDocument from "pdfkit";
 import QRCode from "qrcode";
@@ -14,7 +15,9 @@ export type OfficialCertificateInput = {
   placeOfBirth?:string|null;
   grade: string;
   academicYear: string;
-  documentType: "completion" | "attendance";
+  documentType: "completion" | "attendance" | "award";
+  award?: SchoolAwardPresentation;
+  issuedAt?: Date;
   language: "fr" | "en";
   includeAuthentication: boolean;
   principal?: Signature | null;
@@ -23,14 +26,15 @@ export type OfficialCertificateInput = {
 };
 export async function officialCertificatePdf(input: OfficialCertificateInput) {
   const tr = (fr: string, en: string) => (input.language === "fr" ? fr : en);
-  const issued = new Date();
+  const issued = input.issuedAt ?? new Date();
+  if(input.documentType === "award" && !input.award) throw new Error("Award details are required");
   const fingerprint = createHash("sha256")
     .update(
       JSON.stringify({ ...input, issued: issued.toISOString().slice(0, 10) }),
     )
     .digest("hex")
     .toUpperCase();
-  const prefix = input.documentType === "completion" ? "CERT" : "ATT";
+  const prefix = input.documentType === "award" ? "AWD" : input.documentType === "completion" ? "CERT" : "ATT";
   const documentId = `KCS-${prefix}-${issued.toISOString().slice(0, 10).replace(/-/g, "")}-${fingerprint.slice(0, 16)}`;
   const verificationUrl = `https://kinshasachristianschool.org/verify/certificate?document=${encodeURIComponent(documentId)}&fingerprint=${fingerprint}`;
   const qr = await QRCode.toBuffer(verificationUrl, {
@@ -41,13 +45,14 @@ export async function officialCertificatePdf(input: OfficialCertificateInput) {
   const emblem = await readFile(
     join(process.cwd(), "assets", "kcs-watermark.jpg"),
   );
-  const title =
+  const awardNarrative=input.documentType==="award"?schoolAwardNarrative({...input,award:input.award!,signatoryName:input.principal?.name,issuedAt:issued}):null;
+  const title = awardNarrative?.title ?? (
     input.documentType === "completion"
       ? tr(
           "CERTIFICAT OFFICIEL DE RÉUSSITE",
           "OFFICIAL CERTIFICATE OF COMPLETION",
         )
-      : tr("ATTESTATION DE FRÉQUENTATION", "CERTIFICATE OF ATTENDANCE");
+      : tr("ATTESTATION DE FRÉQUENTATION", "CERTIFICATE OF ATTENDANCE"));
   const doc = new PDFDocument({
     size: "A4",
     layout: "landscape",
@@ -97,14 +102,14 @@ export async function officialCertificatePdf(input: OfficialCertificateInput) {
     .moveTo(190, 194)
     .lineTo(width - 190, 194)
     .stroke();
-  const narrative=certificateNarrative({...input,signatoryName:input.principal?.name,issuedAt:issued});
+  const narrative=awardNarrative??certificateNarrative({...input,documentType:input.documentType==='award'?'attendance':input.documentType,signatoryName:input.principal?.name,issuedAt:issued});
   const paragraphs=[narrative.intro,narrative.identity,narrative.statement,narrative.purpose,narrative.issued].filter(Boolean);
   let bodyFont=11; const nameFont=input.studentName.length>48?17:20;
   const nameHeight=doc.font('Helvetica-Bold').fontSize(nameFont).heightOfString(input.studentName,{width:width-150});
   const requiredHeight=()=>paragraphs.reduce((sum,text)=>sum+doc.font('Helvetica').fontSize(bodyFont).heightOfString(text,{width:width-150,lineGap:3})+8,0)+nameHeight+10;
   while(bodyFont>9.25&&requiredHeight()>200)bodyFont-=.25;
   let y=208;
-  const paragraph=(text:string,bold=false)=>{doc.font(bold?'Helvetica-Bold':'Helvetica').fontSize(bodyFont).fillColor('#354F68');const h=doc.heightOfString(text,{width:width-150,lineGap:3});doc.text(text,75,y,{width:width-150,lineGap:3,align:'left'});y+=h+8};
+  const paragraph=(text:string,bold=false)=>{doc.font(bold?'Helvetica-Bold':'Helvetica').fontSize(bodyFont).fillColor('#354F68');const h=doc.heightOfString(text,{width:width-150,lineGap:3});doc.text(text,75,y,{width:width-150,lineGap:3,align:'justify'});y+=h+8};
   paragraph(narrative.intro);
   doc.font('Helvetica-Bold').fontSize(nameFont).fillColor('#173D54').text(input.studentName,75,y,{width:width-150,align:'center'});y=doc.y+10;
   for(const text of paragraphs.slice(1))paragraph(text);

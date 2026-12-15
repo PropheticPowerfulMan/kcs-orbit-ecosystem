@@ -149,12 +149,12 @@ academicRecordsRouter.get('/transcripts/verify', asyncHandler(async (req, res) =
  return success(res, { valid: !preview, registered: true, preview, official: !preview, documentStatus:preview?'PREVIEW':'OFFICIAL', documentType: 'TRANSCRIPT', documentId, issuedAt: record.createdAt, issuer: 'Kinshasa Christian School', verificationMethod: 'KCS_REGISTER', fingerprintAlgorithm: 'SHA-256', qrStandard: 'ISO/IEC 18004', externalAccreditation: false }, preview?'Registered KCS preview verified — not an issued academic transcript':'Authentic KCS transcript verified')
 }))
 academicRecordsRouter.get('/certificates/verify',asyncHandler(async(req,res)=>{
- const documentId=z.string().regex(new RegExp('^KCS-(?:CERT|ATT)-[0-9]{8}-[A-Z0-9-]+$','i')).parse(req.query.document)
+ const documentId=z.string().regex(new RegExp('^KCS-(?:CERT|ATT|AWD)-[0-9]{8}-[A-Z0-9-]+$','i')).parse(req.query.document)
  const fingerprint=z.string().regex(/^[A-F0-9]{64}$/i).parse(req.query.fingerprint)
- const record=await prisma.auditLog.findFirst({where:{action:'CERTIFICATE_VERIFICATION_ISSUED',targetType:'OfficialCompletionCertificate',targetId:documentId},orderBy:{createdAt:'desc'}})
+ const record=await prisma.auditLog.findFirst({where:{action:'CERTIFICATE_VERIFICATION_ISSUED',targetType:{in:['OfficialCompletionCertificate','OfficialSchoolAward']},targetId:documentId},orderBy:{createdAt:'desc'}})
  const metadata=(record?.metadata??{}) as Record<string,unknown>
  if(!record||metadata.fingerprint!==fingerprint)throw new ApiError(404,'Certificate authenticity record not found')
- return success(res,{valid:true,documentType:'CERTIFICATE',documentId,studentName:metadata.studentName,studentNumber:metadata.studentNumber,grade:metadata.grade,academicYear:metadata.academicYear,issuedAt:record.createdAt},'Authentic KCS certificate verified')
+ return success(res,{valid:true,documentType:'CERTIFICATE',documentId,recipientName:metadata.recipientName,recipientType:metadata.recipientType,awardKind:metadata.awardKind,studentName:metadata.studentName,studentNumber:metadata.studentNumber,grade:metadata.grade,academicYear:metadata.academicYear,issuedAt:record.createdAt},'Authentic KCS certificate verified')
 }))
 
 academicRecordsRouter.get('/report-cards/verify', asyncHandler(async (req, res) => {
@@ -355,7 +355,7 @@ academicRecordsRouter.post('/report-cards/verification', requireRoles('admin','s
  return success(res, { registered: true, documentId: payload.documentId }, 'Report card registered for public verification')
 }))
 academicRecordsRouter.post('/certificates/verification',requireSuperAdmin(),asyncHandler(async(req:AuthenticatedRequest,res)=>{
- const payload=z.object({documentId:z.string().regex(new RegExp('^KCS-(?:CERT|ATT)-[0-9]{8}-[A-Z0-9-]+$','i')),fingerprint:z.string().regex(/^[A-F0-9]{64}$/i),studentId:z.string().min(1),academicYear:academicYearSchema}).parse(req.body)
+ const payload=z.object({documentId:z.string().regex(new RegExp('^KCS-(?:CERT|ATT|AWD)-[0-9]{8}-[A-Z0-9-]+$','i')),fingerprint:z.string().regex(/^[A-F0-9]{64}$/i),studentId:z.string().min(1),academicYear:academicYearSchema}).parse(req.body)
  const student=await prisma.studentProfile.findUnique({where:{id:payload.studentId},include:{user:true}})
  if(!student)throw new ApiError(404,'Student not found')
  const grade=normalizeClassParts(student.grade,student.section).grade
