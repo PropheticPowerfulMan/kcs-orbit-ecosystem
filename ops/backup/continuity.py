@@ -29,6 +29,12 @@ CLOUD = 'rclone:KCSRecovery:KCS-Orbit-Recovery/restic-v1'
 DB = {name: 'kcs-orbit-' + name + '-db' for name in
       ('orbit', 'nexus', 'edupay', 'edusync', 'savanex', 'kitchen', 'sentinel')}
 DB['asset_sentinel'] = 'kcs-asset-db-production'
+# A surviving auxiliary database is not a usable substitute for a school database.
+PRIMARY_DB = {
+    'orbit': 'orbit_clean', 'nexus': 'nexus_clean', 'edupay': 'edupay_clean',
+    'edusync': 'edusync', 'savanex': 'savanex', 'kitchen': 'kcs_kitchen',
+    'sentinel': 'kcs_sentinel', 'asset_sentinel': 'asset_sentinel',
+}
 VOLUMES = ['kcs-orbit-production_' + n for n in (
     'nexus_uploads', 'edupay_receipts', 'jury_private_files', 'savanex_media',
     'savanex_var', 'savanex_static')]
@@ -143,8 +149,16 @@ def db_names(name):
                        "and datname <> 'postgres' order by datname").splitlines()
     require(result and all(re.fullmatch('[A-Za-z0-9_-]+', db) for db in result),
             'Review database inventory for ' + name)
+    require(PRIMARY_DB[name] in result, 'Missing primary database for ' + name)
     return result
 
+
+def check_tables(row, count):
+    require(type(count) is int and count >= 0, 'Invalid table count')
+    if row['database'] == PRIMARY_DB[row['service']]:
+        require(count > 0, 'Empty primary database for ' + row['service'])
+    if 'tables' in row:
+        require(count == row['tables'], 'Restored table count mismatch for ' + row['service'])
 
 
 PLANNER = ('profiles', 'lesson_plans', 'app_messages', 'curriculum_items')
@@ -227,11 +241,16 @@ def backup():
         TMP.rmdir()
     TMP.mkdir(mode=0o700)
     try:
-        manifest = {'created': start, 'databases': {}, 'volumes': VOLUMES,
+        manifest = {'version': 2, 'created': start, 'databases': {}, 'volumes': VOLUMES,
                     'configuration': ACTIVE, 'external': ['Eduplanner / Supabase']}
         for name in DB:
             print('Export', name, flush=True)
             for db in db_names(name):
+                row = {'service': name, 'database': db}
+                count = int(source_db(name, 'exec psql -XAtq -U "$POSTGRES_USER" -d "$1" '
+                                      '-v ON_ERROR_STOP=1 -c "$2"', db,
+                                      'select count(*) from pg_stat_user_tables'))
+                check_tables(row, count)
                 file = TMP / (name + '--' + db + '.dump')
                 with file.open('xb') as f:
                     source_db(name, 'exec pg_dump -Fc -Z 3 --no-owner --no-privileges '
@@ -240,7 +259,7 @@ def backup():
                 with file.open('rb') as f:
                     digest = hashlib.file_digest(f, 'sha256').hexdigest()
                 manifest['databases'][file.name] = {'service': name, 'database': db,
-                                                    'size': file.stat().st_size, 'sha256': digest}
+                                                    'tables': count, 'size': file.stat().st_size, 'sha256': digest}
         try:
             manifest['eduplanner'] = planner_export(TMP)
             manifest['external'] = ['Supabase Auth, platform settings and external storage']
@@ -269,7 +288,14 @@ def inventory(sid, cloud=False):
     require(set(obj['volumes']) == set(VOLUMES) and set(obj['configuration']) == set(ACTIVE),
             'Incomplete persistent data inventory')
     require({r['service'] for r in obj['databases'].values()} == set(DB), 'Incomplete database set')
+    version = obj.get('version', 1)
+    require(version in (1, 2), 'Unknown inventory version')
+    for service, primary in PRIMARY_DB.items():
+        require(service + '--' + primary + '.dump' in obj['databases'],
+                'Missing primary database for ' + service)
     for name, row in obj['databases'].items():
+        if version == 2:
+            check_tables(row, row.get('tables'))
         require(re.fullmatch('[A-Za-z0-9_-]+[.]dump', name) and
                 name == row['service'] + '--' + row['database'] + '.dump', 'Invalid dump reference')
     return obj
@@ -378,6 +404,7 @@ def drill(sid, cloud=False):
                 require(code == 0, 'Isolated restore failed for ' + row['service'])
                 count = int(run('docker', 'exec', cid, 'psql', '-XAtq', '-U', 'postgres',
                                 '-d', 'rehearsal', '-c', 'select count(*) from pg_stat_user_tables'))
+                check_tables(row, count)
                 result[name] = count
                 run('docker', 'exec', cid, 'dropdb', '-U', 'postgres', 'rehearsal')
                 print('Verified', row['service'], count, 'tables', flush=True)

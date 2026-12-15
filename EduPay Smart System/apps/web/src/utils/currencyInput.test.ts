@@ -15,3 +15,13 @@ describe("USD payment input", () => {
     expect(normalizeUsdInput("40,25")).toBe("40.25");
   });
 });
+describe("payment cents", () => {
+  it.each(["-10", "10e3", "0x20", "2,5.1", "Infinity", "9007199254740993"])("rejects %s", input => {
+    expect(parseUsdInput(input)).toBe(0);
+  });
+  it("rounds decimal half cents consistently in both languages", () => {
+    expect(normalizeUsdInput("10.075")).toBe("10.08");
+    expect(parseUsdInput("10,075")).toBe(10.08);
+    expect(parseUsdInput(".005")).toBe(0.01);
+  });
+});

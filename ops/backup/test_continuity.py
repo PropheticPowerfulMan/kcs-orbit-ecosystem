@@ -42,6 +42,38 @@ class RecoveryTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, 'database set'):
                 c.inventory('1' * 64)
 
+    def test_auxiliary_database_is_not_a_primary(self):
+        with patch.object(c, 'source_db', return_value='edupay'):
+            with self.assertRaisesRegex(RuntimeError, 'Missing primary'):
+                c.db_names('edupay')
+
+    def test_primary_inventory_and_restore_counts(self):
+        rows = {n + '--' + db + '.dump': {'service': n, 'database': db, 'tables': 5}
+                for n, db in c.PRIMARY_DB.items()}
+        meta = {'databases': rows, 'configuration': c.ACTIVE, 'volumes': c.VOLUMES}
+        def check():
+            with patch.object(c, 'restic', return_value=json.dumps(meta)):
+                return c.inventory('a' * 64)
+        check()  # original unversioned point
+        meta['version'] = 2
+        check()
+        row = rows['edupay--edupay_clean.dump']
+        with self.assertRaisesRegex(RuntimeError, 'mismatch'):
+            c.check_tables(row, 4)
+        row['tables'] = 0
+        with self.assertRaisesRegex(RuntimeError, 'Empty primary'):
+            check()
+        rows['edupay--edupay.dump'] = rows.pop('edupay--edupay_clean.dump')
+        row['database'] = 'edupay'
+        with self.assertRaisesRegex(RuntimeError, 'Missing primary'):
+            check()
+
+    def test_disabled_or_stopped_timer_is_reported(self):
+        ok = 'ActiveState=active\nUnitFileState=enabled'
+        for bad in (ok.replace('enabled', 'disabled'), ok.replace('=active', '=inactive')):
+            with patch.object(guards, 'run', side_effect=[bad] + [ok] * 5):
+                self.assertEqual(guards.timer_alerts(), ['TIMER_INACTIVE backup'])
+
     def test_runtime_change_is_detected(self):
         rows = {'demo': {'ready': True, 'privileged': False, 'readonly': True}}
         with tempfile.TemporaryDirectory() as td:
