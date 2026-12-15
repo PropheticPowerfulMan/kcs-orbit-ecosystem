@@ -732,3 +732,14 @@ export const entityArchivesAPI = {
  resume:(id:string)=>api.post('/entity-archives/'+encodeURIComponent(id)+'/resume',{confirmation:'ARCHIVER'}),
  restore:(id:string,reason:string)=>api.post('/entity-archives/'+encodeURIComponent(id)+'/restore',{confirmation:'RESTAURER',reason}),
 }
+
+
+export const schoolAwardsAPI={
+ catalog:(includeArchived=false)=>api.get('/school-awards/catalog',{params:includeArchived?{includeArchived:'1'}:{},timeout:30000}),
+ list:(academicYear:string)=>api.get('/school-awards',{params:{academicYear},timeout:30000}),
+ issue:(data:object)=>api.post('/school-awards/issue',data,{timeout:120000,headers:{'x-silent-feedback':'true','x-no-network-retry':'true'}}),
+ document:(id:string,language:'fr'|'en')=>api.get('/school-awards/'+encodeURIComponent(id)+'/document',{params:{language},responseType:'blob',timeout:30000}),
+ recipients:(id:string)=>api.get('/school-awards/'+encodeURIComponent(id)+'/recipients',{timeout:30000}),
+ receipts:(id:string)=>api.get('/school-awards/'+encodeURIComponent(id)+'/receipts',{timeout:30000}),
+ deliver:(id:string,data:object)=>api.post('/school-awards/'+encodeURIComponent(id)+'/deliver',data,{timeout:60000,headers:{'x-silent-feedback':'true','x-no-network-retry':'true'}}),
+}

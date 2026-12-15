@@ -1,3 +1,4 @@
+import YearEndAwardsCenter from './YearEndAwardsCenter'
 import CertificateReceiptStatus from './CertificateReceiptStatus'
 import ReportCardWorkflowBoard, { type ReportQueue } from './ReportCardWorkflowBoard'
 import CertificateDeliveryDialog from './CertificateDeliveryDialog'
@@ -33,7 +34,7 @@ const fullName = (student: CertificateStudent) =>
     .filter(Boolean)
     .join(" ");
 
-export default function CertificateControlCenter() {
+function AdministrativeCertificateCenter() {
   const language = useUIStore((state) => state.language);
   const tr = (fr: string, en: string) => (language === "fr" ? fr : en);
   const [students, setStudents] = useState<CertificateStudent[]>([]);
@@ -708,4 +709,18 @@ export default function CertificateControlCenter() {
       </section>
     </section>
   );
+}
+
+
+export default function CertificateControlCenter(){
+ const language=useUIStore(state=>state.language),tr=(fr:string,en:string)=>language==='fr'?fr:en
+ const [family,setFamily]=useState<'administrative'|'awards'>('administrative'),[opened,setOpened]=useState(false)
+ return <div className="space-y-5">
+  <nav aria-label={tr('Familles de certificats','Certificate families')} className="flex flex-wrap gap-2 rounded-2xl border border-slate-300 bg-[#edf1ed] p-2 dark:border-slate-600 dark:bg-[#102b40]">
+   <button type="button" aria-pressed={family==='administrative'} onClick={()=>setFamily('administrative')} className={'inline-flex flex-1 items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-black transition active:scale-[.98] '+(family==='administrative'?'border-teal-700 bg-teal-700 text-white':'border-slate-300 text-slate-800 hover:bg-teal-50 dark:border-slate-600 dark:text-slate-100 dark:hover:bg-[#19394f]')}><FileBadge2 size={18}/>{tr('Certificats scolaires','School certificates')}</button>
+   <button type="button" aria-pressed={family==='awards'} onClick={()=>{setOpened(true);setFamily('awards')}} className={'inline-flex flex-1 items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-black transition active:scale-[.98] '+(family==='awards'?'border-amber-600 bg-amber-600 text-white':'border-slate-300 text-slate-800 hover:bg-amber-50 dark:border-slate-600 dark:text-slate-100 dark:hover:bg-[#19394f]')}><Award size={18}/>{tr('Prix de fin d’année','Year-end awards')}</button>
+  </nav>
+  <div hidden={family!=='administrative'}><AdministrativeCertificateCenter/></div>
+  <div hidden={family!=='awards'}>{opened&&<YearEndAwardsCenter/>}</div>
+ </div>
 }
