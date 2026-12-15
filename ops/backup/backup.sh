@@ -2,6 +2,13 @@
 set -Eeuo pipefail
 umask 077
 
+# Opt-in only after the production recovery point and isolated drill pass.
+# Alternate configurations keep their original archive contract.
+if [[ "${BACKUP_CONFIG_FILE:-/etc/kcs-orbit/backup.env}" == /etc/kcs-orbit/backup.env &&
+      -f /etc/kcs-orbit/continuity/enabled ]]; then
+  exec /usr/bin/python3 -B /opt/kcs-orbit/app/ops/backup/continuity.py backup
+fi
+
 CONFIG_FILE="${BACKUP_CONFIG_FILE:-/etc/kcs-orbit/backup.env}"
 [[ -r "$CONFIG_FILE" ]] || { echo "Backup configuration is not readable: $CONFIG_FILE" >&2; exit 1; }
 set -a

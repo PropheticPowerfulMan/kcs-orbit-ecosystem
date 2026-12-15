@@ -1,0 +1,11 @@
+[Unit]
+Description=KCS continuity backup
+
+[Timer]
+OnCalendar=*-*-* 00,06,12,18:10:00 Africa/Kinshasa
+Persistent=true
+AccuracySec=1min
+Unit=kcs-continuity-backup.service
+
+[Install]
+WantedBy=timers.target

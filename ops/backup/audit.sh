@@ -1,6 +1,13 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 umask 077
+
+# Opt-in only after the production recovery point and isolated drill pass.
+# Alternate configurations keep their original archive contract.
+if [[ "${BACKUP_CONFIG_FILE:-/etc/kcs-orbit/backup.env}" == /etc/kcs-orbit/backup.env &&
+      -f /etc/kcs-orbit/continuity/enabled ]]; then
+  exec /usr/bin/python3 -B /opt/kcs-orbit/app/ops/backup/continuity.py status
+fi
 CONFIG_FILE="${BACKUP_CONFIG_FILE:-/etc/kcs-orbit/backup.env}"
 MAX_AGE_HOURS="${BACKUP_MAX_AGE_HOURS:-30}"
 MAX_DISK_PERCENT="${BACKUP_MAX_DISK_PERCENT:-85}"

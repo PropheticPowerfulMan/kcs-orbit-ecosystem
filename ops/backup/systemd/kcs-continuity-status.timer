@@ -1,0 +1,11 @@
+[Unit]
+Description=KCS continuity status
+
+[Timer]
+OnCalendar=*-*-* *:30:00 Africa/Kinshasa
+Persistent=true
+AccuracySec=1min
+Unit=kcs-continuity-status.service
+
+[Install]
+WantedBy=timers.target

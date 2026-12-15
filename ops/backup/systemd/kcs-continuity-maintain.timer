@@ -1,0 +1,11 @@
+[Unit]
+Description=KCS continuity maintain
+
+[Timer]
+OnCalendar=Sun *-*-* 04:15:00 Africa/Kinshasa
+Persistent=true
+AccuracySec=1min
+Unit=kcs-continuity-maintain.service
+
+[Install]
+WantedBy=timers.target

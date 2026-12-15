@@ -1,0 +1,11 @@
+[Unit]
+Description=KCS continuity mirror
+
+[Timer]
+OnCalendar=*-*-* 00,06,12,18:45:00 Africa/Kinshasa
+Persistent=true
+AccuracySec=1min
+Unit=kcs-continuity-mirror.service
+
+[Install]
+WantedBy=timers.target
