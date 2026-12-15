@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
+import { test } from 'vitest'
 import { createCorsOptions } from '../src/cors'
 
 function checkOrigin(origin: string | undefined) {

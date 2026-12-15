@@ -91,13 +91,6 @@ if (typeof window !== "undefined" && !LOCAL_API_FALLBACK_ENABLED) {
     void caches.delete("edupay-api-cache");
   }
 }
-const LOCAL_AUTH_RECOVERY_FALLBACK_PATHS = new Set([
-  "/api/auth/login",
-  "/api/auth/forgot-password",
-  "/api/auth/reset-password",
-  "/api/auth/recover-admin-password"
-]);
-
 type DemoSpecialAgreement = {
   title?: string;
   customTotal?: number;
@@ -468,7 +461,7 @@ function writeJson(key: string, value: unknown) {
 }
 
 function isCacheableRequest(path: string, init?: RequestInit) {
-  return path.startsWith("/api/") && (init?.method ?? "GET").toUpperCase() === "GET";
+  return init?.cache !== "no-store" && path.startsWith("/api/") && (init?.method ?? "GET").toUpperCase() === "GET";
 }
 
 function cacheKeyFor(path: string) {
@@ -522,10 +515,18 @@ function getMemoryCacheTtl(path: string) {
 
 function isOfflineQueueableRequest(path: string, init?: RequestInit) {
   const method = (init?.method ?? "GET").toUpperCase();
-  if (!path.startsWith("/api/")) return false;
-  if (method === "GET" || method === "HEAD" || method === "OPTIONS") return false;
-  if (path.startsWith("/api/auth/")) return false;
-  return typeof init?.body === "string" || init?.body === undefined;
+  // Only public contact forms may be retried. A lost payment response
+  // does not tell us whether the server has already committed it.
+  return path === "/api/contact" && method === "POST" && typeof init?.body === "string"
+    && !new Headers(init.headers).has("authorization");
+}
+
+function canReplayContact(item: OfflineMutation) {
+  return item.path === "/api/contact" && item.method === "POST" && typeof item.body === "string";
+}
+
+export function hasPendingPaymentReview() {
+  return readOfflineQueue().some(item => /^\/api\/(payments|finance|expenses|bank-transfers)(?:[/?]|$)/.test(item.path));
 }
 
 function readOfflineQueue() {
@@ -533,17 +534,18 @@ function readOfflineQueue() {
 }
 
 function writeOfflineQueue(queue: OfflineMutation[]) {
-  writeJson(OFFLINE_MUTATION_QUEUE_KEY, queue.slice(-100));
+  writeJson(OFFLINE_MUTATION_QUEUE_KEY, queue);
 }
 
 function queueOfflineMutation(path: string, init?: RequestInit) {
   if (!isOfflineQueueableRequest(path, init)) return null;
+  if (readOfflineQueue().length >= 100) return null;
   const mutation: OfflineMutation = {
     id: `offline-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     path,
     method: (init?.method ?? "POST").toUpperCase(),
     body: typeof init?.body === "string" ? init.body : undefined,
-    headers: Object.fromEntries(new Headers(init?.headers || {}).entries()),
+    headers: {},
     queuedAt: new Date().toISOString(),
     replayAttempts: 0
   };
@@ -551,37 +553,40 @@ function queueOfflineMutation(path: string, init?: RequestInit) {
   return mutation;
 }
 
-export async function flushOfflineMutationQueue() {
-  const queue = readOfflineQueue();
-  if (!queue.length) return { attempted: 0, sent: 0, remaining: 0 };
+let activeReplay: Promise<{ attempted: number; sent: number; remaining: number }> | null = null;
 
-  const token = localStorage.getItem(TOKEN_STORAGE_KEY) ?? "";
-  const remaining: OfflineMutation[] = [];
-  let sent = 0;
+export function flushOfflineMutationQueue() {
+  if (!activeReplay) activeReplay = replayContactForms().finally(() => { activeReplay = null; });
+  return activeReplay;
+}
 
-  for (const item of queue) {
+async function replayContactForms() {
+  // Leave old ambiguous operations intact for reconciliation. Never replay
+  // them under a different cashier's session or evict them when queueing.
+  const pending = readOfflineQueue().filter(item => canReplayContact(item) && item.replayAttempts < 10);
+  const sent = new Set<string>();
+  const failed = new Set<string>();
+  for (const item of pending) {
     try {
       const response = await fetch(resolveApiUrl(item.path), {
-        method: item.method,
+        method: "POST",
+        credentials: "omit",
         body: item.body,
-        headers: {
-          "Content-Type": "application/json",
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-          ...item.headers
-        }
+        headers: { "Content-Type": "application/json" }
       });
-      if (response.ok || response.status === 409) {
-        sent += 1;
-      } else {
-        remaining.push({ ...item, replayAttempts: item.replayAttempts + 1 });
-      }
+      if (response.ok) sent.add(item.id);
+      else failed.add(item.id);
     } catch {
-      remaining.push({ ...item, replayAttempts: item.replayAttempts + 1 });
+      failed.add(item.id);
     }
   }
-
-  writeOfflineQueue(remaining.filter((item) => item.replayAttempts < 10));
-  return { attempted: queue.length, sent, remaining: readOfflineQueue().length };
+  if (pending.length) {
+    writeOfflineQueue(readOfflineQueue()
+      .filter(item => !canReplayContact(item) || !sent.has(item.id))
+      .map(item => canReplayContact(item) && failed.has(item.id)
+        ? { ...item, replayAttempts: item.replayAttempts + 1 } : item));
+  }
+  return { attempted: pending.length, sent: sent.size, remaining: readOfflineQueue().length };
 }
 
 function scheduleOfflineMutationFlush() {
@@ -3209,7 +3214,7 @@ function canFallbackToDemo(path: string, init?: RequestInit) {
 
 function canUseParentSessionFallback(path: string, init?: RequestInit) {
   const method = (init?.method ?? "GET").toUpperCase();
-  const hasParentSession = Boolean(localStorage.getItem(PARENT_ID_STORAGE_KEY));
+  const hasParentSession = LOCAL_API_FALLBACK_ENABLED && Boolean(localStorage.getItem(PARENT_ID_STORAGE_KEY));
   return hasParentSession && method === "GET" && (
     path === "/api/parents/me" ||
     path === "/api/finance/me/profile"
@@ -3234,8 +3239,10 @@ async function requestApi<T>(path: string, init?: RequestInit): Promise<T> {
   const url = resolveApiUrl(path);
 
   let response: Response;
-  const readController = (init?.method ?? "GET").toUpperCase() === "GET" && !init?.signal ? new AbortController() : null;
-  const readDeadline = readController ? setTimeout(() => readController.abort(), 15000) : null;
+  const isRead = (init?.method ?? "GET").toUpperCase() === "GET";
+  const isPayment = path === "/api/payments" || path === "/api/finance/tuition-engine/payments";
+  const readController = (isRead || isPayment) && !init?.signal ? new AbortController() : null;
+  const readDeadline = readController ? setTimeout(() => readController.abort(), isRead ? 15000 : 45000) : null;
   try {
     response = await fetch(url, {
       ...init,
@@ -3253,7 +3260,6 @@ async function requestApi<T>(path: string, init?: RequestInit): Promise<T> {
     if (cached !== null) return cached;
     const queued = queueOfflineMutation(path, init);
     if (queued) {
-      if (canFallbackToDemo(path, init)) return demoApi<T>(path, init);
       return {
         offlineQueued: true,
         id: queued.id,
@@ -3261,7 +3267,7 @@ async function requestApi<T>(path: string, init?: RequestInit): Promise<T> {
       } as T;
     }
     if (
-      (LOCAL_API_FALLBACK_ENABLED || (!PRODUCTION_MODE && LOCAL_AUTH_RECOVERY_FALLBACK_PATHS.has(path))) &&
+      LOCAL_API_FALLBACK_ENABLED &&
       canFallbackToDemo(path, init)
     ) {
       return demoApi<T>(path, init);
@@ -3353,9 +3359,15 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
       window.dispatchEvent(new CustomEvent("ecosystem:mutation-success", { detail: { message: responseMessage || (method === "DELETE" ? "Entité supprimée dans tout l’écosystème." : "Modification enregistrée et synchronisée dans l’écosystème.") } }));
     }
     return result;
+    } catch (error) {
+      // Lost acknowledgements can follow a committed transaction.
+      invalidateApiMemoryCache();
+      clearResponseCaches();
+      throw error;
     } finally { writeState(-1); }
   }
 
+  if (init?.cache === "no-store") return requestApi<T>(path, init);
   const token = localStorage.getItem(TOKEN_STORAGE_KEY) ?? "anonymous";
   const cacheKey = `${token}:${path}`;
   const cached = memoryResponseCache.get(cacheKey);

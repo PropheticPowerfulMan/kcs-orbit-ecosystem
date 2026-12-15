@@ -66,6 +66,19 @@ def inspect(rows, reference):
     return sorted(issues)
 
 
+TIMERS = ('backup', 'mirror', 'drill', 'maintain', 'status', 'guards')
+
+
+def timer_alerts():
+    issues = []
+    for name in TIMERS:
+        unit = 'kcs-continuity-' + name + '.timer'
+        result = run('systemctl', 'show', '-p', 'ActiveState', '-p', 'UnitFileState', unit)
+        if not {'ActiveState=active', 'UnitFileState=enabled'}.issubset(result.splitlines()):
+            issues.append('TIMER_INACTIVE ' + name)
+    return issues
+
+
 def main():
     require(os.geteuid() == 0, 'root required')
     rows = runtime()
@@ -74,7 +87,7 @@ def main():
         write_json(BASELINE, baseline(rows))
     else:
         require(len(sys.argv) == 1, 'Unknown action')
-    alerts = inspect(rows, json.loads(BASELINE.read_text()))
+    alerts = inspect(rows, json.loads(BASELINE.read_text())) + timer_alerts()
     report = {'time': now(), 'services': len(rows), 'healthy': sum(v['ready'] for v in rows.values()),
               'privileged': sum(v['privileged'] for v in rows.values()),
               'noNewPrivileges': sum(v['noNewPrivileges'] for v in rows.values()),

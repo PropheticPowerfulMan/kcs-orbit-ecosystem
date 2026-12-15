@@ -56,3 +56,9 @@ Le premier transfert fait l’objet d’une relecture intégrale, renouvelée ch
 Les unités kcs-continuity-* dans systemd sont destinées à la production KCS. Initialiser uniquement un dépôt neuf, vérifier une première sauvegarde et un drill, installer les unités et vérifier les droits des fichiers. Le marqueur /etc/kcs-orbit/continuity/enabled active également la nouvelle sauvegarde avant un déploiement. Désactiver l’ancienne minuterie générale seulement après vérification. La sauvegarde séparée Patrimoine reste indépendante.
 
 Pour revenir au planificateur précédent, arrêter les nouvelles minuteries, attendre les tâches déjà lancées, retirer le marqueur et réactiver kcs-orbit-backup.timer. Conserver le dépôt Restic et sa clé. Les anciennes archives utilisent restore.sh vers un dossier neuf. Le retour arrière ne convertit pas les points Restic en archives tar.
+
+## Vérifier la chaîne de reprise
+
+La version 2 de l’inventaire enregistre le nombre de tables de chaque base. La copie échoue si une base principale manque ou ne contient aucune table utilisateur. La présence d’une base auxiliaire ne suffit pas. Lors d’un changement de nom planifié, mettre à jour PRIMARY_DB et vérifier aussi la lecture des points historiques avant la bascule. Un exercice compare les nombres de tables avant export et après restauration. Un changement de schéma en cours d’export exige un nouveau point après la migration. Ces nombres ne prouvent pas l’exactitude comptable des données.
+
+TIMER_INACTIVE signale une minuterie arrêtée ou désactivée au démarrage. Vérifier les six minuteries depuis un poste indépendant, car un arrêt du serveur ou de la surveillance elle-même peut empêcher tout signal local.

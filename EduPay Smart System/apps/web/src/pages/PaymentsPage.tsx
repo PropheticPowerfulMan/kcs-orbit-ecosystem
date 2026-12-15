@@ -8,7 +8,8 @@ import QRCode from "qrcode";
 import { SearchField } from "../components/SearchField";
 import { schoolBranding } from "../config/branding";
 import { useI18n } from "../i18n";
-import { api } from "../services/api";
+import { api, hasPendingPaymentReview } from "../services/api";
+import { confirmedPaymentId } from "../utils/paymentConfirmation";
 import { deduplicateStudents } from "../utils/deduplicateStudents";
 import { buildReceiptAllocationSnapshot } from "../utils/receiptAllocation";
 import { buildReceiptVerificationQrUrl, buildReceiptVerificationUrl } from "../utils/receiptVerification";
@@ -1811,7 +1812,14 @@ export function PaymentsPage() {
   const [view, setView]                     = useState<View>("form");
   const [payments, setPayments]             = useState<PaymentRecord[]>([]);
   const [form, setForm]                     = useState<FormState>(EMPTY_FORM);
-  const [txNumber]                          = useState<string>(generateTxNumber);
+  const [txNumber, setTxNumber] = useState<string>(generateTxNumber);
+  const submitting = useRef(false);
+  const [checkingRegister, setCheckingRegister] = useState(false);
+  const [needsReview, setNeedsReview] = useState(false);
+  const unresolved = () => L(
+    "Paiement non confirmé. Vérifiez la référence " + txNumber + " dans le registre avant toute nouvelle tentative.",
+    "Payment unconfirmed. Check reference " + txNumber + " in the register before trying again."
+  );
   const [fieldErrors, setFieldErrors]       = useState<Partial<Record<keyof FormState, string>>>({});
   const [apiError, setApiError]             = useState<string | null>(null);
   const [saving, setSaving]                 = useState(false);
@@ -1859,9 +1867,11 @@ export function PaymentsPage() {
 
   useEffect(() => {
     let active = true;
-    api<PaymentRecord[]>("/api/payments")
+    api<PaymentRecord[]>("/api/payments", { cache: "no-store" })
       .then((items) => {
-        if (active) setPayments(Array.isArray(items) ? items : []);
+        if (active && Array.isArray(items)) {
+          setPayments(current => [...current, ...items.filter(item => !current.some(saved => saved.id === item.id))]);
+        }
       })
       .catch((error) => {
         if (active) setApiError(error instanceof Error ? error.message : "Impossible de charger les paiements officiels.");
@@ -1990,7 +2000,7 @@ export function PaymentsPage() {
     if (form.paymentScope === "TUITION" && selectedParent && displayedParentStudents.length > 0 && form.studentIds.length === 0) errs.studentIds = "Sélectionnez au moins un élève pour synchroniser ce paiement.";
     if (!form.parentFullName.trim()) errs.parentFullName = t("pmRequired");
     if (!form.reason.trim())         errs.reason         = t("pmRequired");
-    if (!form.amount || parseFloat(form.amount) <= 0) errs.amount = t("pmRequired");
+    if (amountNum <= 0) errs.amount = t("pmRequired");
     if (form.method === "BANK_TRANSFER") {
       if (!form.bankName.trim()) errs.bankName = "La banque est obligatoire pour un virement.";
       if (!form.transferReference.trim()) errs.transferReference = "La référence bancaire est obligatoire.";
@@ -2335,6 +2345,8 @@ export function PaymentsPage() {
       setApiError(`La répartition manuelle ne peut pas dépasser le montant reçu (${fmtUsd(amountNum)}). Total saisi : ${fmtUsd(manualAllocationTotal)}.`);
       return;
     }
+    if (submitting.current || needsReview) return;
+    submitting.current = true;
     setTuitionEngineBusy(true);
     setSaving(true);
     setApiError(null);
@@ -2356,10 +2368,12 @@ export function PaymentsPage() {
           manualAllocations: allocationMode === "MANUAL" ? buildManualAllocationPayload() : []
         })
       });
+      const id = confirmedPaymentId(result?.payment, txNumber, amountNum);
+      if (!id) throw new Error(unresolved());
       const parentName = selectedParent?.fullName ?? result.parent.fullName;
       const subjectName = result.calculations.map((row) => row.studentName).join(" / ") || parentName;
       const record: PaymentRecord = {
-        id: result.payment?.id ?? `tuition-${Date.now()}`,
+        id,
         transactionNumber: result.payment?.transactionNumber ?? txNumber,
         date: new Date().toLocaleString(lang === "fr" ? "fr-FR" : "en-US"),
         parentId: form.parentId,
@@ -2389,8 +2403,10 @@ export function PaymentsPage() {
       setView("receipt");
       setFieldErrors({});
     } catch (error) {
-      setApiError(error instanceof Error ? error.message : "Impossible d'enregistrer le paiement tuition.");
+      setNeedsReview(true);
+      setApiError(unresolved());
     } finally {
+      submitting.current = false;
       setSaving(false);
       setTuitionEngineBusy(false);
     }
@@ -2416,6 +2432,8 @@ export function PaymentsPage() {
       await confirmTuitionPayment();
       return;
     }
+    if (submitting.current || needsReview) return;
+    submitting.current = true;
     setSaving(true);
     setApiError(null);
 
@@ -2431,7 +2449,7 @@ export function PaymentsPage() {
       : form.parentFullName.trim();
 
     const record: PaymentRecord = {
-      id: `demo-${Date.now()}`,
+      id: "",
       transactionNumber: txNumber,
       date: dateStr,
       parentFullName: form.parentFullName.trim(),
@@ -2472,7 +2490,11 @@ export function PaymentsPage() {
           notifyParent: true,
         }),
       });
-      record.id = created?.payment?.id ?? record.id;
+      const id = confirmedPaymentId(created?.payment, txNumber, finalAmount);
+      if (!id) throw new Error(unresolved());
+      record.id = id;
+      record.status = created.payment.status ?? record.status;
+      record.date = created.payment.date ?? record.date;
       record.paymentSubjectName = created?.payment?.paymentSubjectName ?? record.paymentSubjectName;
       record.studentNames = created?.payment?.studentNames ?? record.studentNames;
       record.studentClassNames = created?.payment?.studentClassNames ?? record.studentClassNames;
@@ -2481,14 +2503,52 @@ export function PaymentsPage() {
       if (created?.notificationStatus) {
         setNotificationStatus(`${record.parentFullName} - Compte parent: ${created.notificationStatus.dashboard ?? "OPEN"} | Email: ${created.notificationStatus.email ?? "SKIPPED"} | SMS: ${created.notificationStatus.sms ?? "SKIPPED"}`);
       }
-    } catch { /* Mode démo - reçu généré même sans base de données */ }
+    } catch {
+      setNeedsReview(true);
+      setApiError(unresolved());
+      return;
+    } finally {
+      submitting.current = false;
+      setSaving(false);
+    }
 
     setPayments((prev) => [record, ...prev]);
-    setSaving(false);
     setCurrentReceipt(record);
     setPaymentDetailsDialogOpen(false);
     setView("receipt");
     setFieldErrors({});
+  };
+
+  const checkRegister = async () => {
+    if (checkingRegister || submitting.current) return;
+    setCheckingRegister(true);
+    try {
+      const items = await api<PaymentRecord[]>("/api/payments", { cache: "no-store" });
+      if (!Array.isArray(items)) throw new Error();
+      setPayments(items);
+      const found = items.find(item => item.transactionNumber === txNumber);
+      setNeedsReview(false);
+      if (found) {
+        // A register match is reviewed in History. Do not generate a new receipt
+        // from the form, whose contents may have changed since the attempt.
+        setApiError(null);
+        setPaymentDetailsDialogOpen(false);
+        setView("history");
+        setTxNumber(generateTxNumber());
+        setForm(EMPTY_FORM);
+        setTuitionPreview(null);
+        setCurrentReceipt(null);
+        return;
+      }
+      setApiError(L(
+        "Référence absente de la dernière consultation. Vérifiez le registre avant de réessayer avec la même référence.",
+        "Reference absent from the latest check. Check the register before retrying with the same reference."
+      ));
+    } catch {
+      setApiError(unresolved());
+    } finally {
+      setCheckingRegister(false);
+    }
   };
 
   const cancelPayment = async (payment: PaymentRecord) => {
@@ -2548,7 +2608,18 @@ export function PaymentsPage() {
         return (
           <button
             key={v}
-            onClick={() => setView(v)}
+            onClick={() => {
+              if (v === "form") {
+                if (currentReceipt && currentReceipt.transactionNumber === txNumber) {
+                  setTxNumber(generateTxNumber());
+                  setForm(EMPTY_FORM);
+                  setTuitionPreview(null);
+                  setApiError(null);
+                }
+                setPaymentDetailsDialogOpen(true);
+              }
+              setView(v);
+            }}
             className={`px-4 py-2 rounded-lg text-sm font-semibold transition-all ${
               view === v
                 ? "bg-brand-600 text-white shadow-lg shadow-brand-500/20"
@@ -2697,6 +2768,8 @@ export function PaymentsPage() {
           </div>
           <button
             onClick={() => {
+              setTxNumber(generateTxNumber());
+              setApiError(null);
               setForm(EMPTY_FORM);
               setCurrentReceipt(null);
               setTuitionPreview(null);
@@ -3238,6 +3311,18 @@ export function PaymentsPage() {
           <p className="text-xs text-ink-dim italic">{t("txAutoGenerated")}</p>
         </div>
 
+        {needsReview && (
+          <button className="mb-3 rounded-xl bg-brand-600 px-4 py-2 font-semibold text-white" type="button"
+            disabled={checkingRegister} onClick={() => void checkRegister()}>
+            {checkingRegister ? L("Vérification…", "Checking…") : L("Vérifier dans le registre", "Check register")}
+          </button>
+        )}
+        {hasPendingPaymentReview() && (
+          <p role="status" className="mb-3 rounded-xl border border-amber-500/50 bg-amber-500/10 p-3">
+            {L("Des opérations hors connexion sont à rapprocher du registre sur cet appareil. Aucun renvoi automatique.",
+              "Offline operations on this device need reconciliation with the register. No automatic replay.")}
+          </p>
+        )}
         {apiError && (
           <div className="mb-4 rounded-lg bg-red-500/10 border border-red-500/30 px-4 py-3 text-sm text-red-300">
             {uiText(apiError)}
@@ -3479,7 +3564,7 @@ export function PaymentsPage() {
                     <button
                       type="button"
                       onClick={() => void confirmTuitionPayment()}
-                      disabled={tuitionEngineBusy || !form.parentId || amountNum <= 0 || !tuitionPreview || (displayedParentStudents.length > 0 && form.studentIds.length === 0)}
+                      disabled={tuitionEngineBusy || needsReview || !form.parentId || amountNum <= 0 || !tuitionPreview || (displayedParentStudents.length > 0 && form.studentIds.length === 0)}
                       className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-bold text-white shadow-lg shadow-emerald-500/20 hover:bg-emerald-700 disabled:opacity-50"
                     >
                       {L("Confirmer le paiement tuition","Confirm tuition payment")}
@@ -3897,7 +3982,7 @@ export function PaymentsPage() {
 
           <button
             type="submit"
-            disabled={saving}
+            disabled={saving || needsReview}
             className="w-full py-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-base transition-all active:scale-[.98] shadow-lg shadow-brand-500/20 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {saving ? L("Enregistrement...", "Saving...") : t("saveAndGenerateReceipt")}
