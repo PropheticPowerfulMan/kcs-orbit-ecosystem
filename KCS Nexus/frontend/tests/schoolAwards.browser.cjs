@@ -105,6 +105,18 @@ try{
   const dialog=p.getByRole('dialog');await dialog.locator('[data-pdf-reader][aria-busy="false"]').waitFor({timeout:30000});
   assert((await dialog.locator('[data-pdf-page-text]').innerText()).includes('QA SAMPLE LEARNER'));
   const box=await dialog.boundingBox();assert(box&&Math.abs(box.x+box.width/2-width/2)<3&&Math.abs(box.y+box.height/2-500)<3,'PDF window must be centred');
+  assert(box.width>=width-30 && box.height>=970,'Use the available viewport for the award preview');
+  const sheet=dialog.locator('.handbook-pdf-sheet');
+  const bounds=await sheet.boundingBox();
+  assert(bounds && bounds.height>=740,'The PDF sheet uses the space between header and actions');
+  assert(await dialog.locator('.school-form-dialog-body').evaluate(el=>el.scrollHeight<=el.clientHeight+1),'Only the sheet scrolls');
+  const fit=dialog.locator('button.preview-fit');
+  await fit.click();
+  await p.waitForFunction(()=>{const sheet=document.querySelector('.award-preview .handbook-pdf-sheet');return sheet?.querySelector('canvas')&&sheet.scrollHeight<=sheet.clientHeight+1});
+  await fit.click();
+  const before=await dialog.locator('footer').boundingBox();
+  await sheet.evaluate(el=>{el.scrollTop=el.scrollHeight});
+  assert.deepEqual(await dialog.locator('footer').boundingBox(),before,'Actions stay visible while reading');
   const [download]=await Promise.all([p.waitForEvent('download'),dialog.getByRole('button',{name:lang==='fr'?'Télécharger le PDF':'Download PDF',exact:true}).click()]);
   assert(download.suggestedFilename().endsWith(' - '+pdfLanguage.toUpperCase()+'.pdf'));
   await download.saveAs(proof+'/browser-download-'+lang+'-'+width+'.pdf');
