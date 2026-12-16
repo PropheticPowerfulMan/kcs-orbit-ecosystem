@@ -1,3 +1,4 @@
+import {allowShiningMail,notifyShiningFamilies} from '../utils/familyNoticePolicy.js'
 import {familyEmailRecipients} from '../services/familyEmailRecipients.js'
 import {shiningAssignmentMessage} from '../utils/shiningAssignmentMessage.js'
 import {Prisma}from'@prisma/client'
@@ -162,7 +163,11 @@ shiningStudentsRouter.post('/generate', requireAdmin(), asyncHandler(async (req:
     const targets=new Map<string,{recipientId:string;name:string;audience:'PARENT'|'LEARNER'}>()
     for(const link of item.student.parentLinks)for(const target of familyTargets.get(link.parent.id)||[])targets.set(target.email.toLowerCase(),{recipientId:link.parent.id,name:target.name||name(link.parent),audience:'PARENT'})
     const studentEmail=item.student.user.email?.trim().toLowerCase();if(studentEmail&&!targets.has(studentEmail))targets.set(studentEmail,{recipientId:item.student.user.id,name:name(item.student.user),audience:'LEARNER'})
-    const recipients=[{user:item.student.user,audience:'LEARNER' as const},...item.student.parentLinks.map(link=>({user:link.parent,audience:'PARENT' as const}))]
+    // Build the family address map first so a shared mailbox cannot be reclassified as a learner.
+    for (const [email, target] of targets) {
+      if (!allowShiningMail(target.audience, false)) targets.delete(email)
+    }
+    const recipients=[{user:item.student.user,audience:'LEARNER' as const},...(notifyShiningFamilies()?item.student.parentLinks:[]).map(link=>({user:link.parent,audience:'PARENT' as const}))]
     const now=new Date()
     await prisma.$transaction(async tx=>{
       const claim=await tx.shiningStudentSchedule.updateMany({where:{id:item.id,notifiedAt:null},data:{notifiedAt:now}});if(!claim.count)return

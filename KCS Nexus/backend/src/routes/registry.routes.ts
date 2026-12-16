@@ -1,3 +1,4 @@
+import { notifyFamilyOfRecordChange } from '../utils/familyNoticePolicy.js'
 import {archiveEntity} from '../services/entityArchive.service.js'
 import {databaseActorId} from '../utils/databaseActor.js'
 import { withOfficialPhotoPreview } from '../services/officialPhotoPreview.js'
@@ -583,7 +584,9 @@ export async function updateRegistryEntity(req:AuthenticatedRequest,res:Response
       throw new ApiError(502, `Orbit was updated, but Nexus synchronization and automatic rollback failed. Manual reconciliation is required. Cause: ${reason}`)
     }
 
-    const notificationDelivery = await deliverEntityChange(directoryBefore, entityType, updatedEntity, 'updated').catch((error) => {
+    const notificationDelivery = entityType === 'student' && !notifyFamilyOfRecordChange(before, req.body ?? {})
+      ? { email: [], sms: [], dashboard: false, queued: false, reason: 'NO_RECORD_CHANGE' }
+      : await deliverEntityChange(directoryBefore, entityType, updatedEntity, 'updated').catch((error) => {
       const reason = error instanceof Error ? error.message : 'Unknown notification delivery failure'
       console.error('[registry-update] Entity saved, but secondary delivery is degraded', { entityType, identifier, reason })
       return { email: [], sms: [], dashboard: false, degraded: true as const, reason }

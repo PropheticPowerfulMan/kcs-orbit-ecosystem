@@ -1,3 +1,4 @@
+import { notifyFamilyOfRecordChange } from '../utils/familyNoticePolicy.js'
 import {archiveEntity} from '../services/entityArchive.service.js'
 import {databaseActorId} from '../utils/databaseActor.js'
 import { withOfficialPhotoPreview } from '../services/officialPhotoPreview.js'
@@ -1328,7 +1329,9 @@ studentsRouter.put('/:id', authenticate, requireSuperAdmin(), asyncHandler(async
       },
       select: { id: true },
     })
-    const notificationDelivery = await deliverStudentUpdateSafely({
+    const notificationDelivery = !notifyFamilyOfRecordChange(target, orbitPayload)
+      ? { dashboard: false, queued: false, reason: 'NO_RECORD_CHANGE' }
+      : await deliverStudentUpdateSafely({
       studentUserId: localSynchronization.localUserId,
       studentEmail: updatedEntity.email || target.email,
       studentName: [updatedEntity.firstName, updatedEntity.middleName, updatedEntity.lastName].filter(Boolean).join(' ') || updatedEntity.fullName || target.fullName,
@@ -1403,7 +1406,9 @@ studentsRouter.put('/:id', authenticate, requireSuperAdmin(), asyncHandler(async
       },
     })
   })
-  const notificationDelivery = await deliverStudentUpdateSafely({
+  const notificationDelivery = !notifyFamilyOfRecordChange({...currentStudent,...currentStudent.user}, payload)
+    ? { dashboard: false, queued: false, reason: 'NO_RECORD_CHANGE' }
+    : await deliverStudentUpdateSafely({
     studentUserId: student.userId,
     studentEmail: student.user.email,
     studentName: `${student.user.firstName} ${student.user.lastName}`.trim(),

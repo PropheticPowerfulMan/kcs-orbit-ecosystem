@@ -11,6 +11,28 @@ export function openManual({app,role,language='en',base}){
  const styleUrl=new URL('manual-reader.css?v=20261211.2',base).href;if(!document.querySelector('link[data-kcs-manual-style]')){const link=document.createElement('link');link.rel='stylesheet';link.href=styleUrl;link.dataset.kcsManualStyle='true';document.head.append(link)}
  root.innerHTML='<header><img alt="Kinshasa Christian School"><div class="kmu-heading"><h2></h2><small></small></div><select aria-label="Document language"><option value="en">English</option><option value="fr">Français</option></select><a class="kmu-download" hidden></a><button class="kmu-retry" type="button"></button><button class="kmu-close" type="button"></button></header><div class="kmu-body"><p class="kmu-status" role="status"></p><img class="kmu-preview" hidden alt=""><canvas hidden></canvas><pre class="kmu-text" hidden></pre></div><footer><button class="kmu-prev" type="button">←</button><input class="kmu-page" type="number" min="1" value="1"><span class="kmu-total"></span><button class="kmu-next" type="button">→</button><button class="kmu-minus" type="button">−</button><span class="kmu-zoom">100%</span><button class="kmu-plus" type="button">+</button><button class="kmu-text-toggle" type="button"></button></footer>';
  const $=s=>root.querySelector(s),status=$('.kmu-status'),canvas=$('canvas'),preview=$('.kmu-preview'),text=$('.kmu-text'),body=$('.kmu-body'),select=$('select'),pageField=$('.kmu-page'),download=$('.kmu-download');$('img').src=new URL('kcs-logo.png',base).href;$('h2').textContent=tr('Manuel d’utilisation','User manual');$('.kmu-close').textContent=tr('Fermer','Close');$('.kmu-prev').setAttribute('aria-label',tr('Page précédente','Previous page'));$('.kmu-next').setAttribute('aria-label',tr('Page suivante','Next page'));pageField.setAttribute('aria-label',tr('Page du document','Document page'));$('.kmu-minus').setAttribute('aria-label',tr('Réduire','Zoom out'));$('.kmu-plus').setAttribute('aria-label',tr('Agrandir','Zoom in'));$('.kmu-text-toggle').textContent=tr('Lecture texte','Read text');download.textContent=tr('Télécharger le PDF','Download PDF');select.setAttribute('aria-label',tr('Langue du document','Document language'));select.value=fr?'fr':'en';$('.kmu-retry').textContent=tr('Réessayer','Retry');
+ // Calendar access stays independent of the manual's PDF loader and of any user session.
+ const calendar=document.createElement('div')
+ calendar.dataset.kcsCalendar='true'
+ calendar.setAttribute('role','group')
+ calendar.setAttribute('aria-label',tr('Calendrier scolaire','School calendar'))
+ calendar.style.cssText='display:flex;align-items:center;flex:0 0 auto;flex-wrap:wrap;gap:6px;padding:7px 14px;background:var(--panel);color:var(--ink);border-bottom:1px solid var(--line);font:600 13px/1.25 system-ui,sans-serif'
+ const caption=document.createElement('span')
+ caption.style.cssText='flex:1;min-width:95px;color:inherit'
+ caption.textContent=tr('Calendrier scolaire','School calendar')
+ calendar.append(caption)
+ for(const lang of ['fr','en']){
+   const link=document.createElement('a')
+   link.href='https://kinshasachristianschool.org/api/published-school-calendar/pdf?lang='+lang
+   link.rel='noopener noreferrer'
+   link.download='KCS-'+(lang==='fr'?'Calendrier-scolaire':'School-calendar')+'.pdf'
+   link.title=tr('Télécharger le calendrier en '+(lang==='fr'?'français':'anglais'),'Download the calendar in '+(lang==='fr'?'French':'English'))
+   link.setAttribute('aria-label',link.title)
+   link.style.cssText='display:inline-flex;align-items:center;gap:5px;padding:8px 10px;min-height:34px;box-sizing:border-box;border:1px solid #487985;border-radius:9px;background:#173e54;color:#fff;font:700 12px/1.25 system-ui,sans-serif;white-space:nowrap;text-decoration:none'
+   link.innerHTML='<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#f5cc80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>PDF '+lang.toUpperCase()
+   calendar.append(link)
+ }
+ body.before(calendar)
  let disposed=false,pdf=null,loadingTask=null,renderTask=null,lib=null,entries=null,page=1,zoom=1,epoch=0,textMode=false,resizeTimer;
  const close=()=>{if(disposed)return;disposed=true;epoch++;clearTimeout(resizeTimer);observer.disconnect();renderTask?.cancel();void loadingTask?.destroy().catch(()=>{});root.close();root.remove();previous?.focus?.({preventScroll:true});if(active?.root===root)active=null};
  root.addEventListener('cancel',event=>{event.preventDefault();close()});$('.kmu-close').onclick=close;root.querySelectorAll('button').forEach(button=>button.dataset.kcsNoProcessing='true');document.body.append(root);root.showModal();active={root,close};
