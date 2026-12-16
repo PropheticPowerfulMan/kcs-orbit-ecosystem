@@ -42,11 +42,15 @@ test('school awards preserve identity, issue real bilingual PDFs, enforce permis
   await prisma.user.update({where:{id:ids.parentA},data:{accountBlockedAt:new Date()}})
   assert.equal(await deliveryRecipientUnavailable(archivedMail),true,'Parent block always wins')
   await prisma.user.update({where:{id:ids.parentA},data:{accountBlockedAt:null}})
-  const catalog=await request('/school-awards/catalog');assert.equal(catalog.status,200);assert.equal(catalog.data.data.definitions.length,9);assert(!catalog.data.data.students.some(row=>row.id===ids.archived))
+  const catalog=await request('/school-awards/catalog');assert.equal(catalog.status,200);assert.equal(catalog.data.data.definitions.length,12);assert(!catalog.data.data.students.some(row=>row.id===ids.archived))
   await prisma.studentProfile.update({where:{id:ids.k4},data:{status:'graduated'}})
   assert(!(await request('/school-awards/catalog')).data.data.students.some(row=>row.id===ids.k4))
   assert((await request('/school-awards/catalog?includeArchived=1')).data.data.students.find(row=>row.id===ids.k4).archived)
   await prisma.studentProfile.update({where:{id:ids.k4},data:{status:'active'}})
+  for(const kind of ['high_school_honors','high_school_high_honors']){
+    const invalidGrade=await request('/school-awards/issue',{method:'POST',body:make(kind,[ids.k4])})
+    assert.equal(invalidGrade.status,409)
+  }
   let bookworm,parentAward
   for(const definition of schoolAwardDefinitions){
    const payload=make(definition.kind,[definition.recipientType==='parent'?ids.parentA:ids.student])
@@ -102,6 +106,6 @@ test('school awards preserve identity, issue real bilingual PDFs, enforce permis
    const path=proof+'/existing-'+documentType+'-'+language+'.pdf';await writeFile(path,pdf.buffer);manifest.push({path,kind:documentType,language,name:'QA SAMPLE LEARNER',documentId:pdf.documentId,fingerprint:pdf.fingerprint,admission:documentType==='admission'})
   }
   await writeFile(proof+'/pdf-manifest.json',JSON.stringify(manifest,null,2))
-  await writeFile(proof+'/integration-results.json',JSON.stringify({passed:true,categories:9,pdfVariants:manifest.length,authorization:true,wrongRecipientRejected:true,idempotentIssue:true,concurrentIssue:true,savedPdfImmutable:true,englishMailAttachment:true,allFamilyEmails:true,queuedNotClaimedReceived:true,blockedParentRejected:true,parentAwardNamesParent:true,credentialsAndRolesUnchanged:true,historyScopedByYear:true},null,2))
+  await writeFile(proof+'/integration-results.json',JSON.stringify({passed:true,categories:12,pdfVariants:manifest.length,authorization:true,wrongRecipientRejected:true,idempotentIssue:true,concurrentIssue:true,savedPdfImmutable:true,englishMailAttachment:true,allFamilyEmails:true,queuedNotClaimedReceived:true,blockedParentRejected:true,parentAwardNamesParent:true,credentialsAndRolesUnchanged:true,historyScopedByYear:true},null,2))
  }finally{await servers.close()}
 })

@@ -7,7 +7,7 @@ import {SCHOOL_LEVELS,normalizeSchoolLevel} from '@/constants/schoolLevels'
 import {alertPortalMessage,confirmPortalAction} from '@/utils/portalActionDialogs'
 import SchoolFormDialog from '@/components/shared/SchoolFormDialog'
 const PdfReader=lazy(()=>import('@/components/shared/HandbookPdfReader'))
-type Definition={kind:string;recipientType:'student'|'parent';fr:string;en:string;descriptionFr:string;descriptionEn:string}
+type Definition={kind:string;grade12Only?:boolean;recipientType:'student'|'parent';fr:string;en:string;descriptionFr:string;descriptionEn:string}
 type Recipient={id:string;recipientType:'student'|'parent';name:string;identifier:string;grade:string;section?:string;archived:boolean;children?:Array<{id:string;name:string;grade:string;section:string}>}
 type IssuedAward={id:string;kind:string;recipientType:'student'|'parent';recipientId:string;recipientName:string;studentId:string;grade:string;academicYear:string;issuedAt:string;documentId:string;filenames:{en:string;fr:string}}
 type Parent={id:string;name:string;emails:string[]}
@@ -22,7 +22,8 @@ const date=(value:string,language:string)=>new Date(value).toLocaleString(langua
 function failure(error:any,fr:boolean){
  const key=error?.response?.data?.message
  const text:Record<string,[string,string]>={
- AWARD_RECIPIENT_CHANGED:['Le dossier a changé. Actualisez les bénéficiaires.','The record changed. Refresh the recipients.'],
+ AWARD_GRADE_12_ONLY:['Ce diplôme exige une inscription en Grade 12 pour l’année choisie. Vérifiez le dossier de chaque élève.','This diploma requires a Grade 12 placement in the selected year. Check each learner’s record.'],
+AWARD_RECIPIENT_CHANGED:['Le dossier a changé. Actualisez les bénéficiaires.','The record changed. Refresh the recipients.'],
  AWARD_PARENT_SELECTION:['Choisissez uniquement les parents actuellement liés au bénéficiaire.','Choose only parents currently linked to the recipient.'],
  AWARD_PARENT_EMAIL_MISSING:['Un parent choisi n’a pas d’adresse e-mail disponible.','A selected parent has no available email address.'],
  AWARD_ARCHIVED_SELECTION:['Activez explicitement les dossiers archivés avant cette attribution.','Explicitly include archived records before issuing this award.'],
@@ -72,24 +73,26 @@ function AwardDelivery({award,onClose}:{award:IssuedAward;onClose:()=>void}){
 }
 export default function YearEndAwardsCenter(){
  const language=useUIStore(s=>s.language),fr=language==='fr',tr=(a:string,b:string)=>fr?a:b
- const [catalog,setCatalog]=useState<{definitions:Definition[];students:Recipient[];parents:Recipient[]}|null>(null),[kind,setKind]=useState('best_shining_student'),[academicYear,setAcademicYear]=useState(''),[includeArchived,setIncludeArchived]=useState(false),[authenticated,setAuthenticated]=useState(true)
+ const [catalog,setCatalog]=useState<{definitions:Definition[];activeAcademicYear?:string;students:Recipient[];parents:Recipient[]}|null>(null),[kind,setKind]=useState('best_shining_student'),[academicYear,setAcademicYear]=useState(''),[includeArchived,setIncludeArchived]=useState(false),[authenticated,setAuthenticated]=useState(true)
  const [query,setQuery]=useState(''),[grade,setGrade]=useState('ALL'),[page,setPage]=useState(1),[selected,setSelected]=useState<Set<string>>(new Set()),[eligible,setEligible]=useState(false),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState('')
  const [issued,setIssued]=useState<IssuedAward[]>([]),[historyQuery,setHistoryQuery]=useState(''),[historyPage,setHistoryPage]=useState(1),[documentLanguage,setDocumentLanguage]=useState<'fr'|'en'>('en'),[preview,setPreview]=useState<IssuedAward|null>(null),[delivery,setDelivery]=useState<IssuedAward|null>(null)
  const issueRequest=useRef<{key:string;id:string}|null>(null)
  const definition=catalog?.definitions.find(row=>row.kind===kind),definitionIndex=catalog?.definitions.findIndex(row=>row.kind===kind)??0,Icon=icons[Math.max(definitionIndex,0)]||Award
+ const currentSenior=Boolean(definition?.grade12Only&&(!catalog?.activeAcademicYear||!academicYear||academicYear===catalog.activeAcademicYear))
  const title=(value:Definition|undefined)=>value?(fr?value.fr:value.en):tr('Prix de fin d’année','Year-end award')
  const load=async()=>{setLoading(true);setError('');try{const response=await schoolAwardsAPI.catalog(includeArchived);setCatalog(response.data.data);setAcademicYear(value=>value||response.data.data.activeAcademicYear||'')}catch(e){setError(failure(e,fr))}finally{setLoading(false)}}
  useEffect(()=>{let active=true;setLoading(true);setError('');void schoolAwardsAPI.catalog(includeArchived).then(response=>{if(!active)return;setCatalog(response.data.data);setAcademicYear(value=>value||response.data.data.activeAcademicYear||'')}).catch(e=>{if(active)setError(failure(e,fr))}).finally(()=>{if(active)setLoading(false)});return()=>{active=false}},[includeArchived])
- useEffect(()=>{setSelected(new Set());setQuery('');setGrade('ALL');setPage(1);setEligible(false)},[kind,includeArchived])
+ useEffect(()=>{setSelected(new Set());setQuery('');setGrade('ALL');setPage(1);setEligible(false)},[kind,includeArchived,currentSenior])
  useEffect(()=>{setEligible(false)},[selected,academicYear,authenticated])
  useEffect(()=>setPage(1),[query,grade])
  useEffect(()=>{let active=true;if(!validYear(academicYear)){setIssued([]);return};void schoolAwardsAPI.list(academicYear).then(response=>{if(active)setIssued(current=>[...new Map([...current,...(response.data.data??[])].map((row:IssuedAward)=>[row.id,row])).values()])}).catch(e=>{if(active)setError(failure(e,fr))});return()=>{active=false}},[academicYear])
  const pool=definition?.recipientType==='parent'?(catalog?.parents??[]):(catalog?.students??[])
  const filtered=useMemo(()=>{const tokens=normalize(query).trim().split(/\s+/).filter(Boolean);return pool.filter(row=>{
   const grades=row.recipientType==='parent'?(row.children??[]).map(child=>normalizeSchoolLevel(child.grade)): [normalizeSchoolLevel(row.grade)]
+  if(currentSenior&&!grades.includes('Grade 12'))return false
   if(grade!=='ALL'&&!grades.includes(grade as any))return false
   const haystack=normalize([row.name,row.identifier,row.grade,row.section,...(row.children??[]).flatMap(child=>[child.name,child.grade,child.section])].filter(Boolean).join(' '));return tokens.every(token=>haystack.includes(token))
- }).sort((a,b)=>a.name.localeCompare(b.name,fr?'fr':'en',{sensitivity:'base'}))},[pool,query,grade,fr])
+ }).sort((a,b)=>a.name.localeCompare(b.name,fr?'fr':'en',{sensitivity:'base'}))},[pool,query,grade,fr,currentSenior])
  const visible=filtered.slice((page-1)*12,page*12),chosen=pool.filter(row=>selected.has(row.id))
  const history=issued.filter(row=>row.academicYear===academicYear&&normalize([row.recipientName,row.grade,row.documentId,title(catalog?.definitions.find(item=>item.kind===row.kind))].join(' ')).includes(normalize(historyQuery))),historyVisible=history.slice((historyPage-1)*10,historyPage*10)
  const make=async()=>{if(busy||!eligible||!chosen.length||chosen.length>25||!validYear(academicYear))return
@@ -103,13 +106,28 @@ export default function YearEndAwardsCenter(){
   <header className="rounded-3xl border border-amber-300 bg-gradient-to-br from-[#19394f] via-[#245466] to-[#163e48] p-5 text-white shadow-lg"><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="flex items-center gap-2 text-xs font-black uppercase tracking-[.18em] text-amber-200"><Award size={17}/>KCS · {tr('Reconnaissance et excellence','Recognition and excellence')}</p><h2 className="mt-2 text-2xl font-black">{tr('Prix de fin d’année','Year-end awards')}</h2><p className="mt-2 max-w-3xl text-sm text-slate-100">{tr('Neuf distinctions de l’école, avec un bénéficiaire clairement nommé, deux versions du PDF et un registre d’émission durable.','Nine school distinctions, with a clearly named recipient, two PDF languages and a lasting issuance record.')}</p></div><span className="rounded-full border border-amber-200/50 bg-amber-200/15 px-4 py-2 text-sm font-black text-amber-100">9 {tr('catégories','categories')}</span></div></header>
   {error&&<p role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-950 dark:bg-red-950/40 dark:text-red-100">{error}<button className={button+' ml-2'} onClick={()=>void load()}><RefreshCw size={15}/>{tr('Actualiser','Refresh')}</button></p>}
   <section className="nexus-workspace-card space-y-4 rounded-2xl border border-slate-300 p-4 dark:border-slate-600">
+   <div className="space-y-2">
+    <h3 className="flex items-center gap-2 text-base font-bold"><GraduationCap size={21}/>{tr('Diplômes et mentions','Diplomas and honors')}</h3>
+    <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+     {['diploma','high_school_honors','high_school_high_honors','academic_excellence_diploma'].map((key,i)=>{
+      const row=catalog?.definitions.find(r=>r.kind===key)
+      if(!row)return null
+      const selected=kind===key
+      return <button key={key} type="button" disabled={loading||busy} aria-pressed={selected} onClick={()=>setKind(key)}
+       className={'rounded-2xl border p-3 text-left transition-colors focus-visible:ring-2 focus-visible:ring-amber-500 '+(selected?'border-amber-500 bg-[#19394f] text-white shadow-md':'border-slate-300 bg-slate-50 text-slate-900 hover:border-amber-500 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100')}>
+       <span className="flex items-center justify-between gap-2 text-xs font-semibold"><span>{row.grade12Only?'Grade 12':i===0?tr('Tous niveaux · Grade 12 inclus','All levels · including Grade 12'):tr('Tous niveaux','All levels')}</span>{selected?<CheckCircle2 size={18}/>:<Medal size={18}/>}</span>
+       <span className="mt-2 block font-serif text-lg font-semibold leading-snug">{i===1?tr('Avec mention','With Honors'):i===2?tr('Avec grande distinction','With High Honors'):title(row)}</span>
+      </button>
+     })}
+    </div>
+   </div>
    <div className="grid gap-4 md:grid-cols-[2fr_1fr]"><label className="text-sm font-bold">{tr('1 · Type de distinction','1 · Award category')}<select aria-label={tr('Type de distinction','Award category')} value={kind} disabled={busy||loading} onChange={e=>setKind(e.target.value)} className={field+' mt-2'}>{(['student','parent']as const).map(type=><optgroup key={type} label={type==='student'?tr('Élèves','Learners'):tr('Parents','Parents')}>{catalog?.definitions.filter(row=>row.recipientType===type).map(row=><option key={row.kind} value={row.kind}>{title(row)}</option>)}</optgroup>)}</select></label><label className="text-sm font-bold">{tr('Année scolaire','Academic year')}<input aria-label={tr('Année scolaire des prix','Award academic year')} className={field+' mt-2'} value={academicYear} disabled={busy} onChange={e=>setAcademicYear(e.target.value)} placeholder="YYYY-YYYY" maxLength={9}/></label></div>
    <div className="flex items-start gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-950 dark:border-amber-700 dark:bg-amber-950/30 dark:text-amber-100"><Icon size={27} className="shrink-0"/><div><h3 className="font-black">{title(definition)}</h3><p className="mt-1 text-sm">{definition?(fr?definition.descriptionFr:definition.descriptionEn):tr('Chargement du catalogue…','Loading the catalogue…')}</p></div></div>
    <p className="text-xs text-slate-600 dark:text-slate-300">{tr('L’attribution est décidée par la Super Administration. Le système ne fixe pas de seuil de notes et n’attribue aucun prix automatiquement.','Awards are decided by Super Administration. The system sets no grade threshold and grants no award automatically.')}</p>
   </section>
   <section className="nexus-workspace-card space-y-4 rounded-2xl border border-slate-300 p-4 dark:border-slate-600">
    <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="font-black">{tr('2 · Choisir les bénéficiaires','2 · Choose recipients')}</h3><strong className="rounded-full bg-teal-100 px-3 py-1 text-sm text-teal-950 dark:bg-teal-900 dark:text-teal-100">{chosen.length} / 25 {tr('sélectionné(s)','selected')}</strong></div>
-   <div className="grid gap-3 sm:grid-cols-[2fr_1fr]"><label className="relative"><Search size={16} className="pointer-events-none absolute left-3 top-3"/><input className={field+' !pl-10'} aria-label={tr('Rechercher un bénéficiaire','Search recipients')} placeholder={definition?.recipientType==='parent'?tr('Parent, enfant ou classe…','Parent, child or class…'):tr('Nom, matricule ou classe…','Name, student ID or class…')} value={query} onChange={e=>setQuery(e.target.value)}/></label><select aria-label={tr('Filtrer les bénéficiaires par classe','Filter recipients by grade')} className={field} value={grade} onChange={e=>setGrade(e.target.value)}><option value="ALL">{tr('Toutes les classes','All grades')}</option>{SCHOOL_LEVELS.map(value=><option key={value} value={value}>{value}</option>)}</select></div>
+   <div className="grid gap-3 sm:grid-cols-[2fr_1fr]"><label className="relative"><Search size={16} className="pointer-events-none absolute left-3 top-3"/><input className={field+' !pl-10'} aria-label={tr('Rechercher un bénéficiaire','Search recipients')} placeholder={definition?.recipientType==='parent'?tr('Parent, enfant ou classe…','Parent, child or class…'):tr('Nom, matricule ou classe…','Name, student ID or class…')} value={query} onChange={e=>setQuery(e.target.value)}/></label><select aria-label={tr('Filtrer les bénéficiaires par classe','Filter recipients by grade')} className={field} value={grade} onChange={e=>setGrade(e.target.value)}><option value="ALL">{currentSenior?'Grade 12':tr('Toutes les classes','All grades')}</option>{!currentSenior&&SCHOOL_LEVELS.map(value=><option key={value} value={value}>{value}</option>)}</select></div>
    {definition?.recipientType==='student'&&<label className="flex items-center gap-2 text-xs font-semibold"><input type="checkbox" checked={includeArchived} disabled={busy} onChange={e=>setIncludeArchived(e.target.checked)} className="size-4 accent-teal-700"/>{tr('Inclure explicitement les dossiers archivés','Explicitly include archived records')}</label>}
    <div className="flex flex-wrap gap-2"><button type="button" className={button} disabled={busy||loading||!visible.length} onClick={()=>setSelected(current=>new Set([...current,...visible.map(row=>row.id)]))}>{tr('Sélectionner cette page','Select this page')}</button><button type="button" className={button} disabled={busy||!selected.size} onClick={()=>setSelected(new Set())}>{tr('Effacer la sélection','Clear selection')}</button></div>
    {loading?<p role="status" className="flex gap-2 p-4"><Loader2 className="animate-spin"/>{tr('Chargement du registre…','Loading the registry…')}</p>:<div className="grid gap-2 md:grid-cols-2">{visible.map(row=><label key={row.id} className={'flex min-w-0 items-start gap-3 rounded-xl border p-3 '+(selected.has(row.id)?'border-teal-500 bg-teal-50 dark:bg-teal-950/30':'border-slate-300 dark:border-slate-600')}><input type="checkbox" aria-label={tr('Sélectionner ','Select ')+row.name} disabled={busy} checked={selected.has(row.id)} onChange={e=>setSelected(current=>{const next=new Set(current);e.target.checked?next.add(row.id):next.delete(row.id);return next})} className="mt-1 size-5 shrink-0 accent-teal-700"/><div className="min-w-0"><b data-no-translate className="block break-words">{row.name}</b><p className="mt-1 text-xs text-slate-600 dark:text-slate-300">{row.recipientType==='parent'?(row.children??[]).map(child=>child.name+' · '+child.grade).join(' / '):[row.identifier,row.grade,row.section].filter(Boolean).join(' · ')}{row.archived?' · '+tr('Archivé','Archived'):''}</p></div></label>)}</div>}

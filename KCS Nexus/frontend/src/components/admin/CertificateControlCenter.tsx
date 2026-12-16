@@ -289,7 +289,7 @@ function AdministrativeCertificateCenter() {
               )}
             </p>
             <h2 className="mt-2 font-display text-2xl font-black text-kcs-blue-950 dark:text-white">
-              {tr("Centre des certificats KCS", "KCS Certificate Center")}
+              {tr("Certificats et diplômes KCS", "KCS Certificates & Diplomas")}
             </h2>
             <p className="mt-2 max-w-3xl text-sm text-slate-600 dark:text-slate-300">
               {documentType === 'attendance' ? tr(

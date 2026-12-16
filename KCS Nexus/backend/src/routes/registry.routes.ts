@@ -1,4 +1,4 @@
-import { notifyFamilyOfRecordChange } from '../utils/familyNoticePolicy.js'
+import { studentRecordMail,notifyFamilyOfRecordChange } from '../utils/familyNoticePolicy.js'
 import {archiveEntity} from '../services/entityArchive.service.js'
 import {databaseActorId} from '../utils/databaseActor.js'
 import { withOfficialPhotoPreview } from '../services/officialPhotoPreview.js'
@@ -92,16 +92,19 @@ async function deliverEntityChange(directory: SharedDirectoryResponse | null, en
   const labels = { created: 'créé', updated: 'modifié', deleted: 'supprimé' }
   const subject = `Dossier institutionnel ${labels[action]}`
   const body = `Le dossier de ${entity.fullName || 'votre famille'} a été ${labels[action]} dans le registre officiel KCS.`
+  const outgoing=entityType==='student'&&action==='updated'
+    ? studentRecordMail(action,entity.email,[...(entity.additionalEmails??[]),parent?.email,...(parent?.additionalEmails??[]),...contacts.map(contact=>contact.email)]).filter(to=>emails.includes(to))
+    : emails
   const localUsers = emails.length ? await prisma.user.findMany({ where: { email: { in: emails } }, select: { id: true } }) : []
   const now = new Date().toISOString()
   await prisma.$transaction(async tx => {
-    if (emails.length || phones.length) await tx.correspondenceLog.createMany({ data: [
-      ...emails.map(to => ({ channel: 'EMAIL' as const, status: 'QUEUED' as const, subject, body, recipientName: entity.fullName || null, recipientEmail: to, metadata: { kind: 'ENTITY_CHANGE', entityType, action, mailQueueVersion: 1, attempts: 0, nextAttemptAt: now, priority: 'NORMAL', language: 'fr' } })),
+    if (outgoing.length || phones.length) await tx.correspondenceLog.createMany({ data: [
+      ...outgoing.map(to => ({ channel: 'EMAIL' as const, status: 'QUEUED' as const, subject, body, recipientName: entity.fullName || null, recipientEmail: to, metadata: { kind: 'ENTITY_CHANGE', entityType, action, ...(entityType==='student'&&action==='updated'?{recordAudience:'learner'}:{}), mailQueueVersion: 1, attempts: 0, nextAttemptAt: now, priority: 'NORMAL', language: 'fr' } })),
       ...phones.map(phone => ({ channel: 'TEXT' as const, status: 'QUEUED' as const, subject, body, recipientName: entity.fullName || null, recipientPhone: phone, metadata: { kind: 'ENTITY_CHANGE', entityType, action, smsQueueVersion: 1, attempts: 0, nextAttemptAt: now } })),
     ] })
     if (localUsers.length) await tx.notification.createMany({ data: localUsers.map(({ id }) => ({ userId: id, title: subject, message: body, type: 'MESSAGE' as const, link: '/messages' })) })
   })
-  return { email: emails.map(to => ({ to, queued: true })), sms: phones.map(phone => ({ phone, queued: true })), dashboard: localUsers.length > 0, queued: true }
+  return { email: outgoing.map(to => ({ to, queued: true })), sms: phones.map(phone => ({ phone, queued: true })), dashboard: localUsers.length > 0, queued: true }
 }
 
 async function sendRegistryEntityToOrbit(entityType: RegistryEntityType, payload: object) {

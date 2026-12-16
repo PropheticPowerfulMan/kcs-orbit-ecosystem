@@ -33,7 +33,7 @@ try{
    await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({success:true,data})});
   });
   await p.goto(origin+'/admin/certificates',{waitUntil:'domcontentloaded'});
-  await p.getByRole('heading',{name:lang==='fr'?'Centre des certificats KCS':'KCS Certificate Center',exact:true}).waitFor();
+  await p.getByRole('heading',{name:lang==='fr'?'Certificats et diplômes KCS':'KCS Certificates & Diplomas',exact:true}).waitFor();
   assert(await p.evaluate(()=>isSecureContext&&Boolean(crypto.subtle)),'Local QA must match the secure production context');
   let existingJustified=false;
   if(width===1440){
@@ -51,8 +51,11 @@ try{
   await p.getByRole('button',{name:lang==='fr'?'Prix de fin d’année':'Year-end awards',exact:true}).click();
   const panel=p.locator('[data-year-end-awards]');
   const category=panel.getByRole('combobox',{name:lang==='fr'?'Type de distinction':'Award category',exact:true});
-  await category.locator('option').last().waitFor({state:'attached'});assert.equal(await category.locator('option').count(),9);
-  await category.selectOption('bookworm');
+  await category.locator('option').last().waitFor({state:'attached'});assert.equal(await category.locator('option').count(),12);
+   await category.selectOption('high_school_honors');
+   await panel.getByText('Grade 12',{exact:true}).first().waitFor();
+   assert.equal(await panel.getByRole('checkbox',{name:/K4 SAMPLE/}).count(),0);
+   await category.selectOption('bookworm');
   await panel.getByRole('textbox',{name:lang==='fr'?'Année scolaire des prix':'Award academic year',exact:true}).fill('2026-2027');
   await panel.getByRole('combobox',{name:lang==='fr'?'Filtrer les bénéficiaires par classe':'Filter recipients by grade'}).selectOption('Grade 12');
   const learner=panel.getByRole('checkbox',{name:(lang==='fr'?'Sélectionner ':'Select ')+'QA SAMPLE LEARNER',exact:true});
@@ -94,7 +97,7 @@ try{
   const parent=panel.getByRole('checkbox',{name:(lang==='fr'?'Sélectionner ':'Select ')+'QA SAMPLE PARENT',exact:true});await parent.waitFor();assert(!await panel.getByRole('checkbox',{name:(lang==='fr'?'Sélectionner ':'Select ')+'QA SAMPLE LEARNER',exact:true}).count());
   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false,'No application-wide horizontal overflow');
   assert.deepEqual(errors,[]);
-  results.push({lang,width,theme,existingCertificateTextJustified:existingJustified,nineCategories:true,realIssueAndSavedPdf:true,pdfCentred:true,download:true,targetedEmailQueued:true,englishAttachment:true,queuedNotClaimedReceived:true,parentTargeting:true,pageErrors:errors});
+  results.push({lang,width,theme,existingCertificateTextJustified:existingJustified,twelveCategories:true,realIssueAndSavedPdf:true,pdfCentred:true,download:true,targetedEmailQueued:true,englishAttachment:true,queuedNotClaimedReceived:true,parentTargeting:true,pageErrors:errors});
   await context.close();
  }
  fs.writeFileSync(proof+'/browser-results.json',JSON.stringify({passed:true,results},null,2));console.log(JSON.stringify({passed:true,results}));

@@ -1,3 +1,4 @@
+import {pausedRecordEmail} from '../utils/familyNoticePolicy.js'
 import {shiningQueuedMessage} from './shiningQueuedMessage.js'
 import {certificateReceiptUrl}from '../utils/certificateReceipt.js'
 import {messageReceiptUrl} from '../utils/messageReceipt.js'
@@ -86,6 +87,10 @@ export async function processOutboundMailQueue() {
       continue
     }
     if(row.reportCardId){const card=await prisma.reportCard.findUnique({where:{id:row.reportCardId},select:{publicationStatus:true}});if(!card||!['APPROVED','EMAILED','POSTED_TO_PORTAL'].includes(card.publicationStatus)){await prisma.correspondenceLog.update({where:{id:row.id},data:{status:'FAILED',failureReason:'REPORT_CARD_SUPERSEDED'}});continue}}
+    if(pausedRecordEmail(metadata)){
+      await prisma.correspondenceLog.updateMany({where:{id:row.id,status:'QUEUED'},data:{status:'FAILED',failureReason:'FAMILY_RECORD_EMAIL_PAUSED'}})
+      continue
+    }
     const shining=await shiningQueuedMessage({...row,metadata});
     if(shining==='paused'){
       await prisma.correspondenceLog.updateMany({where:{id:row.id,status:'QUEUED'},data:{status:'FAILED',failureReason:'SHINING_PARENT_NOTICES_PAUSED'}})

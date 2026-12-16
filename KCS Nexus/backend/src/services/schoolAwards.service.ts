@@ -4,7 +4,7 @@ import {Prisma} from '@prisma/client'
 import {prisma} from '../config/prisma.js'
 import {ApiError} from '../utils/api.js'
 import {officialCertificatePdf} from '../utils/officialCertificatePdf.js'
-import {schoolAwardDefinitions,schoolAwardDefinition,schoolAwardFilename,type SchoolAwardKind,type SchoolAwardRecipientType} from '../utils/schoolAwards.js'
+import {highSchoolGrade,schoolAwardDefinitions,schoolAwardDefinition,schoolAwardFilename,type SchoolAwardKind,type SchoolAwardRecipientType} from '../utils/schoolAwards.js'
 import {officialDocumentAuthorityName} from './officialDocumentAuthority.service.js'
 import {academicPeriodAccess} from './academicPeriodAccess.service.js'
 import {familyEmailRecipients} from './familyEmailRecipients.js'
@@ -85,6 +85,7 @@ export async function issueSchoolAwards(actorId:string,input:Issue){
  if(!input.includeArchived&&targets.some(row=>row.archived))throw new ApiError(409,'AWARD_ARCHIVED_SELECTION')
  const placements=await reportPlacements(targets.filter(row=>row.recipientType==='student').map(row=>({studentId:row.studentId,term:input.academicYear})))
  const awardedGrade=(target:Source)=>{const frozen=placements.get('academic-placement:'+input.academicYear+':'+target.studentId);return target.recipientType==='student'&&frozen?[frozen.grade,frozen.section].filter(Boolean).join(' '):target.grade}
+ if(definition.grade12Only&&targets.some(target=>!highSchoolGrade(awardedGrade(target))))throw new ApiError(409,'AWARD_GRADE_12_ONLY')
  const assets=await signatures(actorId),issued=new Date()
  const documents:Array<{target:Source;grade:string;files:Record<'en'|'fr',Awaited<ReturnType<typeof officialCertificatePdf>>&{filename:string}>;id:string}>=[]
  for(const target of targets){
