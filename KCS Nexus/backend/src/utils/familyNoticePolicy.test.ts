@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { notifyFamilyOfRecordChange, allowShiningMail, notifyShiningFamilies } from './familyNoticePolicy.js'
+import { studentRecordMail,pausedRecordEmail,notifyFamilyOfRecordChange, allowShiningMail, notifyShiningFamilies } from './familyNoticePolicy.js'
 
 test('Shining Student informs learners but skips parents, including a shared mailbox', () => {
   assert.equal(notifyShiningFamilies(), false)
@@ -23,4 +23,17 @@ test('the school can re-enable Shining notifications independently', () => {
     assert.equal(allowShiningMail('PARENT', false),true)
     assert.equal(notifyFamilyOfRecordChange({},{mustChangePassword:true}),false)
   } finally { delete process.env.KCS_SHINING_PARENT_NOTICES }
+})
+
+test('record e-mail excludes family contacts without affecting creation, deletion or certificates',()=>{
+  const parent='family@example.invalid',student='learner@example.invalid'
+  assert.deepEqual(studentRecordMail('updated',student,[parent]),[student])
+  assert.deepEqual(studentRecordMail('updated',' FAMILY@example.invalid ',[parent]),[])
+  assert.deepEqual(studentRecordMail('updated',null,[parent]),[])
+  assert.deepEqual(studentRecordMail('deleted',student,[parent]),[student,parent])
+  assert.equal(pausedRecordEmail({kind:'ENTITY_CHANGE',entityType:'student',action:'updated'}),true)
+  assert.equal(pausedRecordEmail({kind:'STUDENT_CHANGE',action:'updated'}),true)
+  assert.equal(pausedRecordEmail({kind:'STUDENT_CHANGE',action:'updated',recordAudience:'learner'}),false)
+  assert.equal(pausedRecordEmail({kind:'ENTITY_CHANGE',entityType:'teacher',action:'updated'}),false)
+  assert.equal(pausedRecordEmail({kind:'CERTIFICATE',action:'updated'}),false)
 })

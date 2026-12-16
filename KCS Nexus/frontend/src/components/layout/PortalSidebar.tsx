@@ -118,7 +118,7 @@ const getNavItems = (role: UserRole, t: (key: string) => string, language: strin
         { to: '/admin/transcripts', label: t('portalNav.transcripts'), icon: FileSpreadsheet },
         { to: '/admin/report-cards', label: t('portalNav.reportCards'), icon: GraduationCap },
         { to: '/admin/academic-visibility', label: language === 'fr' ? 'Visibilité des résultats' : 'Results visibility', icon: SlidersHorizontal },
-        { to: '/admin/certificates', label: language === 'fr' ? 'Certificats' : 'Certificates', icon: Shield },
+        { to: '/admin/certificates', label: language === 'fr' ? 'Certificats et diplômes' : 'Certificates & Diplomas', icon: Shield },
         { to: '/admin/communications', label: t('portalNav.communications'), icon: Megaphone },
         { to: '/admin/discipline', label: t('portalNav.discipline'), icon: AlertTriangle },
         { to: '/admin/suspensions', label: language === 'fr' ? 'Suspensions' : 'Suspensions', icon: Ban },

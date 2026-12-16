@@ -1,4 +1,4 @@
-import { notifyFamilyOfRecordChange } from '../utils/familyNoticePolicy.js'
+import { studentRecordMail,notifyFamilyOfRecordChange } from '../utils/familyNoticePolicy.js'
 import {archiveEntity} from '../services/entityArchive.service.js'
 import {databaseActorId} from '../utils/databaseActor.js'
 import { withOfficialPhotoPreview } from '../services/officialPhotoPreview.js'
@@ -424,11 +424,11 @@ async function deliverStudentUpdate(input: {
   if (userIds.length) {
     await prisma.notification.createMany({ data: userIds.map((userId) => ({ userId, title, message, type: 'MESSAGE' as const, link: '/messages' })) })
   }
-  const emails=[...new Set([...(input.studentEmail?[input.studentEmail]:[]),...input.parentEmails].map(email=>email.trim().toLowerCase()))]
+  const emails=studentRecordMail(action,input.studentEmail,input.parentEmails)
   const phones=[...new Set(input.parentPhones)]
   const nextAttemptAt=new Date().toISOString()
   if(emails.length||phones.length)await prisma.correspondenceLog.createMany({data:[
-    ...emails.map(email=>({channel:'EMAIL' as const,status:'QUEUED' as const,subject:title,body:message,recipientEmail:email,metadata:{mailQueueVersion:1,kind:'STUDENT_CHANGE',action,attempts:0,nextAttemptAt,priority:'NORMAL',language:'fr'}})),
+    ...emails.map(email=>({channel:'EMAIL' as const,status:'QUEUED' as const,subject:title,body:message,recipientEmail:email,metadata:{mailQueueVersion:1,kind:'STUDENT_CHANGE',action,...(action==='updated'?{recordAudience:'learner'}:{}),attempts:0,nextAttemptAt,priority:'NORMAL',language:'fr'}})),
     ...phones.map(phone=>({channel:'TEXT' as const,status:'QUEUED' as const,subject:title,body:message,recipientPhone:phone,metadata:{smsQueueVersion:1,kind:'STUDENT_CHANGE',action,attempts:0,nextAttemptAt}})),
   ]})
   return {dashboard:userIds.length>0,email:{queued:emails.length>0,sent:false as const,reason:'QUEUED' as const},sms:{queued:phones.length>0,sent:false as const,reason:phones.length?'QUEUED' as const:'PHONE_MISSING' as const}}

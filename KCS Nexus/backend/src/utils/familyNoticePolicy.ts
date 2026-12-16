@@ -30,3 +30,16 @@ export function notifyFamilyOfRecordChange(previous: unknown, patch: object) {
 export function allowShiningMail(audience: 'PARENT' | 'LEARNER', sharedWithFamily: boolean) {
   return notifyShiningFamilies() || (audience === 'LEARNER' && !sharedWithFamily)
 }
+
+// Limit this temporary pause to e-mail about school-record edits. SMS and portal alerts stay independent.
+export function studentRecordMail(action:string,learner:string|null|undefined,family:unknown[]){
+  const identity=(learner??'').trim().toLowerCase()
+  const contacts=family.filter((v):v is string=>typeof v==='string').map(v=>v.trim().toLowerCase()).filter(Boolean)
+  if(action!=='updated')return [...new Set([identity,...contacts].filter(Boolean))]
+  return identity&&!contacts.includes(identity)?[identity]:[]
+}
+export function pausedRecordEmail(value:unknown){
+  const m=(value??{})as Record<string,unknown>
+  if(m.action!=='updated'||m.recordAudience==='learner')return false
+  return m.kind==='STUDENT_CHANGE'||(m.kind==='ENTITY_CHANGE'&&m.entityType==='student')
+}
