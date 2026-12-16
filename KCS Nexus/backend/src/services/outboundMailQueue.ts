@@ -87,6 +87,10 @@ export async function processOutboundMailQueue() {
     }
     if(row.reportCardId){const card=await prisma.reportCard.findUnique({where:{id:row.reportCardId},select:{publicationStatus:true}});if(!card||!['APPROVED','EMAILED','POSTED_TO_PORTAL'].includes(card.publicationStatus)){await prisma.correspondenceLog.update({where:{id:row.id},data:{status:'FAILED',failureReason:'REPORT_CARD_SUPERSEDED'}});continue}}
     const shining=await shiningQueuedMessage({...row,metadata});
+    if(shining==='paused'){
+      await prisma.correspondenceLog.updateMany({where:{id:row.id,status:'QUEUED'},data:{status:'FAILED',failureReason:'SHINING_PARENT_NOTICES_PAUSED'}})
+      continue
+    }
     if(shining===null){await prisma.correspondenceLog.update({where:{id:row.id},data:{status:'FAILED',failureReason:'SHINING_ASSIGNMENT_OR_RECIPIENT_UNAVAILABLE'}});continue}
     if(shining){row.subject=shining.title;row.body=shining.body;await prisma.correspondenceLog.updateMany({where:{id:row.id,status:'QUEUED'},data:{subject:row.subject,body:row.body}})}
     const message = metadata.internalMessageId ? await prisma.internalMessage.findUnique({
