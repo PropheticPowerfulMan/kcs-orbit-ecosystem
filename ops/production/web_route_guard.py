@@ -46,7 +46,9 @@ def repairable(name):
     cmd = ['docker', 'exec', 'kcs-orbit-production-' + name + '_web-1']
     # Never reload on a database/API outage, a broken ingress or a bad config.
     wget = ['wget', '-q', '-T', '2', '--spider']
-    return (succeeds(*cmd, *wget, ROUTES[name][2])
+    # Use the virtual host expected by the API, just like the local readiness route.
+    host = 'api-savanex.' + DOMAIN if name == 'savanex' else '127.0.0.1'
+    return (succeeds(*cmd, *wget, '--header=Host: ' + host, ROUTES[name][2])
             and not succeeds(*cmd, *wget, 'http://127.0.0.1/_kcs_api_ready')
             and succeeds(*cmd, 'nginx', '-t'))
 

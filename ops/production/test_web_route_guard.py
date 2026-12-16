@@ -37,6 +37,15 @@ class RouteGuard(unittest.TestCase):
                 self.assertFalse(guard.repairable('nexus'))
         self.assertEqual(self.series(['502', '502'], False), [])
 
+    def test_direct_savanex_probe_uses_the_api_host_only(self):
+        with patch.object(guard, 'succeeds', side_effect=[True, False, True]) as run:
+            self.assertTrue(guard.repairable('savanex'))
+            direct, local, validation = run.call_args_list
+            self.assertIn('--header=Host: api-savanex.' + guard.DOMAIN, direct.args)
+            self.assertEqual(direct.args[-1], guard.ROUTES['savanex'][2])
+            self.assertEqual(local.args[-1], 'http://127.0.0.1/_kcs_api_ready')
+            self.assertEqual(validation.args[-2:], ('nginx', '-t'))
+
     def test_anonymous_response_is_checked(self):
         for name, response, valid in [
             ('nexus', '401 application/json; charset=utf-8', True),
