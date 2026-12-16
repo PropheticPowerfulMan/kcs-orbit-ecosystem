@@ -1,5 +1,6 @@
-const CACHE_NAME = 'kcs-nexus-shell-isolated-required-updates-20261213-assets-v55'
-const isSibling=(pathname)=>SIBLING_APP_PREFIXES.some(prefix=>pathname===prefix.slice(0,-1)||pathname.startsWith(prefix));
+const CACHE_NAME = 'kcs-nexus-shell-isolated-required-updates-20261216-per-app-v56'
+const ownMatch=request=>caches.open(CACHE_NAME).then(cache=>cache.match(request));
+const isSibling=(path)=>{const pathname=path.toLowerCase();return SIBLING_APP_PREFIXES.some(prefix=>pathname===prefix.slice(0,-1)||pathname.startsWith(prefix));};
 const SIBLING_APP_PREFIXES = ['/kcs_orbit_sentinel/', '/asset-sentinel/', '/jury/', '/kitchen/', '/sentinel/', '/academy/', '/eduplanner/', '/lesson-plan/', '/edupay/', '/savanex/']
 
 self.addEventListener('install', (event) => {
@@ -61,7 +62,7 @@ self.addEventListener('fetch', (event) => {
         event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.put(request, copy)).catch(() => undefined));
       }
       return response;
-    }).catch(async () => (await caches.match(request)) || new Response('Manuel indisponible hors connexion. Reconnectez-vous puis réessayez. / Handbook unavailable offline. Please reconnect and retry.', {status: 503})));
+    }).catch(async () => (await ownMatch(request)) || new Response('Manuel indisponible hors connexion. Reconnectez-vous puis réessayez. / Handbook unavailable offline. Please reconnect and retry.', {status: 503})));
     return;
   }
 
@@ -93,7 +94,7 @@ self.addEventListener('fetch', (event) => {
           return response;
         })
         .catch(async () => {
-          return (await caches.match('./')) ||
+          return (await ownMatch('./')) ||
             new Response('Application temporairement indisponible.', {
               status: 503,
               headers: { 'Content-Type': 'text/plain; charset=utf-8' }
@@ -110,12 +111,12 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(fetch(request, {cache:'no-cache'}).then(response => {
       if(response.ok){const copy=response.clone();event.waitUntil(caches.open(CACHE_NAME).then(cache=>cache.put(request,copy)).catch(()=>undefined))}
       return response
-    }).catch(async()=>await caches.match(request)||new Response('Image unavailable',{status:503})));
+    }).catch(async()=>await ownMatch(request)||new Response('Image unavailable',{status:503})));
     return;
   }
 
   event.respondWith(
-    caches.match(request).then((cached) => {
+    ownMatch(request).then((cached) => {
       if (cached) return cached;
 
       return fetch(request).then((response) => {

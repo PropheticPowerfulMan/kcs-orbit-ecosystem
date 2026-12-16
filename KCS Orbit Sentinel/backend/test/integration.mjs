@@ -1,3 +1,5 @@
+import {correctIdentifier} from '../src/assets.mjs';
+import {updateAlert} from '../src/alerts.mjs';
 import assert from 'node:assert/strict';import {randomUUID} from 'node:crypto';import {writeFile} from 'node:fs/promises';import client from '../generated/client/index.js';import {execute,verifyAudit} from '../src/transactions.mjs';import {saveCatalogue,createAsset,updateAsset,listAssets} from '../src/assets.mjs';import {createWorkflow,transitionWorkflow,workflowAccess} from '../src/workflows.mjs';import {createCampaign,verifyInventory,closeCampaign,inventoryStatistics} from '../src/inventory.mjs';import {createStock,recordStock} from '../src/stock.mjs';import {valuation} from '../src/finance.mjs';import {createReport,reportPdf,reportXlsx,reportCsv,publicVerification,reportAccess} from '../src/reports.mjs';import {parseCsv,inspectXlsx,previewImport,importWhere,importAccess} from '../src/imports.mjs';import {assetInput} from '../src/validation.mjs';import {redactAsset} from '../src/policy.mjs';import {digest,seal,unseal,canonical} from '../src/security.mjs';import {attachFile,fileBytes,upload} from '../src/attachments.mjs';
 const testDbName=new URL(process.env.DATABASE_URL||'invalid:').pathname;if(!/(?:^|_)(?:qa|test)(?:_|$)/i.test(testDbName.slice(1)))throw Error('Refusing business tests outside an explicitly named QA database');
 const db=new client.PrismaClient(),org='QA_'+randomUUID(),root={organizationId:org,ref:'nexus:qa_creator',grants:[{role:'SUPER_ADMIN',departmentIds:[]}]},second={...root,ref:'nexus:qa_approver'},person={organizationId:org,ref:'nexus:qa_recipient',grants:[{role:'TEACHER_EMPLOYEE',departmentIds:[]}]},results=[];let cat,depA,depB,locationA,locationB,a,stock,assignment,loan,gate,other,campaign;
@@ -35,4 +37,34 @@ await test('Device register includes laptops by category rather than tablet-name
 await test('Upload buffer concurrency is bounded and released after a response closes',async()=>{const {EventEmitter}=await import('node:events');let calls=0;const response=()=>{const res=new EventEmitter();res.set=()=>res;res.status=n=>{res.code=n;return res};res.json=body=>{res.body=body;return res};return res};const one=response(),two=response(),blocked=response(),retry=response();upload({actor:{ref:'qa_upload_1'},headers:{}},one,()=>calls++);upload({actor:{ref:'qa_upload_2'},headers:{}},two,()=>calls++);upload({actor:{ref:'qa_upload_3'},headers:{}},blocked,()=>calls++);assert.equal(calls,2);assert.equal(blocked.code,429);one.emit('finish');two.emit('close');upload({actor:{ref:'qa_upload_3'},headers:{}},retry,()=>calls++);assert.equal(calls,3);retry.emit('finish')});
 await test('Every successful operation preserves a valid audit hash chain',async()=>assert.equal((await verifyAudit(db,root)).valid,true));
 await test('Official PDF/XLSX/CSV use immutable snapshot and real verification',async()=>{const report=await op(root,{report:1},tx=>createReport(tx,root,{reportType:'REGISTER',language:'en'})),stored=await db.exportJob.findUnique({where:{id:report.id}});assert.equal((await publicVerification(db,report.id)).valid,true);const config={publicUrl:'https://staging.kinshasachristianschool.org/assets/',environment:'staging'},pdf=await reportPdf(stored,config),xlsx=await reportXlsx(stored);assert.equal(pdf.subarray(0,5).toString(),'%PDF-');assert.ok(xlsx.length>1000);await writeFile('/artifacts/register.pdf',pdf);await writeFile('/artifacts/register.xlsx',xlsx);inspectXlsx(xlsx);await writeFile('/artifacts/register.csv',reportCsv(stored));await writeFile('/artifacts/report-reference.json',JSON.stringify({id:stored.id,hash:stored.hash,organization:org}));});
+await test('Empty, repeated and stale selections never broaden a targeted inventory',async()=>{
+ for(const [ids,code] of [[[], 'INVENTORY_SCOPE_REQUIRED'],[[a.id,a.id],'INVENTORY_SELECTION_INVALID'],[[a.id,randomUUID()],'INVENTORY_SELECTION_CHANGED']])
+  await reject(()=>op(root,{ids},tx=>createCampaign(tx,root,{name:'Restricted selection',cadence:'TARGETED',assetIds:ids})),code)
+});
+await test('Repeated scans preserve unexpected findings and unknown condition does not confirm a check',async()=>{
+ const c=await op(root,{extra:1},tx=>createCampaign(tx,root,{name:'Single machine',cadence:'TARGETED',assetIds:[a.id]}))
+ const scan=async(asset,condition)=>{const v=await op(root,{version:c.version},tx=>verifyInventory(tx,root,c.id,{version:c.version,identifier:asset.identifiers[0].id,locationId:locationA.id,condition}));c.version=v.campaignVersion}
+ await scan(other,'GOOD');await scan(other,'GOOD')
+ const line=await db.inventoryLine.findFirst({where:{campaignId:c.id,assetId:other.id}})
+ assert.equal(line.result,'UNEXPECTED')
+ const before=await db.asset.findUnique({where:{id:a.id}})
+ await scan(a,'UNKNOWN')
+ await op(second,{extra:2},tx=>closeCampaign(tx,second,c.id,{version:c.version,reason:'Independent closure'}))
+ assert.deepEqual((await db.asset.findUnique({where:{id:a.id}})).lastVerifiedAt,before.lastVerifiedAt)
+});
+await test('Alert decisions, stale version rejection and reopening without stale resolution date',async()=>{
+ const row=await db.alert.create({data:{fingerprint:randomUUID(),assetId:a.id,organizationId:org,type:'VERIFICATION_OVERDUE',severity:'MEDIUM',source:{assetCode:a.assetCode}}})
+ const act=(version,status)=>op(root,{version,status},tx=>updateAlert(tx,root,row.id,{version,status,reason:'Reviewed evidence'}))
+ const resolved=await act(1,'RESOLVED');assert.ok(resolved.resolvedAt)
+ await reject(()=>act(1,'ACKNOWLEDGED'))
+ assert.equal((await act(2,'ACKNOWLEDGED')).resolvedAt,null)
+ assert.equal(await db.alert.count({where:{id:row.id,source:{path:['assetCode'],string_contains:a.assetCode.toLowerCase(),mode:'insensitive'}}}),1)
+});
+await test('QR replacement revokes the previous label and protects against stale edits',async()=>{
+ const row=await db.asset.findUnique({where:{id:other.id}})
+ const rotate=()=>op(root,{rotate:true},tx=>correctIdentifier(tx,root,row.id,{version:row.version,reason:'Replace damaged label',rotateLabel:true}))
+ await rotate();await reject(rotate)
+ const active=await db.identifier.findMany({where:{assetId:row.id,revokedAt:null}})
+ assert.equal(active.length,1);assert.notEqual(active[0].id,other.identifiers[0].id)
+});
 }catch(error){results.push({name:'Fixture setup',pass:false,error:error.code||error.message})}finally{await writeFile('/artifacts/backend-results.json',JSON.stringify({executedAt:new Date(),results,passed:results.filter(r=>r.pass).length,failed:results.filter(r=>!r.pass).length},null,2));await db.$disconnect();process.exitCode=results.some(r=>!r.pass)?1:0;}

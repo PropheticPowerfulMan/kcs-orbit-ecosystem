@@ -40,6 +40,7 @@ if (import.meta.env.DEV && 'serviceWorker' in navigator && window.location.hostn
   navigator.serviceWorker.getRegistrations()
     .then((registrations) => {
       registrations.forEach((registration) => {
+        if (new URL(registration.scope).pathname !== '/') return
         registration.unregister().catch(() => undefined)
       })
     })
