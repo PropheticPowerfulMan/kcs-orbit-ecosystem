@@ -1,0 +1,22 @@
+[Unit]
+Description=KCS web to API availability checks
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -IB /opt/kcs-orbit/app/ops/production/web_route_guard.py --monitor
+TimeoutStartSec=55
+StateDirectory=kcs-web-routes
+StateDirectoryMode=0700
+UMask=0077
+User=root
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelModules=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+PrivateTmp=true
+RestrictSUIDSGID=true
+LockPersonality=true

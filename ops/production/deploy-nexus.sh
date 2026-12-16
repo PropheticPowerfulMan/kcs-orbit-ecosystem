@@ -43,8 +43,9 @@ docker compose --env-file "$ENV_FILE" -f "$COMPOSE_FILE" up -d --no-build --no-d
 for service in nexus_api nexus_web; do
   id="$(docker compose --env-file "$ENV_FILE" -f "$COMPOSE_FILE" ps -q "$service")"
   status="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$id")"
-  [[ "$status" == healthy || "$status" == running ]] || { echo "$service unhealthy: $status" >&2; exit 1; }
+  [[ "$status" == healthy || "$status" == running ]] || { echo "$service unhealthy: $status" >&2; false; }
 done
+python3 -IB "$ROOT_DIR/ops/production/web_route_guard.py" nexus
 set_release_key NEXUS_API_RELEASE "$RELEASE"
 set_release_key NEXUS_WEB_RELEASE "$RELEASE"
 chmod 600 "$ENV_FILE"

@@ -155,7 +155,7 @@ services:
     <<: *service-defaults
     image: kcs/nexus-web:${NEXUS_WEB_RELEASE:-${KCS_RELEASE:?set KCS_RELEASE}}
     networks: [kcs_edge]
-    healthcheck: { test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"], interval: 15s, timeout: 5s, retries: 10 }
+    healthcheck: { test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1/ && wget -q --spider http://127.0.0.1/_kcs_api_ready"], interval: 15s, timeout: 5s, retries: 10 }
 
 
   jury_web:
@@ -264,7 +264,7 @@ services:
     <<: *service-defaults
     image: kcs/savanex-web:${SAVANEX_WEB_RELEASE:-${KCS_RELEASE:?set KCS_RELEASE}}
     networks: [kcs_edge]
-    healthcheck: { test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"], interval: 15s, timeout: 5s, retries: 10 }
+    healthcheck: { test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1/ && wget -q --spider http://127.0.0.1/_kcs_api_ready"], interval: 15s, timeout: 5s, retries: 10 }
 
   edusync_api:
     <<: *service-defaults
