@@ -58,6 +58,8 @@ status="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{
   false
 }
 
+python3 -IB "$ROOT_DIR/ops/production/web_route_guard.py" nexus
+
 current_services="$(mktemp "/tmp/kcs-services-after-nexus-web.XXXXXX")"
 snapshot_preserved_services > "$current_services"
 diff -u "$services_snapshot" "$current_services"

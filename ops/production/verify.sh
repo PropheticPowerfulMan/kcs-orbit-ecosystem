@@ -14,4 +14,5 @@ for service in orbit_api nexus_api nexus_web kitchen_api kitchen_web sentinel_ap
     failed=1
   fi
 done
+python3 -IB "$(dirname -- "${BASH_SOURCE[0]}")/web_route_guard.py" || failed=1
 exit "$failed"

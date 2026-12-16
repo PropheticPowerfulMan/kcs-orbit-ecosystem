@@ -10,7 +10,7 @@ import sys
 from continuity import BASE, CONFIG, CONF, DRIVE, KEY, STATE, now, require, run, secure, write_json
 
 PROJECTS = ('kcs-orbit-production', 'kcs-asset-sentinel-production')
-TRACK = [BASE / 'app/ops/production' / f for f in ('Caddyfile', 'compose.yml')]
+TRACK = [BASE / 'app/ops/production' / f for f in ('Caddyfile', 'compose.yml', 'web_route_guard.py')]
 TRACK += sorted((BASE / 'app/ops/backup').glob('*.py'))
 TRACK += sorted(Path('/etc/systemd/system').glob('kcs-continuity-*.*'))
 BASELINE = STATE / 'control-baseline.json'
@@ -66,7 +66,7 @@ def inspect(rows, reference):
     return sorted(issues)
 
 
-TIMERS = ('backup', 'mirror', 'drill', 'maintain', 'status', 'guards')
+TIMERS = ('backup', 'mirror', 'drill', 'maintain', 'status', 'guards', 'routes')
 
 
 def timer_alerts():
@@ -76,6 +76,8 @@ def timer_alerts():
         result = run('systemctl', 'show', '-p', 'ActiveState', '-p', 'UnitFileState', unit)
         if not {'ActiveState=active', 'UnitFileState=enabled'}.issubset(result.splitlines()):
             issues.append('TIMER_INACTIVE ' + name)
+    if run('systemctl', 'show', '-p', 'Result', 'kcs-continuity-routes.service').strip() != 'Result=success':
+        issues.append('WEB_ROUTE_CHECK_FAILED')
     return issues
 
 

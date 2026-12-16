@@ -71,8 +71,15 @@ class RecoveryTests(unittest.TestCase):
     def test_disabled_or_stopped_timer_is_reported(self):
         ok = 'ActiveState=active\nUnitFileState=enabled'
         for bad in (ok.replace('enabled', 'disabled'), ok.replace('=active', '=inactive')):
-            with patch.object(guards, 'run', side_effect=[bad] + [ok] * 5):
+            states = [bad] + [ok] * (len(guards.TIMERS) - 1) + ['Result=success']
+            with patch.object(guards, 'run', side_effect=states):
                 self.assertEqual(guards.timer_alerts(), ['TIMER_INACTIVE backup'])
+
+    def test_failed_web_route_check_is_reported(self):
+        ok = 'ActiveState=active\nUnitFileState=enabled'
+        states = [ok] * len(guards.TIMERS) + ['Result=exit-code']
+        with patch.object(guards, 'run', side_effect=states):
+            self.assertEqual(guards.timer_alerts(), ['WEB_ROUTE_CHECK_FAILED'])
 
     def test_runtime_change_is_detected(self):
         rows = {'demo': {'ready': True, 'privileged': False, 'readonly': True}}
