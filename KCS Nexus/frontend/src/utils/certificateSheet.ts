@@ -1,4 +1,4 @@
-import {signerTitle} from './certificateNarrative'
+import {signerTitle,certificateSignerName} from './certificateNarrative'
 import { frame, gold, navy } from './certificateFrame'
 import type {certificateNarrative} from './certificateNarrative'
 
@@ -42,7 +42,7 @@ export function certificatePage(page:Page,index=0){
   const label=kind==='completion'?tr('CERTIFICAT OFFICIEL DE RÉUSSITE','OFFICIAL CERTIFICATE OF COMPLETION'):tr('ATTESTATION DE FRÉQUENTATION','CERTIFICATE OF ATTENDANCE')
   const sign=(entry:Signer|null|undefined,role:string)=>`<div class="signature">
     <div class="ink">${page.authenticated&&entry?.image?`<img src="${esc(entry.image)}" alt="">`:''}</div>
-    <b>${esc(entry?.name)}</b><span>${role}</span></div>`
+    <b>${esc(certificateSignerName(entry?.name,language))}</b><span>${role===certificateSignerName(entry?.name,language)?"":role}</span></div>`
   const pair=page.signers
   const single=pair?.length===1
   const positioned=(index:number,fallback:Signer|null|undefined,title:string)=>{

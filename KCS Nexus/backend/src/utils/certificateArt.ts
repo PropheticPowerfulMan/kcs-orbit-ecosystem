@@ -1,4 +1,4 @@
-import {signerTitle} from './certificateNarrative.js'
+import {signerTitle,certificateSignerName} from './certificateNarrative.js'
 import PDFDocument from 'pdfkit'
 import {readFile} from 'node:fs/promises'
 import {join} from 'node:path'
@@ -171,8 +171,9 @@ export async function renderCertificate(input:CertificateArt){
   const signature=(s:Signature|null|undefined,x:number,label:string)=>{
     image(s?.image,x-83,424,166,44)
     rule(x-102,x+102,472,ink,.68)
-    centered(s?.name||'',486,'display',10.4,206,ink,x)
-    centered(label,501,'italic',10.6,211,ink,x)
+    const printed=certificateSignerName(s?.name,input.language)
+    centered(printed,486,'display',10.4,206,ink,x)
+    if(printed!==label)centered(label,501,'italic',10.6,211,ink,x)
   }
   if(input.signers?.length){
     const single=input.signers.length===1
