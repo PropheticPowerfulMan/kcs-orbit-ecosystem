@@ -1,10 +1,11 @@
+import {signerTitle} from './certificateNarrative'
 import { frame, gold, navy } from './certificateFrame'
 import type {certificateNarrative} from './certificateNarrative'
 
 type Signer={image?:string|null;name?:string}
 type Page={
   name:string; documentId:string; fingerprint:string; qr:string
-  principal?:Signer|null; headOfSchool?:Signer|null; seal?:string|null
+  signers?:(Signer & {role:string})[]; principal?:Signer|null; headOfSchool?:Signer|null; seal?:string|null
   authenticated:boolean; language:'fr'|'en'; kind:'completion'|'attendance'
   narrative:ReturnType<typeof certificateNarrative>
 }
@@ -42,6 +43,14 @@ export function certificatePage(page:Page,index=0){
   const sign=(entry:Signer|null|undefined,role:string)=>`<div class="signature">
     <div class="ink">${page.authenticated&&entry?.image?`<img src="${esc(entry.image)}" alt="">`:''}</div>
     <b>${esc(entry?.name)}</b><span>${role}</span></div>`
+  const pair=page.signers
+  const single=pair?.length===1
+  const positioned=(index:number,fallback:Signer|null|undefined,title:string)=>{
+    if(!pair?.length)return sign(fallback,title)
+    if(index===0&&single)return '<div></div>'
+    const signer=pair[single?0:index]
+    return sign(signer,signerTitle(signer.role,language))
+  }
   const logo=new URL('/user-manuals/kcs-logo.png',window.location.origin).href
   const script=/[a-zà-öø-ÿ]/.test(name)&&name!==name.toLocaleUpperCase()
   const long=name.length>(script?47:38)
@@ -64,12 +73,12 @@ export function certificatePage(page:Page,index=0){
   <div class="administrative-body"><p>${esc(n.statement)}</p><p>${esc(n.purpose)}</p></div>
   <p class="issued">${esc(n.issued)}</p>
   <div class="bottom">
-    ${sign(page.principal,tr('Préfet des études / Signature autorisée','Principal / Authorized signature'))}
+    ${positioned(0,page.principal,tr('Préfet des études / Signature autorisée','Principal / Authorized signature'))}
     <div class="qr"><img alt="QR" src="${esc(page.qr)}"><span>${tr('Vérification numérique KCS','KCS digital verification')}</span>
       <small>${esc(page.documentId)}<br>SHA-256 · ${esc(page.fingerprint.slice(0,32))}</small></div>
-    ${sign(page.headOfSchool,tr('Direction de l’école / Signature officielle','Head of School / Official signature'))}
+    ${positioned(1,page.headOfSchool,tr('Direction de l’école / Signature officielle','Head of School / Official signature'))}
   </div>
-  ${page.authenticated&&page.seal?`<img class="seal" alt="KCS" src="${esc(page.seal)}">`:''}
+  ${page.authenticated&&page.seal?`<img class="seal ${single?'solo':''}" alt="KCS" src="${esc(page.seal)}">`:''}
   <footer>Macampagne, Ngaliema · Kinshasa · ${tr('République démocratique du Congo','Democratic Republic of Congo')} · www.kinshasachristianschool.org</footer>
   </main>`
 }
@@ -132,6 +141,7 @@ export async function certificateBook(pages:string[],language:'fr'|'en',title:st
   .qr img{display:block;width:68pt;height:68pt;margin:auto}
   .qr span{display:block;font:8.2pt/13pt display,Georgia,serif}
   .qr small{display:block;padding-top:1pt;font:6.5pt/10pt Arial,sans-serif}
+  .seal.solo{left:162pt;top:423pt;width:80pt;height:80pt}
   .seal{left:calc(50% + 76pt);top:430pt;width:56pt;height:56pt;object-fit:contain}
   footer{top:543pt;font:9pt/12pt roman,Georgia,serif;white-space:nowrap}
   @media print{body{background:#fff}.sheet{margin:0;box-shadow:none}}

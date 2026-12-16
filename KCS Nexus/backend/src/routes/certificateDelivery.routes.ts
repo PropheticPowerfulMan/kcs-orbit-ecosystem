@@ -1,4 +1,4 @@
-import {officialDocumentAuthorityName} from '../services/officialDocumentAuthority.service.js';
+import {resolveCertificateSigners} from '../services/certificateSignatures.service.js';
 import {familyEmailRecipients} from '../services/familyEmailRecipients.js'
 import {loadOfficialTranscript, transcriptSource} from '../services/officialTranscript.service.js'
 import {officialTranscriptPdf} from '../utils/officialTranscriptPdf.js'
@@ -66,49 +66,7 @@ async function buildDocuments(
     }
     return documents
   }
-  const [account, leadership] = await Promise.all([
-    prisma.user.findUnique({
-      where: { id: actorId },
-      select: { ...identity, signatureImage: true, officialSealImage: true },
-    }),
-    prisma.user.findMany({
-      where: {
-        OR: [{ role: "STAFF" }, { role: "ADMIN" }, {role:"TEACHER"}],
-      },
-      select: {
-        ...identity,
-        signatureImage: true,
-        staffFunction: true,
-        permissions:true,
-        staffProfile: { select: { function: true } },
-      },
-    }),
-  ]);
-  const title = (user: (typeof leadership)[number]) =>
-    `${user.staffFunction || ""} ${user.staffProfile?.function || ""}`
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .toLowerCase();
-  const signature = (
-    user:
-      | {
-          firstName: string;
-          middleName: string | null;
-          lastName: string;
-          signatureImage: string | null;
-        }
-      | null
-      | undefined,
-  ) => (user ? { name: fullName(user), image: user.signatureImage } : null);
-  const principalIdentity = signature(
-    leadership.find(user=>user.permissions.includes("nexus:principal-workspace")) ?? leadership.find((user) => /principal|prefet/.test(title(user))) ?? null,
-  );
-  const principal={...principalIdentity,name:await officialDocumentAuthorityName(options.documentType==='attendance'?'attendance_certificate':'completion_certificate')};
-  const headOfSchool = signature(
-    leadership.find((user) =>
-      /head of school|school head|directeur|direction/.test(title(user)),
-    ),
-  );
+  const signed=await resolveCertificateSigners(options.documentType,options.includeAuthentication);
   const documents = new Map<
     string,
     Awaited<ReturnType<typeof officialCertificatePdf>> & {sourceVersion?:string;activeAcademicYear?:string|null}
@@ -126,9 +84,7 @@ async function buildDocuments(
         documentType: options.documentType,
         language: options.language,
         includeAuthentication: options.includeAuthentication,
-        principal,
-        headOfSchool,
-        seal: account?.officialSealImage,
+        ...signed,
       }),
     );
   return documents;

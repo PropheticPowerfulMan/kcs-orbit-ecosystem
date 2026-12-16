@@ -1,3 +1,4 @@
+import CertificateSignatureStudio from './CertificateSignatureStudio'
 import YearEndAwardsCenter from './YearEndAwardsCenter'
 import CertificateReceiptStatus from './CertificateReceiptStatus'
 import ReportCardWorkflowBoard, { type ReportQueue } from './ReportCardWorkflowBoard'
@@ -62,7 +63,6 @@ function AdministrativeCertificateCenter() {
     officialSealImage: "",
   });
   const [assetsBusy, setAssetsBusy] = useState(false);
-  const signatureInput = useRef<HTMLInputElement>(null);
   const sealInput = useRef<HTMLInputElement>(null);
   const readImage = (
     file: File | undefined,
@@ -103,11 +103,12 @@ function AdministrativeCertificateCenter() {
   const saveAssets = async () => {
     setAssetsBusy(true);
     try {
-      await authAPI.updateDocumentAssets(assets);
+      const {data}=await authAPI.documentAssets();
+      await authAPI.updateDocumentAssets({signatureImage:data.data.signatureImage??'',officialSealImage:assets.officialSealImage});
       setNotice(
         tr(
-          "Signature et sceau officiels enregistrés et reliés aux certificats.",
-          "Official signature and seal saved and linked to certificates.",
+          "Sceau officiel enregistré.",
+          "Official seal saved.",
         ),
       );
     } catch (error: any) {
@@ -333,14 +334,14 @@ function AdministrativeCertificateCenter() {
           <div>
             <p className="font-black text-kcs-blue-950 dark:text-white">
               {tr(
-                "Signature et sceau réellement apposés",
-                "Signature and seal actually applied",
+                "Sceau officiel KCS",
+                "Official KCS seal",
               )}
             </p>
             <p className="text-xs text-slate-600 dark:text-slate-300">
               {tr(
-                "Importez les fichiers officiels PNG/WebP. Ils seront enregistrés, audités et incorporés aux certificats lorsque l’authentification est activée.",
-                "Upload official PNG/WebP files. They are saved, audited and embedded in certificates when authentication is enabled.",
+                "Importez le sceau en PNG ou WebP. Utilisez l’onglet Signatures officielles pour définir les signataires.",
+                "Upload a PNG or WebP seal. Use the Official signatures tab to manage signers.",
               )}
             </p>
           </div>
@@ -355,48 +356,10 @@ function AdministrativeCertificateCenter() {
             ) : (
               <Save size={17} />
             )}{" "}
-            {tr("Enregistrer les éléments officiels", "Save official assets")}
+            {tr("Enregistrer le sceau", "Save seal")}
           </button>
         </div>
-        <div className="mt-4 grid gap-4 md:grid-cols-2">
-          <article className="rounded-xl border border-dashed border-sky-300 bg-white p-3 dark:border-kcs-blue-600 dark:bg-kcs-blue-950">
-            <p className="text-xs font-black uppercase text-kcs-blue-700 dark:text-sky-200">
-              {tr(
-                "Signature officielle Super Administration",
-                "Super Administration official signature",
-              )}
-            </p>
-            <div className="my-3 flex h-24 items-center justify-center rounded-lg bg-slate-50 dark:bg-kcs-blue-900">
-              {assets.signatureImage ? (
-                <img
-                  src={assets.signatureImage}
-                  alt={tr("Aperçu signature", "Signature preview")}
-                  className="max-h-20 max-w-full object-contain"
-                />
-              ) : (
-                <span className="text-xs font-bold text-slate-400">
-                  {tr("Aucune signature importée", "No signature uploaded")}
-                </span>
-              )}
-            </div>
-            <button
-              type="button"
-              onClick={() => signatureInput.current?.click()}
-              className="inline-flex items-center gap-2 rounded-lg border border-sky-300 px-3 py-2 text-sm font-bold text-kcs-blue-800 dark:text-white"
-            >
-              <Upload size={16} />
-              {tr("Importer / remplacer", "Upload / replace")}
-            </button>
-            <input
-              ref={signatureInput}
-              type="file"
-              accept="image/png,image/webp"
-              className="hidden"
-              onChange={(event) =>
-                readImage(event.target.files?.[0], "signatureImage")
-              }
-            />
-          </article>
+        <div className="mt-4 grid gap-4">
           <article className="rounded-xl border border-dashed border-amber-300 bg-white p-3 dark:border-amber-700 dark:bg-kcs-blue-950">
             <p className="text-xs font-black uppercase text-amber-700 dark:text-amber-300">
               {tr("Sceau numérique officiel KCS", "Official KCS digital seal")}
@@ -714,12 +677,14 @@ function AdministrativeCertificateCenter() {
 
 export default function CertificateControlCenter(){
  const language=useUIStore(state=>state.language),tr=(fr:string,en:string)=>language==='fr'?fr:en
- const [family,setFamily]=useState<'administrative'|'awards'>('administrative'),[opened,setOpened]=useState(false)
+ const [family,setFamily]=useState<'administrative'|'awards'|'signatures'>('administrative'),[opened,setOpened]=useState(false)
  return <div className="space-y-5">
   <nav aria-label={tr('Familles de certificats','Certificate families')} className="flex flex-wrap gap-2 rounded-2xl border border-slate-300 bg-[#edf1ed] p-2 dark:border-slate-600 dark:bg-[#102b40]">
    <button type="button" aria-pressed={family==='administrative'} onClick={()=>setFamily('administrative')} className={'inline-flex flex-1 items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-black transition active:scale-[.98] '+(family==='administrative'?'border-teal-700 bg-teal-700 text-white':'border-slate-300 text-slate-800 hover:bg-teal-50 dark:border-slate-600 dark:text-slate-100 dark:hover:bg-[#19394f]')}><FileBadge2 size={18}/>{tr('Certificats scolaires','School certificates')}</button>
    <button type="button" aria-pressed={family==='awards'} onClick={()=>{setOpened(true);setFamily('awards')}} className={'inline-flex flex-1 items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-black transition active:scale-[.98] '+(family==='awards'?'border-amber-600 bg-amber-600 text-white':'border-slate-300 text-slate-800 hover:bg-amber-50 dark:border-slate-600 dark:text-slate-100 dark:hover:bg-[#19394f]')}><Award size={18}/>{tr('Prix de fin d’année','Year-end awards')}</button>
+   <button type="button" aria-pressed={family==='signatures'} onClick={()=>setFamily('signatures')} className={'inline-flex flex-1 items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-black transition active:scale-[.98] '+(family==='signatures'?'border-[#194e66] bg-[#194e66] text-white':'border-slate-300 text-slate-800 hover:bg-sky-50 dark:border-slate-600 dark:text-slate-100 dark:hover:bg-[#19394f]')}><ShieldCheck size={18}/>{tr('Signatures officielles','Official signatures')}</button>
   </nav>
+  {family==='signatures'&&<CertificateSignatureStudio/>}
   <div hidden={family!=='administrative'}><AdministrativeCertificateCenter/></div>
   <div hidden={family!=='awards'}>{opened&&<YearEndAwardsCenter/>}</div>
  </div>

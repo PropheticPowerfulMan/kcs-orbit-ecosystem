@@ -35,6 +35,33 @@ try{
   await p.goto(origin+'/admin/certificates',{waitUntil:'domcontentloaded'});
   await p.getByRole('heading',{name:lang==='fr'?'Certificats et diplômes KCS':'KCS Certificates & Diplomas',exact:true}).waitFor();
   assert(await p.evaluate(()=>isSecureContext&&Boolean(crypto.subtle)),'Local QA must match the secure production context');
+  const studio=p.locator('[data-signature-studio]')
+  const studioTab=p.getByRole('button',{name:lang==='fr'?'Signatures officielles':'Official signatures',exact:true})
+  await studioTab.click()
+  await studio.locator('[data-signer=administrator]').waitFor()
+  assert.equal(await studio.locator('[data-signer]').count(),4)
+  const [model,rules]=await studio.getByRole('combobox').all()
+  assert.equal(await model.locator('option').count(),15)
+  assert.equal(await rules.inputValue(),'administrator')
+  await model.selectOption('bookworm');assert.equal(await rules.inputValue(),'headOfSchool')
+  await model.selectOption('diploma');assert.equal(await rules.inputValue(),'head_st')
+  await studio.locator('[data-signer=st]').click()
+  if(width===1440){
+   const picture=await p.evaluate(()=>{const c=document.createElement('canvas');c.width=480;c.height=100;const ctx=c.getContext('2d');ctx.font='36px sans-serif';ctx.fillText('QA ONLY',60,65);return c.toDataURL()})
+   await studio.locator('input[type=file]').setInputFiles({name:'test.png',mimeType:'image/png',buffer:Buffer.from(picture.split(',')[1],'base64')})
+   await studio.getByRole('textbox').fill('QA Director')
+   const save=studio.getByRole('button',{name:'Save signature',exact:true})
+   assert(await save.isDisabled())
+   await studio.getByRole('checkbox').check()
+   await save.click()
+   await studio.getByText('Saved for future documents.',{exact:true}).waitFor()
+   await studio.getByRole('button',{name:'Remove',exact:true}).click()
+   await studio.getByRole('dialog').waitFor()
+   await studio.getByRole('button',{name:'Cancel',exact:true}).click()
+  }
+  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false,'Signer layout fits')
+  await p.screenshot({path:proof+'/signers-'+width+'.png'})
+  await p.getByRole('button',{name:lang==='fr'?'Certificats scolaires':'School certificates',exact:true}).click()
   let existingJustified=false;
   if(width===1440){
    for(const kind of['completion','attendance']){
@@ -43,6 +70,8 @@ try{
     const [popup]=await Promise.all([p.waitForEvent('popup'),p.getByRole('button',{name:label,exact:true}).first().click()]);
     try{await popup.locator('.administrative-body').waitFor({timeout:12000})}catch(error){console.error('POPUP DEBUG',await popup.locator('body').innerText(),JSON.stringify(errors),await p.evaluate(()=>({secure:isSecureContext,crypto:Boolean(crypto.subtle)})));await popup.screenshot({path:proof+'/popup-debug.png'});throw error}
     assert.equal(await popup.locator('.administrative-body').evaluate(el=>getComputedStyle(el).textAlign),'justify');
+    assert.equal(await popup.locator('.signature').count(),kind==='attendance'?1:2)
+    assert((await popup.locator('.bottom').innerText()).includes(kind==='attendance'?'School Administrator':'Director of Curriculum'))
     await popup.pdf({path:proof+'/browser-existing-'+kind+'-en.pdf',printBackground:true,preferCSSPageSize:true});
     await popup.close();await drain(p,lang);
    }

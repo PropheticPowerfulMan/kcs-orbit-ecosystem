@@ -5,7 +5,7 @@ import {prisma} from '../config/prisma.js'
 import {ApiError} from '../utils/api.js'
 import {officialCertificatePdf} from '../utils/officialCertificatePdf.js'
 import {highSchoolGrade,schoolAwardDefinitions,schoolAwardDefinition,schoolAwardFilename,type SchoolAwardKind,type SchoolAwardRecipientType} from '../utils/schoolAwards.js'
-import {officialDocumentAuthorityName} from './officialDocumentAuthority.service.js'
+import {resolveCertificateSigners} from './certificateSignatures.service.js'
 import {academicPeriodAccess} from './academicPeriodAccess.service.js'
 import {familyEmailRecipients} from './familyEmailRecipients.js'
 import {personalizeParentCorrespondence} from '../utils/parentCorrespondence.js'
@@ -56,18 +56,6 @@ export async function listSchoolAwards(academicYear:string){
  const rows=await prisma.auditLog.findMany({where:{action,targetType:'SchoolAward',metadata:{path:['academicYear'],equals:academicYear}},orderBy:[{createdAt:'desc'},{id:'desc'}],select:{id:true,metadata:true}})
  return rows.map(publicRecord)
 }
-async function signatures(actorId:string){
- const [actor,staff,authority]=await Promise.all([
-  prisma.user.findUniqueOrThrow({where:{id:actorId},select:{officialSealImage:true}}),
-  prisma.user.findMany({where:{role:{in:['ADMIN','STAFF','TEACHER']}},select:{firstName:true,middleName:true,lastName:true,signatureImage:true,staffFunction:true,staffProfile:{select:{function:true}}}}),
-  officialDocumentAuthorityName('completion_certificate'),
- ])
- const tokens=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().match(/[a-z]+/g)||[]
- const authorityTokens=new Set(tokens(authority))
- const matched=staff.filter(row=>{const values=tokens(person(row));return values.length>=2&&values.every(value=>authorityTokens.has(value))})
- const head=staff.find(row=>/head of school|school head|directeur|direction|owner/i.test((row.staffFunction||'')+' '+(row.staffProfile?.function||'')))
- return{principal:{name:authority,image:matched.length===1?matched[0].signatureImage:null},headOfSchool:head?{name:person(head),image:head.signatureImage}:null,seal:actor.officialSealImage}
-}
 type Issue={requestId:string;kind:SchoolAwardKind;academicYear:string;recipientIds:string[];confirmedEligibility:true;includeArchived:boolean;includeAuthentication:boolean}
 export async function issueSchoolAwards(actorId:string,input:Issue){
  const definition=schoolAwardDefinition(input.kind),ids=[...new Set(input.recipientIds)].sort()
@@ -86,7 +74,7 @@ export async function issueSchoolAwards(actorId:string,input:Issue){
  const placements=await reportPlacements(targets.filter(row=>row.recipientType==='student').map(row=>({studentId:row.studentId,term:input.academicYear})))
  const awardedGrade=(target:Source)=>{const frozen=placements.get('academic-placement:'+input.academicYear+':'+target.studentId);return target.recipientType==='student'&&frozen?[frozen.grade,frozen.section].filter(Boolean).join(' '):target.grade}
  if(definition.grade12Only&&targets.some(target=>!highSchoolGrade(awardedGrade(target))))throw new ApiError(409,'AWARD_GRADE_12_ONLY')
- const assets=await signatures(actorId),issued=new Date()
+ const assets=await resolveCertificateSigners(input.kind,input.includeAuthentication),issued=new Date()
  const documents:Array<{target:Source;grade:string;files:Record<'en'|'fr',Awaited<ReturnType<typeof officialCertificatePdf>>&{filename:string}>;id:string}>=[]
  for(const target of targets){
   const grade=awardedGrade(target)

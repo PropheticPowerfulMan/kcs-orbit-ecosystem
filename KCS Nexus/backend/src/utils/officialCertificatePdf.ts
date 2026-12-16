@@ -18,7 +18,7 @@ export type OfficialCertificateInput = {
   issuedAt?: Date;
   language: "fr" | "en";
   includeAuthentication: boolean;
-  principal?: Signature | null;
+  signers?:(Signature & {role:string})[]; principal?: Signature | null;
   headOfSchool?: Signature | null;
   seal?: string | null;
 };
@@ -51,7 +51,7 @@ export async function officialCertificatePdf(input: OfficialCertificateInput) {
 
   const narrative=awardNarrative??certificateNarrative({
     ...input,documentType:input.documentType==='award'?'attendance':input.documentType,
-    signatoryName:input.principal?.name,issuedAt:issued,
+    signatoryName:(input.principal??input.signers?.[0])?.name,signatoryRole:input.principal?'principal':input.signers?.[0]?.role,issuedAt:issued,
   });
   const buffer=await renderCertificate({
     ...input,kind:input.documentType==='award'?input.award!.kind:undefined,
