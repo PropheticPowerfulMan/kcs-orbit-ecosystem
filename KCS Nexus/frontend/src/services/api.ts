@@ -735,6 +735,10 @@ export const entityArchivesAPI = {
 
 
 export const schoolAwardsAPI={
+ signatureStudio:()=>api.get('/school-awards/signatures',{headers:{'Cache-Control':'no-store','x-silent-feedback':'true'}}),
+ saveSignature:(data:object)=>api.post('/school-awards/signatures',data,{timeout:40000,headers:{'x-silent-feedback':'true','x-no-network-retry':'true'}}),
+ printSignatures:(kind:'attendance'|'completion',ink:boolean)=>api.get('/school-awards/signatures/print',{params:{kind,ink:ink?'1':'0'},headers:{'x-silent-feedback':'true'}}),
+
  catalog:(includeArchived=false)=>api.get('/school-awards/catalog',{params:includeArchived?{includeArchived:'1'}:{},timeout:30000}),
  list:(academicYear:string)=>api.get('/school-awards',{params:{academicYear},timeout:30000}),
  issue:(data:object)=>api.post('/school-awards/issue',data,{timeout:120000,headers:{'x-silent-feedback':'true','x-no-network-retry':'true'}}),

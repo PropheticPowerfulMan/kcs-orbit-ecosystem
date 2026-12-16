@@ -1,3 +1,4 @@
+import {signerTitle} from './certificateNarrative.js'
 import PDFDocument from 'pdfkit'
 import {readFile} from 'node:fs/promises'
 import {join} from 'node:path'
@@ -9,7 +10,7 @@ type CertificateArt = {
   title:string; name:string; language:'fr'|'en'; kind?:SchoolAwardKind
   narrative:{intro:string;identity:string;statement:string;purpose:string;issued:string}
   qr:Buffer; documentId:string; fingerprint:string; includeAuthentication:boolean
-  principal?:Signature|null; headOfSchool?:Signature|null; seal?:string|null
+  signers?:(Signature & {role:string})[]; principal?:Signature|null; headOfSchool?:Signature|null; seal?:string|null
 }
 const palette:Record<SchoolAwardKind,string>={
   high_school_honors:'#193766', high_school_high_honors:'#591e3b', academic_excellence_diploma:'#17433c',
@@ -173,9 +174,16 @@ export async function renderCertificate(input:CertificateArt){
     centered(s?.name||'',486,'display',10.4,206,ink,x)
     centered(label,501,'italic',10.6,211,ink,x)
   }
-  signature(input.principal,202,tr('Préfet des études / Signature autorisée','Principal / Authorized signature'))
-  signature(input.headOfSchool,2*c-202,tr('Direction de l’école / Signature officielle','Head of School / Official signature'))
-  image(input.seal,c+48,430,56,56)
+  if(input.signers?.length){
+    const single=input.signers.length===1
+    input.signers.forEach((entry,i)=>signature(entry,single||i===1?2*c-202:202,signerTitle(entry.role,input.language)))
+    if(single)image(input.seal,162,423,80,80)
+    else image(input.seal,c+48,430,56,56)
+  }else{
+    signature(input.principal,202,tr('Préfet des études / Signature autorisée','Principal / Authorized signature'))
+    signature(input.headOfSchool,2*c-202,tr('Direction de l’école / Signature officielle','Head of School / Official signature'))
+    image(input.seal,c+48,430,56,56)
+  }
   doc.image(input.qr,c-34,421,{width:68,height:68})
   centered(tr('Vérification numérique KCS','KCS digital verification'),499,'display',8.2,180)
   centered(input.documentId,512,'Helvetica',6.8,260)

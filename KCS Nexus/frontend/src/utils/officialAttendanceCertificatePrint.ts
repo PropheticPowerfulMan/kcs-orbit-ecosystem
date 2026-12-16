@@ -3,7 +3,7 @@ import {certificateNarrative} from './certificateNarrative'
 import { showOfficialDocument } from './officialDocumentPreview'
 import { attendanceBatchFilename } from './certificateFilename'
 import QRCode from "qrcode";
-import { academicRecordsAPI } from "@/services/api";
+import { academicRecordsAPI, schoolAwardsAPI } from "@/services/api";
 import type { CertificateStudent } from "./officialCertificatePrint";
 
 export async function printAttendanceCertificates(
@@ -24,13 +24,14 @@ export async function printAttendanceCertificates(
   );
   popup.document.close();
   void certificateFonts()
-  let signatures: any = {};
+  let signatures
   try {
-      signatures =
-        (await academicRecordsAPI.officialSignatures(undefined,'attendance_certificate')).data?.data ?? {};
-    } catch {
-      /* optional */
-    }
+    signatures=(await schoolAwardsAPI.printSignatures('attendance',authenticated)).data.data
+    if (!signatures?.signers?.length) throw new Error('SIGNATURES_UNAVAILABLE')
+  } catch {
+    popup.close()
+    return onError(tr('Signatures indisponibles. Réessayez avant d’imprimer.','Signatures unavailable. Retry before printing.'))
+  }
   const issued = new Date();
   const pages: string[] = [];
   for (const student of students) {
@@ -42,6 +43,7 @@ export async function printAttendanceCertificates(
       .filter(Boolean)
       .join(" ");
     const canonical = JSON.stringify({
+      signers:signatures.signers,authenticated,
       type: "ATTENDANCE",
       studentId: student.id,
       studentNumber: student.studentNumber,
@@ -76,11 +78,11 @@ export async function printAttendanceCertificates(
       documentType:'attendance',language,studentName:name,studentNumber:student.studentNumber,
       grade:[student.grade,student.section].filter(Boolean).join(' '),academicYear,
       dateOfBirth:student.dateOfBirth,placeOfBirth:student.placeOfBirth,
-      signatoryName:principal?.name,issuedAt:issued,
+      signatoryName:(principal??signatures.signers[0])?.name,signatoryRole:principal?.role??signatures.signers[0].role,issuedAt:issued,
     });
     pages.push(certificatePage({
       name,documentId,fingerprint,qr,authenticated,language,kind:'attendance',narrative,
-      principal,headOfSchool:signatures.headOfSchool,seal:signatures.officialSealImage,
+      signers:signatures.signers,principal,headOfSchool:signatures.headOfSchool,seal:signatures.seal,
     },pages.length));
   }
   const html=await certificateBook(pages,language,tr('Attestations de fréquentation KCS','KCS Attendance Certificates'));

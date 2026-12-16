@@ -15,6 +15,49 @@ test('school awards preserve identity, issue real bilingual PDFs, enforce permis
  const make=(kind,recipientIds,extra={})=>({requestId:randomUUID(),kind,academicYear:'2026-2027',recipientIds,confirmedEligibility:true,includeArchived:false,includeAuthentication:true,...extra})
  const manifest=[]
  try{
+  const endpoint='/school-awards/signatures'
+  const teacher=token(ids.teacher,'teacher')
+  assert.equal((await request(endpoint,{token:teacher})).status,403)
+  assert.equal((await request(endpoint+'/print?kind=attendance&ink=1',{token:teacher})).status,403)
+  assert.equal((await request(endpoint,{method:'POST',body:{},token:teacher})).status,403)
+  const {defaultPair,resolveCertificateSigners}=await import('../dist/services/certificateSignatures.service.js')
+  const sharp=(await import('sharp')).default
+  let studio=(await request(endpoint)).data.data
+  assert.equal(studio.models.length,15)
+  const change=async(data,status=200)=>{
+   const result=await request(endpoint,{method:'POST',body:{revision:studio.revision,...data}})
+   assert.equal(result.status,status,'Signature '+data.action+' expected '+status+' received '+result.status)
+   if(status===200)studio=result.data.data
+  }
+  const entry={action:'upload',role:'st',name:'QA Curriculum',authorized:true}
+  await change({...entry,image:'data:image/png;base64,'+'A'.repeat(100)},400)
+  const roleNames={st:'QA Curriculum',principal:studio.models[0].principal,headOfSchool:'QA Head',administrator:'QA Administrator'}
+  for(const [role,name]of Object.entries(roleNames)){
+   const line='<svg width="240" height="74" xmlns="http://www.w3.org/2000/svg"><path d="M 20 45 H 80 V 25 H 180 L 215 58" fill="none" stroke="navy" stroke-width="4"/></svg>'
+   const image='data:image/png;base64,'+(await sharp(Buffer.from(line)).png().toBuffer()).toString('base64')
+   if(role==='st')await change({...entry,image,authorized:false},400)
+   if(role==='principal')await change({...entry,image,role,name:'UNRELATED NAME'},409)
+   await change({...entry,image,role,name})
+   assert.ok(studio.people[role].image.startsWith('data:image/png;base64,'))
+  }
+  await change({action:'remove',role:'st',confirmed:true,revision:studio.revision-1},409)
+  for(const {kind} of studio.models){
+   const ink=await resolveCertificateSigners(kind,true)
+   const expected=kind==='attendance'?['administrator']:kind.includes('diploma')||kind.startsWith('high_school_')?['headOfSchool','st']:['completion','admission','graduation'].includes(kind)?['st','principal']:['headOfSchool']
+   assert.deepEqual(ink.signers.map(s=>s.role),expected)
+   assert.ok(ink.signers.every(s=>s.image&&s.name===roleNames[s.role]))
+   assert.ok((await resolveCertificateSigners(kind,false)).signers.every(s=>s.image===null))
+  }
+  const printed=await request(endpoint+'/print?kind=attendance&ink=1')
+  assert.equal(printed.data.data.signers[0].role,'administrator')
+  await change({action:'rule',kind:'bookworm',pair:'principal_head'})
+  assert.deepEqual((await resolveCertificateSigners('bookworm',true)).signers.map(s=>s.role),['principal','headOfSchool'])
+  await change({action:'rule',kind:'bookworm',pair:defaultPair('bookworm')})
+  await change({action:'remove',role:'principal',confirmed:true})
+  assert.equal((await resolveCertificateSigners('completion',true)).principal.image,null)
+  const edits=await prisma.auditLog.findMany({where:{action:'CERTIFICATE_SIGNERS_UPDATED'}})
+  assert.ok(edits.length>=7&&!JSON.stringify(edits).includes('base64'))
+  console.log('Signature controls verified: 15 models, 4 roles, revoked ink, permissions, stale edits and image checks')
   const before=await prisma.user.findMany({select:{id:true,role:true,accessCode:true,passwordHash:true},orderBy:{id:'asc'}})
   assert.equal((await request('/school-awards/catalog',{token:null})).status,401)
   assert.equal((await request('/school-awards/catalog',{token:token(ids.teacher,'teacher')})).status,403)

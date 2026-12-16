@@ -1,7 +1,7 @@
 import {randomUUID} from 'node:crypto'
 import {databaseActorId} from '../utils/databaseActor.js'
 import {storeSubmissionFiles,removeSubmissionFiles,readSubmissionFile,submissionHash,type PrivateSubmissionFile} from '../utils/privateSubmissionFiles.js'
-import {officialDocumentAuthorityName} from '../services/officialDocumentAuthority.service.js'
+import {resolveCertificateSigners} from '../services/certificateSignatures.service.js'
 import { env } from '../config/env.js'
 import { Prisma } from '@prisma/client'
 import { Router } from 'express'
@@ -161,13 +161,10 @@ admissionsRouter.post('/:id/approve', authenticate, requireSuperAdmin(), asyncHa
   const updated = await prisma.admissionApplication.update({ where: { id }, data: { status: 'ACCEPTED', provisionedAt: new Date(), provisionedParentId: String(family.parent?.id || family.parent?.orbitId || '') || null } })
   let admissionCertificateDelivery: unknown = { sent: false, reason: 'NOT_ATTEMPTED' }
   try {
-    const officials = await prisma.user.findMany({ where: { signatureImage: { not: null }, OR: [{ staffProfile: { is: { function: { contains: 'principal', mode: 'insensitive' } } } }, { staffProfile: { is: { function: { contains: 'head', mode: 'insensitive' } } } }] }, include: { staffProfile: true } })
-    const principalUser = officials.find((user) => /principal|préfet|prefet/i.test(user.staffProfile?.function || ''))
-    const headUser = officials.find((user) => /head/i.test(user.staffProfile?.function || ''))
-    const display = (user: typeof officials[number] | undefined) => user ? { name: [user.lastName, user.middleName, user.firstName].filter(Boolean).join(' '), image: user.signatureImage } : null
+    const signed=await resolveCertificateSigners('admission',certificateOptions.includeAuthentication)
     const attachments: Array<{ filename: string; content: Buffer; contentType: string }> = []
     for (const [index, child] of submittedChildren.entries()) {
-      const certificate = await admissionCertificatePdf({ applicationNumber: application.applicationNumber, academicYear: certificateOptions.academicYear, language: certificateOptions.language, includeAuthentication: certificateOptions.includeAuthentication, child: { ...child, studentNumber: `${application.applicationNumber}-STU-${String(index + 1).padStart(2, '0')}` }, principal: {...display(principalUser),name:await officialDocumentAuthorityName('admission_certificate')}, headOfSchool: display(headUser) })
+      const certificate = await admissionCertificatePdf({ applicationNumber: application.applicationNumber, academicYear: certificateOptions.academicYear, language: certificateOptions.language, includeAuthentication: certificateOptions.includeAuthentication, child: { ...child, studentNumber: `${application.applicationNumber}-STU-${String(index + 1).padStart(2, '0')}` }, ...signed })
       attachments.push({ filename: `${certificate.documentId}.pdf`, content: certificate.buffer, contentType: 'application/pdf' })
     }
     const fr = certificateOptions.language === 'fr'

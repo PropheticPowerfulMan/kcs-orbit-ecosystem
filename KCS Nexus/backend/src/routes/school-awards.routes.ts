@@ -1,3 +1,4 @@
+import {signatureStudio,editSignatures,resolveCertificateSigners} from '../services/certificateSignatures.service.js'
 import {Router} from 'express'
 import {z} from 'zod'
 import {authenticate,requireSuperAdmin,type AuthenticatedRequest} from '../middleware/auth.js'
@@ -12,6 +13,13 @@ schoolAwardsRouter.use((_req,res,next)=>{res.setHeader('Cache-Control','private,
 const year=z.string().refine(isSequentialAcademicYear)
 const awardId=z.string().min(1).max(100)
 async function actor(req:AuthenticatedRequest){const id=await databaseActorId(req.user!.sub);if(!id)throw new ApiError(409,'ADMIN_AUDIT_UNAVAILABLE');return id}
+schoolAwardsRouter.get('/signatures',asyncHandler(async(_req,res)=>success(res,await signatureStudio())))
+schoolAwardsRouter.post('/signatures',asyncHandler(async(req:AuthenticatedRequest,res)=>success(res,await editSignatures(await actor(req),req.body))))
+schoolAwardsRouter.get('/signatures/print',asyncHandler(async(req,res)=>{
+ const kind=z.enum(['completion','attendance']).parse(req.query.kind)
+ const ink=z.enum(['0','1']).parse(req.query.ink)
+ return success(res,await resolveCertificateSigners(kind,ink==='1'))
+}))
 schoolAwardsRouter.get('/catalog',asyncHandler(async(req,res)=>success(res,await schoolAwardCatalog(req.query.includeArchived==='1'))))
 schoolAwardsRouter.get('/',asyncHandler(async(req,res)=>success(res,await listSchoolAwards(year.parse(req.query.academicYear)))))
 schoolAwardsRouter.post('/issue',asyncHandler(async(req:AuthenticatedRequest,res)=>{

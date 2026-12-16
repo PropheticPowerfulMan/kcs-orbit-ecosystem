@@ -1,12 +1,21 @@
+export function signerTitle(role:string,language:'fr'|'en'){
+ const fr=language==='fr'
+ switch(role){
+  case 'st':return fr?'Directeur du curriculum':'Director of Curriculum'
+  case 'administrator':return fr?'Administrateur scolaire':'School Administrator'
+  case 'headOfSchool':return fr?'Chef d’établissement':'Head of School'
+  default:return fr?'Préfet des études':'Principal'
+ }
+}
 /** Administrative wording only. Never invent missing identity or conduct information. */
-export type CertificateNarrativeInput={documentType:'attendance'|'completion'|'admission';language:'fr'|'en';studentName:string;studentNumber?:string;grade:string;academicYear:string;dateOfBirth?:string|Date|null;placeOfBirth?:string|null;signatoryName?:string|null;issuedAt?:Date};
+export type CertificateNarrativeInput={documentType:'attendance'|'completion'|'admission';language:'fr'|'en';studentName:string;studentNumber?:string;grade:string;academicYear:string;dateOfBirth?:string|Date|null;placeOfBirth?:string|null;signatoryName?:string|null;signatoryRole?:string;issuedAt?:Date};
 export function certificateNarrative(input:CertificateNarrativeInput){
  const fr=input.language==='fr',tr=(a:string,b:string)=>fr?a:b,school='Kinshasa Christian School',name=input.signatoryName?.trim(),issued=input.issuedAt??new Date();
  const date=(value:Date,timeZone:string)=>new Intl.DateTimeFormat(fr?'fr-FR':'en-GB',{day:'numeric',month:'long',year:'numeric',timeZone}).format(value);
  const birth=input.dateOfBirth?new Date(input.dateOfBirth):null,birthDate=birth&&!Number.isNaN(birth.getTime())?date(birth,'UTC'):null;
  const birthText=[birthDate?tr('né(e) le '+birthDate,'born on '+birthDate):'',input.placeOfBirth?.trim()?tr('à '+input.placeOfBirth.trim(),'in '+input.placeOfBirth.trim()):''].filter(Boolean).join(' ');
  const identity=[birthText,input.studentNumber?tr('matricule '+input.studentNumber,'student ID '+input.studentNumber):''].filter(Boolean).join(' · ');
- const title=tr('Préfet des études','Principal');
+ const title=signerTitle(input.signatoryRole||'principal',input.language);
  return{
   intro:name?tr('Je soussigné(e), '+name+', agissant en qualité de '+title+' de '+school+', certifie par la présente que :','I, '+name+', in my capacity as '+title+' of '+school+', hereby certify that:'):tr('La Direction de '+school+', au vu des informations figurant au registre scolaire, certifie par la présente que :','The Administration of '+school+', having examined the official school register, hereby certifies that:'),
   identity,

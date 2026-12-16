@@ -2743,3 +2743,10 @@ model NexusAcademySession {
  user User @relation(fields:[userId],references:[id],onDelete:Cascade)
  @@index([userId,expiresAt])
 }
+
+// Private school-wide settings, accessible only through the certificate service.
+model CertificateSigners {
+ id String @id
+ revision Int @default(0)
+ settings Json
+}

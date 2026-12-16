@@ -3,7 +3,7 @@ import {certificateNarrative} from './certificateNarrative'
 import { showOfficialDocument } from './officialDocumentPreview'
 import { certificateFilename } from './certificateFilename'
 import QRCode from "qrcode";
-import { academicRecordsAPI } from "@/services/api";
+import { academicRecordsAPI, schoolAwardsAPI } from "@/services/api";
 
 export type CertificateStudent = {
   id: string;
@@ -55,7 +55,16 @@ export async function printOfficialCertificate(
   ]
     .filter(Boolean)
     .join(" ");
+  let signatures
+  try {
+    signatures=(await schoolAwardsAPI.printSignatures('completion',authenticated)).data.data
+    if (!signatures?.signers?.length) throw new Error('SIGNATURES_UNAVAILABLE')
+  } catch {
+    printWindow.close()
+    return onBlocked(tr('Signatures indisponibles. Réessayez avant d’imprimer.','Signatures unavailable. Retry before printing.'))
+  }
   const canonical = JSON.stringify({
+    signers:signatures.signers,authenticated,
     studentId: student.id,
     studentNumber: student.studentNumber,
     name,
@@ -94,30 +103,16 @@ export async function printOfficialCertificate(
     width: 1024,
     color: { dark: "#052F5F", light: "#FFFFFF" },
   });
-  let signatures: {
-    principal?: { image?: string | null; name?: string } | null;
-    headOfSchool?: { image?: string | null; name?: string } | null;
-    superAdministrator?: { image?: string | null; name?: string } | null;
-    officialSealImage?: string | null;
-  } = {};
-  try {
-      signatures =
-        (await academicRecordsAPI.officialSignatures(student.id,'completion_certificate')).data?.data ??
-        {};
-    } catch {
-      /* Signature absence does not block certificate generation. */
-    }
-
   const grade = [student.grade, student.section].filter(Boolean).join(" ");
   const principal=signatures.principal ?? signatures.superAdministrator;
   const narrative=certificateNarrative({
     documentType:'completion',language,studentName:name,studentNumber:student.studentNumber,
     grade,academicYear,dateOfBirth:student.dateOfBirth,placeOfBirth:student.placeOfBirth,
-    signatoryName:principal?.name,issuedAt,
+    signatoryName:(principal??signatures.signers[0])?.name,signatoryRole:principal?.role??signatures.signers[0].role,issuedAt,
   });
   const page=certificatePage({
     name,documentId,fingerprint,qr,authenticated,language,kind:'completion',narrative,
-    principal,headOfSchool:signatures.headOfSchool,seal:signatures.officialSealImage,
+    signers:signatures.signers,principal,headOfSchool:signatures.headOfSchool,seal:signatures.seal,
   });
   const html=await certificateBook([page],language,documentId);
   await showOfficialDocument(printWindow,html,{
