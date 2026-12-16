@@ -687,6 +687,38 @@ authRouter.post('/register', asyncHandler(async (req, res) => {
 authRouter.post('/login', asyncHandler(async (req, res) => {
   const payload = loginSchema.parse(req.body)
   const identifier = (payload.identifier ?? payload.email ?? '').trim()
+  // Same throttled sign-in path, but no web session, refresh token, account
+  // creation, password synchronisation or login on the operator's device.
+  if (req.header('x-kcs-client') === 'KCS_SENTINEL' && req.body?.purpose === 'STAFF_MOVEMENT') {
+    const directoryId = z.string().trim().min(1).max(160).parse(req.body.personId)
+    const email = z.string().email().max(254).parse(identifier.toLowerCase())
+    const denied = () => new ApiError(401, 'Staff verification failed')
+    const account = await findLocalUserByIdentifier(email)
+    if (account) {
+      await assertAccountAccess(account.id)
+      await ensureAccountNotLocked(account)
+      if (account.accountBlockedAt || isMediaAccount(account) ||
+          ['STUDENT', 'PARENT'].includes(account.role) ||
+          account.email.trim().toLowerCase() !== email ||
+          (account.orbitUserId && account.orbitUserId !== directoryId)) throw denied()
+    }
+    if (account?.passwordHash) {
+      if (!await bcrypt.compare(payload.password, account.passwordHash)) {
+        await recordFailedLogin(account)
+        throw denied()
+      }
+    } else {
+      const external = await authenticateWithSavanex(email, payload.password, 'KCS_SENTINEL')
+      if (!external || external.email !== email || ['STUDENT', 'PARENT'].includes(external.role)) throw denied()
+    }
+    if (account) {
+      ensureSecondFactor(account, payload.twoFactorCode)
+      await assertAccountAccess(account.id)
+      await recordSuccessfulLogin(account)
+    }
+    res.set('Cache-Control', 'no-store')
+    return success(res, { verified: true }, 'Staff verification complete')
+  }
   const configuredLogin = await loginConfiguredSuperAdmin(payload)
   if (configuredLogin) {
     return success(res, configuredLogin, 'Login successful')
