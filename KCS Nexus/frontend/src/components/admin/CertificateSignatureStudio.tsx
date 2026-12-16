@@ -74,12 +74,12 @@ export default function CertificateSignatureStudio(){
   {error&&<p role="alert" className="rounded-xl bg-red-100 p-3 text-sm font-bold !text-red-950">{error}</p>}
   {success&&<p role="status" className="rounded-xl bg-teal-100 p-3 text-sm font-bold !text-teal-950">{success}</p>}
   {data&&<>
-   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
+   <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
     {roles.map(r=><button type="button" data-signer={r} disabled={busy} key={r} aria-pressed={role===r} onClick={()=>{if(role!==r){reset();setRole(r)}}}
-     className={'min-w-0 space-y-2 rounded-2xl border p-4 text-left transition '+(role===r?'border-teal-700 bg-teal-100 ring-1 ring-teal-700 dark:border-teal-300 dark:bg-[#164254]':'border-slate-300 bg-[#edf2f1] hover:border-teal-600 dark:border-slate-600 dark:bg-[#142f45]')}>
-     <span className="flex items-center justify-between gap-2 text-sm font-bold">{labels[r]}{role===r&&<Check className="shrink-0" size={17}/>}</span>
+     className={'min-w-0 space-y-2 rounded-2xl border p-3 text-left sm:p-4 transition '+(role===r?'border-teal-700 bg-teal-100 ring-1 ring-teal-700 dark:border-teal-300 dark:bg-[#164254]':'border-slate-300 bg-[#edf2f1] hover:border-teal-600 dark:border-slate-600 dark:bg-[#142f45]')}>
+     <span className="flex items-center justify-between gap-1 text-xs font-bold sm:text-sm">{labels[r]}{role===r&&<Check className="hidden shrink-0 sm:block" size={17}/>}</span>
      <span className="block truncate text-xs">{data.people[r]?.name||tr('Aucun nom enregistré','No name recorded')}</span>
-     <span className={'inline-flex rounded-full px-2 py-1 text-xs font-bold '+(data.people[r]?.image?'bg-emerald-100 text-emerald-950':'bg-amber-100 text-amber-950')}>{data.people[r]?.image?tr('Importée','Uploaded'):tr('À importer','Upload required')}</span>
+     <span className={'inline-flex rounded-full px-2 py-1 text-[11px] font-bold '+(data.people[r]?.image?'bg-emerald-100 text-emerald-950':'bg-amber-100 text-amber-950')}>{data.people[r]?.image?tr('Importée','Uploaded'):tr('À importer','Upload required')}</span>
     </button>)}
    </div>
    <div className="grid min-w-0 gap-4 xl:grid-cols-2">

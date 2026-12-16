@@ -43,6 +43,7 @@ export async function printAttendanceCertificates(
       .filter(Boolean)
       .join(" ");
     const canonical = JSON.stringify({
+      signers:signatures.signers,authenticated,
       type: "ATTENDANCE",
       studentId: student.id,
       studentNumber: student.studentNumber,
