@@ -1,0 +1,104 @@
+/* Only the saved award and diploma preview uses this layout. */
+.school-form-dialog[data-document-preview] {
+  width: calc(100vw - 24px);
+  max-width: none;
+  scrollbar-gutter: auto !important;
+  height: calc(100vh - 24px);
+  height: calc(100dvh - 24px);
+  border-radius: 18px;
+}
+.school-form-dialog[data-document-preview] > header {
+  align-items: center;
+  padding: 10px 18px;
+}
+.school-form-dialog[data-document-preview] > header h2 {
+  font-size: clamp(16px, 1.25vw, 21px);
+  margin: 2px 0;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.school-form-dialog[data-document-preview] > header p { margin: 0; }
+.school-form-dialog[data-document-preview] > .school-form-dialog-body {
+  padding: 0;
+  min-width: 0;
+  overflow: hidden;
+  scrollbar-gutter: auto;
+}
+.award-preview, .award-preview .handbook-pdf-viewer {
+  height: 100%;
+  min-height: 0;
+}
+.award-preview .handbook-pdf-viewer {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  border: 0;
+  border-radius: 0;
+}
+.award-preview .handbook-pdf-toolbar {
+  padding: 5px 16px;
+  flex: none;
+}
+.award-preview .handbook-pdf-sheet {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+  overflow: auto;
+}
+.award-preview .handbook-pdf-sheet canvas { margin: auto; max-width: none; }
+.award-preview .handbook-pdf-status {
+  position: absolute;
+  z-index: 1;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 12px;
+  pointer-events: none;
+}
+.school-form-dialog[data-document-preview] > footer {
+  padding: 8px 16px;
+}
+.school-form-dialog[data-document-preview] .preview-compact { display: none; }
+@media (max-width: 640px), (max-height: 600px) {
+  .school-form-dialog[data-document-preview] {
+    width: 100vw;
+    border-radius: 10px;
+  }
+  .school-form-dialog[data-document-preview] > header {
+    padding: 6px 10px;
+    gap: 8px;
+  }
+  .school-form-dialog[data-document-preview] > header small,
+  .school-form-dialog[data-document-preview] .preview-wide,
+  .school-form-dialog[data-document-preview] > footer > button:first-child { display: none; }
+  .school-form-dialog[data-document-preview] .preview-compact { display: inline; }
+  .school-form-dialog[data-document-preview] > footer {
+    padding: 6px 8px max(6px, env(safe-area-inset-bottom));
+    gap: 6px;
+  }
+  .school-form-dialog[data-document-preview] > footer > button {
+    flex: 1;
+    font-size: 12px;
+    padding: 6px 4px;
+  }
+  .award-preview .handbook-pdf-toolbar { padding: 4px 8px; gap: 4px; }
+  .award-preview .handbook-pdf-sheet { padding: 5px; }
+}
+@media (max-height: 460px) {
+  .school-form-dialog[data-document-preview] > header { padding-block: 3px; }
+  .school-form-dialog[data-document-preview] > header > img { width: 32px; height: 32px; }
+  .school-form-dialog[data-document-preview] > footer { padding-block: 4px; }
+}
+
+.award-preview .handbook-pdf-toolbar .preview-fit {
+  padding-inline: 10px;
+  white-space: nowrap;
+}
+.award-preview .preview-fit[aria-pressed=true] {
+  background: #185865;
+  color: #fff;
+  border-color: #44878b;
+}
+@media (max-width: 380px) {
+  .award-preview .handbook-pdf-toolbar .preview-fit { padding-inline: 6px; font-size: 11px; }
+}
