@@ -1,0 +1,28 @@
+[Unit]
+Description=KCS verified emergency archive on Google Drive
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+UMask=0077
+User=root
+Nice=12
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+PrivateTmp=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+ReadWritePaths=/opt/kcs-orbit/backups/continuity-state /dev/shm
+TimeoutStartSec=3h
+Environment=PYTHONDONTWRITEBYTECODE=1
+ReadWritePaths=/opt/kcs-orbit/backups/restic-v1 /etc/kcs-orbit/continuity
+ReadOnlyPaths=/etc/kcs-orbit/continuity/repo.key
+ExecStart=/usr/bin/python3 -B /opt/kcs-orbit/app/ops/backup/drive_rescue.py
