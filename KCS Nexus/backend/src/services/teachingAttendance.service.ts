@@ -1,3 +1,4 @@
+import {groupSessions,sessionClasses,sessionId} from '../utils/semesterSession.js'
 import {teachingCourseClassMatches,teachingCourseScheduleMatches,teachingRosterClass,recordedTeachingRosterClass} from '../utils/teachingScheduleScope.js'
 import {createHash} from 'node:crypto'
 import {combineTeachingSlots,type Position} from '../utils/teachingPresenceProof.js'
@@ -59,7 +60,8 @@ function snapshot(record: Session, rosterSize: number, rosterClassName=record.cl
   return { ...data, rosterSize, rosterClassName, studentSummary: coursePresenceStatistics(students.map(row => row.status)), source: 'SAVED_SESSION' }
 }
 export const teachingCourseMatchesClass=teachingCourseClassMatches
-export function teachingStudentMatchesClass(student:{grade:string;section?:string|null},className:string){
+export function teachingStudentMatchesClass(student:{grade:string;section?:string|null},className:string):boolean{
+  if(className.includes(' + '))return className.split(' + ').some(value=>teachingStudentMatchesClass(student,value))
   if(normalizeTeachingLabel(className)==='multi class')return true
   const target=splitClassName(className)
   return normalizeTeachingLabel(student.grade)===normalizeTeachingLabel(target.grade)&&(!target.section||normalizeTeachingLabel(student.section)===normalizeTeachingLabel(target.section))
@@ -103,7 +105,7 @@ export async function teachingPlan(filters: Filters, options: { strictCalendar?:
       courseMatchesPeriod(periods.get(candidate.id)?.periods||[],entry.academicYear,'Semester '+entry.semester)&&
       teachingCourseScheduleMatches(candidate,entry))
     const resolved=manualId?{owners:eligible.filter(candidate=>candidate.id===manualId),unresolved:[]}:
-      resolveTeachingSubjects(entry,eligible.filter(candidate=>!manualScopes.has(scope+candidate.id)),candidate=>fullName(candidate.teacher.user))
+      resolveTeachingSubjects(entry,sessionId(entry)?eligible:eligible.filter(candidate=>!manualScopes.has(scope+candidate.id)),candidate=>fullName(candidate.teacher.user))
     for(const owner of resolved.owners){const key=scope+owner.id;mappedOfficial.set(key,[...(mappedOfficial.get(key)||[]),entry])}
     for(const issue of resolved.unresolved){
       // Replaced manual schedules supersede their former imported labels.
@@ -135,9 +137,13 @@ export async function teachingPlan(filters: Filters, options: { strictCalendar?:
         if (!courseMatchesPeriod(periods.get(course.id)?.periods || [],cycle.academicYear,cycle.term)) continue
         const teacherName = fullName(course.teacher.user)
         const exact=(mappedOfficial.get(cycle.academicYear+'|'+cycle.semester+'|'+course.id)||[]).filter(row => canonicalTeachingDay(row.day) === weekday)
-        const entries = exact.length ? exact.map(row => ({
-          key: 'official-period:'+row.grade+':'+(row.classGroup||'')+':'+row.period, start: row.startTime, end: row.endTime, room: row.room || '', source: 'OFFICIAL_TIMETABLE', className:[row.grade,row.classGroup?.match(/[A-Z]$/)?.[0]].filter(Boolean).join(' '), rosterClassName:teachingRosterClass(course,row,[row.grade,row.classGroup?.match(/[A-Z]$/)?.[0]].filter(Boolean).join(' ')),
-        })) : course.schedules.filter(row => canonicalTeachingDay(row.day) === weekday).map(row => ({
+        const entries = exact.length ? groupSessions(exact).map(group => {
+          const row=group[0],shared=sessionId(row),classes=sessionClasses(group)
+          return {
+          key:shared?'shared-period:'+shared:'official-period:'+row.grade+':'+(row.classGroup||'')+':'+row.period,
+          start:row.startTime,end:row.endTime,room:row.room||'',source:'OFFICIAL_TIMETABLE',
+          className:classes, rosterClassName:shared?classes:teachingRosterClass(course,row,classes),
+        }}) : course.schedules.filter(row => canonicalTeachingDay(row.day) === weekday).map(row => ({
           key: 'course-schedule:'+row.id, start: row.startTime, end: row.endTime, room: row.room, source: 'MY_COURSES', className:course.grade,rosterClassName:course.grade,
         }))
         for (const entry of entries) {

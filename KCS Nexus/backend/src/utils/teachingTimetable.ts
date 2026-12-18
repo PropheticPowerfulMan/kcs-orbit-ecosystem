@@ -60,8 +60,9 @@ export function teachingClassParts(value:string){
  const kinder=label.match(/^k\s*([345])$/)
  return {base:kinder?'K'+kinder[1]:value.trim(),section:''}
 }
-export function teachingClassMatches(actual:string,selected?:string){
+export function teachingClassMatches(actual:string,selected?:string):boolean{
  if(!selected)return true
+ if(actual.includes(' + '))return actual.split(' + ').some(value=>teachingClassMatches(value,selected))
  const a=teachingClassParts(actual),b=teachingClassParts(selected)
  return normalizeTeachingLabel(a.base)===normalizeTeachingLabel(b.base)&&(!b.section||a.section===b.section)
 }

@@ -18,13 +18,15 @@ const serial=(id:string,operation:Operation,run:()=>Promise<any>)=>{
  locks.set(id,{operation,promise:request});return request
 }
 const stateId=(kind:Kind,id:string)=>'entity-archive-'+createHash('sha256').update(env.KCS_ORBIT_ORGANIZATION_ID+'::'+kind+'::'+id).digest('hex').slice(0,40)
-async function request(url:string,key:string,body:any){
- const response=await fetch(url,{method:'POST',headers:{'content-type':'application/json','x-api-key':key},body:JSON.stringify(body),signal:AbortSignal.timeout(12000)})
+async function request(url:string,key:string,body:any,registry:'source'|'orbit'='source'){
+ const response=await fetch(url,{method:'POST',headers:{'content-type':'application/json','x-api-key':key,...(registry==='orbit'?{'x-app-slug':'KCS_NEXUS'}:{})},body:JSON.stringify(body),signal:AbortSignal.timeout(12000)})
  const data=await response.json().catch(()=>({}))
+ // An upstream integration refusal does not invalidate the operator's Nexus session.
+ if(response.status===401||response.status===403)throw new ApiError(502,'La liaison avec le registre a été refusée. Vérifiez l’état dans Archives avant de reprendre. / Registry connection refused. Check Archives before resuming.')
  if(!response.ok)throw new ApiError(response.status,data.message||data.detail||'The archival service could not confirm this operation.')
  return data
 }
-const orbit=(operation:string,state:any,reason:string)=>request(env.KCS_ORBIT_API_URL!.replace(/\/$/,'')+'/api/integration/registry/'+operation+'/'+state.canonicalType+'/'+encodeURIComponent(state.orbitId),env.KCS_ORBIT_API_KEY!,{organizationId:env.KCS_ORBIT_ORGANIZATION_ID,confirmation:operation==='archive'?'ARCHIVER':'RESTAURER',reason,...(operation==='restore'?state.centralReceipt:{})})
+const orbit=(operation:string,state:any,reason:string)=>request(env.KCS_ORBIT_API_URL!.replace(/\/$/,'')+'/api/integration/registry/'+operation+'/'+state.canonicalType+'/'+encodeURIComponent(state.orbitId),env.KCS_ORBIT_API_KEY!,{organizationId:env.KCS_ORBIT_ORGANIZATION_ID,confirmation:operation==='archive'?'ARCHIVER':'RESTAURER',reason,...(operation==='restore'?state.centralReceipt:{})},'orbit')
 const source=(body:any)=>{
  if(!env.SAVANEX_API_URL||!env.SAVANEX_AUTH_API_KEY)throw new ApiError(503,'The source registry must be available before archiving or restoring an account.')
  return request(env.SAVANEX_API_URL.replace(/\/$/,'')+'/api/integration/registry-lifecycle/',env.SAVANEX_AUTH_API_KEY,body)
@@ -61,6 +63,7 @@ async function archivePrepared(id:string,actorId:string){
   }
   if(state.sourceContext.sourceFound)await source({action:'archive',signedContext:state.sourceContext.signedContext})
   const centralReceipt=await orbit('archive',state,state.reason)
+  if(!centralReceipt.archived||!centralReceipt.identity||!centralReceipt.stateId||!centralReceipt.generation)throw new ApiError(502,'Incomplete central archive confirmation. Check Archives before resuming.')
   state={...state,centralReceipt};await saveState(id,state)
   confirmOrbitRegistryDeletion([centralReceipt.identity])
   await prisma.$transaction(async tx=>{

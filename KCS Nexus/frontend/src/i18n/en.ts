@@ -1,3 +1,4 @@
+import { schoolVision } from '../utils/schoolVision'
 const en = {
   // Navigation
   nav: {
@@ -42,7 +43,7 @@ const en = {
     },
     vision: {
       title: 'Our Vision',
-      text: 'To be the leading international school in Central Africa, recognized for academic excellence, spiritual depth, and the development of globally minded leaders.',
+      text: schoolVision.en,
     },
     values: {
       title: 'Core Values',

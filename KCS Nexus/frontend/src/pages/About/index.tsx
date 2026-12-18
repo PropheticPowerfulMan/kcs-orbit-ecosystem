@@ -1,3 +1,4 @@
+import { schoolVision } from '@/utils/schoolVision'
 ﻿import { useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -31,7 +32,7 @@ const content: Record<Language, Copy> = {
       { value: '7', label: 'Practice SAT participants', detail: 'Students completed a Practice SAT.' },
       { value: '16', label: 'Students in the United States', detail: 'Three weeks of English immersion, cultural learning and church partnership.' },
     ],
-    vision: 'To see our society transformed by students holding a biblical worldview',
+    vision: schoolVision.en,
     mission: 'To equip children to become passionate, independent, life-long learners who engage all aspects of society with a biblical worldview',
     method: 'How we educate', methodTitle: 'Learning that reaches beyond a test', methodItems: [
       { title: 'Light and leadership', text: 'Students are encouraged to let their light shine for God’s glory while developing the leadership skills to influence their communities and the world.' },
@@ -60,7 +61,7 @@ const content: Record<Language, Copy> = {
       { value: '7', label: 'participants au SAT blanc', detail: 'Sept élèves ont réalisé un Practice SAT.' },
       { value: '16', label: 'élèves aux États-Unis', detail: 'Trois semaines d’immersion en anglais, d’apprentissage culturel et de partenariat avec une église.' },
     ],
-    vision: 'Voir notre société transformée par des élèves porteurs d’une vision biblique du monde',
+    vision: schoolVision.fr,
     mission: 'Équiper les enfants afin qu’ils deviennent des apprenants passionnés, autonomes et engagés tout au long de leur vie, capables d’agir dans toutes les sphères de la société avec une vision biblique du monde',
     method: 'Notre approche', methodTitle: 'Un apprentissage qui va au-delà des examens', methodItems: [
       { title: 'Lumière et leadership', text: 'Les élèves sont encouragés à faire briller leur lumière pour la gloire de Dieu et à développer les compétences de leadership nécessaires pour influencer leur communauté et le monde.' },
@@ -124,8 +125,8 @@ const AboutPage = () => {
       </AnimSection></div></section>
 
       <section className="section-padding bg-white dark:bg-kcs-blue-950"><div className="container-custom grid gap-6 lg:grid-cols-2">
-        <article className="rounded-3xl border border-kcs-gold-200 bg-kcs-gold-50 p-8 dark:border-kcs-gold-800/40 dark:bg-kcs-gold-900/10"><p className="text-sm font-bold uppercase tracking-wider text-kcs-gold-700">Vision</p><p className="mt-4 text-2xl font-bold leading-relaxed text-kcs-blue-950 dark:text-white">“{c.vision}”</p></article>
-        <article className="rounded-3xl border border-kcs-blue-100 bg-kcs-blue-50 p-8 dark:border-kcs-blue-800 dark:bg-kcs-blue-900/40"><p className="text-sm font-bold uppercase tracking-wider text-kcs-blue-700 dark:text-kcs-blue-300">Mission</p><p className="mt-4 text-2xl font-bold leading-relaxed text-kcs-blue-950 dark:text-white">“{c.mission}”</p></article>
+        <article className="rounded-3xl border border-kcs-gold-200 bg-kcs-gold-50 p-8 dark:border-kcs-gold-800/40 dark:bg-kcs-gold-900/10"><p className="text-sm font-bold uppercase tracking-wider text-kcs-gold-700">Vision</p><p data-site-text="school.vision" className="mt-4 whitespace-pre-line break-words text-2xl font-bold leading-relaxed text-kcs-blue-950 before:content-['“'] after:content-['”'] dark:text-white">{c.vision}</p></article>
+        <article className="rounded-3xl border border-kcs-blue-100 bg-kcs-blue-50 p-8 dark:border-kcs-blue-800 dark:bg-kcs-blue-900/40"><p className="text-sm font-bold uppercase tracking-wider text-kcs-blue-700 dark:text-kcs-blue-300">Mission</p><p data-site-text="about.mission" className="mt-4 whitespace-pre-line break-words text-2xl font-bold leading-relaxed text-kcs-blue-950 before:content-['“'] after:content-['”'] dark:text-white">{c.mission}</p></article>
       </div></section>
 
       <section className="section-padding bg-gray-50 dark:bg-kcs-blue-950/50"><div className="container-custom"><AnimSection>
