@@ -626,7 +626,7 @@ export const academicCalendarAPI = {
   save: (data: object) => api.put('/academic-calendar', data, { headers: { 'x-silent-feedback': 'true', 'x-ui-language': useUIStore.getState().language } }),
   schedule: (academicYear: string, semester: number) => api.get('/academic-calendar/schedule', { params: { academicYear, semester } }),
   publishSchedule: (data: object) => api.put('/academic-calendar/schedule', data, {timeout:90000}),
-  previewPromotion: (data: object) => api.post('/academic-calendar/rollover/preview', data),
+  previewPromotion: (data: object) => api.post('/academic-calendar/rollover/preview', data, { headers: { 'x-silent-feedback': 'true' } }),
   runPromotion: (data: object) => api.post('/academic-calendar/rollover/run', data),
 }
 

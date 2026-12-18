@@ -1,15 +1,88 @@
-import WebsiteImage,{websiteImageUrl} from './WebsiteImage'
-import {useEffect,useRef,useState} from 'react'
-import {ChevronLeft,ChevronRight,Image as Images,Loader2 as LoaderCircle,X} from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { ChevronLeft, ChevronRight, Image as Images, X } from 'lucide-react'
+import { useUIStore } from '@/store/uiStore'
+import WebsiteImage, { websiteImageUrl } from './WebsiteImage'
+import ViewerPhoto, { viewerWidth } from './ViewerPhoto'
 import './articlePhotoAlbum.css'
-import {useUIStore} from '@/store/uiStore'
-type Photo={url:string;caption:string}
-function displayWidth(){const needed=Math.min(1100,window.innerWidth*.94)*Math.min(window.devicePixelRatio||1,1.5);return [320,640,960,1600,2048].find(w=>w>=needed)||2048}
-export default function ArticlePhotoAlbum({photos,title}:{photos:Photo[];title:string}){
- const fr=useUIStore(s=>s.language)==='fr',dialog=useRef<HTMLDialogElement>(null),[index,setIndex]=useState<number|null>(null),[ready,setReady]=useState(false),warmed=useRef(new Set<string>())
- const warm=(i:number)=>{const src=websiteImageUrl(photos[i].url,displayWidth());if(warmed.current.has(src))return;warmed.current.add(src);const image=new Image();image.decoding='async';image.src=src}
- const select=(i:number)=>{setReady(false);setIndex(i)}
- useEffect(()=>{if(index===null){dialog.current?.close();return}if(!dialog.current?.open)dialog.current?.showModal();if(photos.length>1){warm((index+1)%photos.length);warm((index+photos.length-1)%photos.length)}},[index,photos])
- if(!photos.length)return null
- return <section className="mt-9" data-public-news-album><h2 className="flex items-center gap-2 text-xl font-bold"><Images size={21}/>{fr?'Album photo':'Photo album'} <span className="text-sm font-normal">· {photos.length}</span></h2><div className="article-photo-grid">{photos.map((photo,i)=><figure key={photo.url} className="min-w-0 overflow-hidden rounded-xl border border-sky-200 bg-sky-100/40 dark:border-sky-800 dark:bg-sky-950/40"><button type="button" onPointerEnter={()=>warm(i)} onFocus={()=>warm(i)} onClick={()=>select(i)} className="block w-full" aria-label={(fr?'Agrandir la photo ':'Enlarge photo ')+(i+1)}><WebsiteImage src={photo.url} alt={photo.caption||title+' · '+(i+1)} loading="lazy" decoding="async" className="article-photo-thumb"/></button>{photo.caption&&<figcaption className="break-words p-3 text-xs leading-5">{photo.caption}</figcaption>}</figure>)}</div><dialog ref={dialog} onClose={()=>setIndex(null)} onClick={e=>{if(e.target===e.currentTarget)setIndex(null)}} onKeyDown={e=>{if(index===null)return;if(e.key==='ArrowRight'){e.preventDefault();select((index+1)%photos.length)}if(e.key==='ArrowLeft'){e.preventDefault();select((index+photos.length-1)%photos.length)}}} aria-label={fr?'Visionneuse de l’album':'Album viewer'} className="fixed inset-0 m-auto max-h-[94dvh] w-[min(1100px,94vw)] max-w-none overflow-y-auto rounded-2xl border border-slate-500 bg-[#1c3446] p-4 text-white shadow-2xl backdrop:bg-slate-950/80"><header className="mb-3 flex items-center justify-between gap-3"><strong className="min-w-0 truncate">{title} · {(index??0)+1}/{photos.length}</strong><button type="button" onClick={()=>setIndex(null)} aria-label={fr?'Fermer':'Close'} className="rounded-lg border border-slate-400 p-2"><X size={20}/></button></header>{index!==null&&<><div className="article-photo-stage" aria-busy={!ready}><img key={'preview-'+photos[index].url} src={websiteImageUrl(photos[index].url,320)} alt="" aria-hidden className="article-photo-placeholder"/><WebsiteImage key={photos[index].url} src={photos[index].url} alt={photos[index].caption||title} sizes="(max-width: 1170px) 94vw, 1100px" fetchPriority="high" loading="eager" onLoad={()=>setReady(true)} onError={()=>setReady(true)} className={'article-photo-full'+(ready?' is-ready':'')}/>{!ready&&<span className="article-photo-loading" role="status"><LoaderCircle size={17} className="animate-spin"/>{fr?'Affichage de la photo…':'Loading photo…'}</span>}</div><p className="mt-3 break-words text-center text-sm">{photos[index].caption}</p></>}<nav className="mt-3 flex justify-between gap-3"><button type="button" disabled={photos.length<2} className="flex items-center gap-2 rounded-lg border border-slate-400 px-3 py-2" onClick={()=>select(((index??0)+photos.length-1)%photos.length)}><ChevronLeft size={18}/>{fr?'Précédente':'Previous'}</button><button type="button" disabled={photos.length<2} className="flex items-center gap-2 rounded-lg border border-slate-400 px-3 py-2" onClick={()=>select(((index??0)+1)%photos.length)}>{fr?'Suivante':'Next'}<ChevronRight size={18}/></button></nav></dialog></section>
+
+type Photo = { url: string; caption: string }
+
+export default function ArticlePhotoAlbum({ photos, title }: { photos: Photo[]; title: string }) {
+  const fr = useUIStore(s => s.language) === 'fr'
+  const dialog = useRef<HTMLDialogElement>(null)
+  const [index, setIndex] = useState<number | null>(null)
+  const warmed = useRef(new Set<string>())
+  const current = index === null ? undefined : photos[index]
+
+  function warm(i: number) {
+    if (!photos[i]) return
+    const src = websiteImageUrl(photos[i].url, viewerWidth())
+    if (warmed.current.has(src)) return
+    warmed.current.add(src)
+    const image = new Image()
+    image.decoding = 'async'
+    image.fetchPriority = 'low'
+    image.onerror = () => warmed.current.delete(src)
+    image.src = src
+  }
+
+  function warmNeighbours() {
+    const connection = (navigator as Navigator & {connection?: {saveData?: boolean; effectiveType?: string}}).connection
+    if (index === null || photos.length < 2 || connection?.saveData || connection?.effectiveType?.includes('2g')) return
+    warm((index + 1) % photos.length)
+    warm((index + photos.length - 1) % photos.length)
+  }
+
+  function move(step: number) {
+    if (index !== null && photos.length > 1) setIndex((index + step + photos.length) % photos.length)
+  }
+
+  useEffect(() => {
+    if (!current) {
+      dialog.current?.close()
+      return
+    }
+    if (!dialog.current?.open) dialog.current?.showModal()
+  }, [current])
+
+  if (!photos.length) return null
+  return <section className="mt-9" data-public-news-album>
+    <h2 className="flex items-center gap-2 text-xl font-bold">
+      <Images size={21}/>{fr ? 'Album photo' : 'Photo album'} <span className="text-sm font-normal">· {photos.length}</span>
+    </h2>
+    <div className="article-photo-grid">
+      {photos.map((photo, i) => <figure key={photo.url} className="min-w-0 overflow-hidden rounded-xl border border-sky-200 bg-sky-100/40 dark:border-sky-800 dark:bg-sky-950/40">
+        <button type="button" onPointerEnter={event => {if (event.pointerType === 'mouse') warm(i)}} onFocus={() => warm(i)}
+          onClick={() => setIndex(i)} className="block w-full" aria-label={(fr ? 'Agrandir la photo ' : 'Enlarge photo ') + (i + 1)}>
+          <WebsiteImage src={photo.url} alt={photo.caption || title + ' · ' + (i + 1)} loading="lazy"
+            sizes="(max-width:639px) 50vw, (max-width:1024px) 33vw, 320px" className="article-photo-thumb"/>
+        </button>
+        {photo.caption && <figcaption className="break-words p-3 text-xs leading-5">{photo.caption}</figcaption>}
+      </figure>)}
+    </div>
+    <dialog ref={dialog} onClose={() => setIndex(null)} onClick={e => {if (e.target === e.currentTarget) setIndex(null)}}
+      onKeyDown={e => {
+        if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+          e.preventDefault()
+          move(e.key === 'ArrowRight' ? 1 : -1)
+        }
+      }}
+      aria-label={fr ? 'Visionneuse de l’album' : 'Album viewer'}
+      className="fixed inset-0 m-auto max-h-[94dvh] w-[min(1100px,94vw)] max-w-none overflow-y-auto rounded-2xl border border-slate-500 bg-[#1c3446] p-4 text-white shadow-2xl backdrop:bg-slate-950/80">
+      <header className="mb-3 flex items-center justify-between gap-3">
+        <strong className="min-w-0 truncate">{title} · {(index ?? 0) + 1}/{photos.length}</strong>
+        <button type="button" onClick={() => setIndex(null)} aria-label={fr ? 'Fermer' : 'Close'} className="rounded-lg border border-slate-400 p-2"><X size={20}/></button>
+      </header>
+      {current && <>
+        <div className="article-photo-stage">
+          <ViewerPhoto key={current.url} src={current.url} alt={current.caption || title} className="article-photo-full" onReady={warmNeighbours}/>
+        </div>
+        <p className="mt-3 break-words text-center text-sm">{current.caption}</p>
+      </>}
+      <nav className="mt-3 flex justify-between gap-3">
+        <button type="button" disabled={photos.length < 2} className="flex items-center gap-2 rounded-lg border border-slate-400 px-3 py-2" onClick={() => move(-1)}><ChevronLeft size={18}/>{fr ? 'Précédente' : 'Previous'}</button>
+        <button type="button" disabled={photos.length < 2} className="flex items-center gap-2 rounded-lg border border-slate-400 px-3 py-2" onClick={() => move(1)}>{fr ? 'Suivante' : 'Next'}<ChevronRight size={18}/></button>
+      </nav>
+    </dialog>
+  </section>
 }

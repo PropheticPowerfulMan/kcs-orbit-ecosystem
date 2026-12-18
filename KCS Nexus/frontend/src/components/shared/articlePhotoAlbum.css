@@ -2,8 +2,3 @@
 
 .article-photo-stage{position:relative;display:grid;place-items:center;min-height:180px;max-height:72dvh;overflow:hidden;border-radius:10px;background:#102638}
 .article-photo-stage img{grid-area:1/1;display:block;max-height:72dvh;width:100%;object-fit:contain}
-.article-photo-placeholder{filter:blur(2px);opacity:.75}
-.article-photo-full{opacity:0;transition:opacity .12s ease}
-.article-photo-full.is-ready{opacity:1}
-.article-photo-loading{position:absolute;bottom:12px;display:flex;align-items:center;gap:7px;padding:7px 12px;border-radius:20px;background:#102638e6;color:#f0f6fa;font-size:12px}
-@media(prefers-reduced-motion:reduce){.article-photo-full{transition:none}}
