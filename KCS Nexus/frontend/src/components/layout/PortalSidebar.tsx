@@ -1,6 +1,6 @@
 import AssetWorkspaceLauncher from '../shared/AssetWorkspaceLauncher'
 import ManualButton from '../shared/ManualButton'
-import { Video, Mail, Sunrise } from 'lucide-react'
+import { Video, Mail, Sunrise, Server } from 'lucide-react'
 import JuryWorkspaceLauncher from '@/components/shared/JuryWorkspaceLauncher'
 import './portalSidebar.css'
 import {useEarlyYearsContext} from '@/hooks/useEarlyYearsContext'
@@ -135,6 +135,7 @@ const getNavItems = (role: UserRole, t: (key: string) => string, language: strin
         { to: '/portal/parent/forum', label: t('portalNav.parentForum'), icon: MessageSquare },
         { to: '/portal/student/forum', label: t('portalNav.studentForum'), icon: MessageSquare },
         { to: '/admin/analytics', label: t('portalNav.aiAnalytics'), icon: Brain },
+        { to: '/admin/server-console', label: language === 'fr' ? 'VPS et écosystème' : 'VPS & ecosystem', icon: Server },
         { to: '/admin/academic-calendar', label: language === 'fr' ? 'Calendrier académique' : 'Academic Calendar', icon: Calendar },
         { to: '/admin/electives', label: t('portalNav.electives'), icon: BookOpenCheck },
         { to: '/admin/data-migration', label: 'Imports Excel / CSV', icon: FileSpreadsheet },

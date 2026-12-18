@@ -6,6 +6,7 @@ import RemoteLearningWorkspace from '@/components/shared/RemoteLearningWorkspace
 import {OfficialDocumentAuthoritiesSettings} from '@/components/admin/OfficialDocumentAuthoritiesSettings'
 import{rememberOfficialPortraits,cachedOfficialPortraits,preserveOfficialPortraits}from'@/utils/officialPortraitCache'
 import AcademicHomeWelcome from '@/components/shared/AcademicHomeWelcome'
+import ServerConsole from '@/components/admin/ServerConsole'
 import SchoolHistoryCenter from '@/components/admin/SchoolHistoryCenter'
 import InstitutionalCredentialsDialog from '@/components/admin/InstitutionalCredentialsDialog'
 import { printAdminInstitutionalReport } from '@/utils/adminInstitutionalReportPrint'
@@ -3520,6 +3521,7 @@ const AdminSectionView = ({
 
   if (segment === 'analytics') return <AdminAnalyticsPanel />
 
+  if (segment === 'server-console') return <ServerConsole/>
   if (segment === 'school-history') return <SchoolHistoryCenter/>
 
   if (segment === 'academic-calendar') return <AcademicCalendarSettings />
