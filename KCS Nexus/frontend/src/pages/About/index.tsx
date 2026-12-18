@@ -1,3 +1,4 @@
+import MissionList from '@/components/shared/MissionList'
 import { schoolVision } from '@/utils/schoolVision'
 ﻿import { useRef } from 'react'
 import { Link } from 'react-router-dom'
@@ -12,7 +13,7 @@ type Copy = {
   history: string; historyTitle: string; founded: string; foundedTitle: string; foundedBody: string
   growth: string; growthTitle: string; growthBody: string; milestoneTitle: string
   milestones: Array<{ value: string; label: string; detail: string }>
-  vision: string; mission: string; method: string; methodTitle: string
+  vision: string; method: string; methodTitle: string
   methodItems: Array<{ title: string; text: string }>; values: string; valuesTitle: string; valuesBody: string
   journey: string; journeyTitle: string; ctaTitle: string; ctaBody: string; apply: string; contact: string; campusAlt: string
 }
@@ -33,7 +34,6 @@ const content: Record<Language, Copy> = {
       { value: '16', label: 'Students in the United States', detail: 'Three weeks of English immersion, cultural learning and church partnership.' },
     ],
     vision: schoolVision.en,
-    mission: 'To equip children to become passionate, independent, life-long learners who engage all aspects of society with a biblical worldview',
     method: 'How we educate', methodTitle: 'Learning that reaches beyond a test', methodItems: [
       { title: 'Light and leadership', text: 'Students are encouraged to let their light shine for God’s glory while developing the leadership skills to influence their communities and the world.' },
       { title: 'Curiosity and creation', text: 'Learning cultivates curiosity about God’s creation and equips students to ask thoughtful questions, explore ideas and pursue truth.' },
@@ -62,7 +62,6 @@ const content: Record<Language, Copy> = {
       { value: '16', label: 'élèves aux États-Unis', detail: 'Trois semaines d’immersion en anglais, d’apprentissage culturel et de partenariat avec une église.' },
     ],
     vision: schoolVision.fr,
-    mission: 'Équiper les enfants afin qu’ils deviennent des apprenants passionnés, autonomes et engagés tout au long de leur vie, capables d’agir dans toutes les sphères de la société avec une vision biblique du monde',
     method: 'Notre approche', methodTitle: 'Un apprentissage qui va au-delà des examens', methodItems: [
       { title: 'Lumière et leadership', text: 'Les élèves sont encouragés à faire briller leur lumière pour la gloire de Dieu et à développer les compétences de leadership nécessaires pour influencer leur communauté et le monde.' },
       { title: 'Curiosité et création', text: 'L’apprentissage nourrit la curiosité pour la création de Dieu et apprend aux élèves à questionner, explorer et rechercher la vérité.' },
@@ -124,10 +123,18 @@ const AboutPage = () => {
         <div className="grid gap-5 md:grid-cols-3">{c.milestones.map((item) => <motion.div key={item.label} variants={fadeUp} className="rounded-3xl border border-white/10 bg-white/5 p-7 text-center"><p className="text-5xl font-bold font-display text-kcs-gold-400">{item.value}</p><p className="mt-3 font-semibold text-white">{item.label}</p><p className="mt-2 text-sm leading-6 text-kcs-blue-200">{item.detail}</p></motion.div>)}</div>
       </AnimSection></div></section>
 
-      <section className="section-padding bg-white dark:bg-kcs-blue-950"><div className="container-custom grid gap-6 lg:grid-cols-2">
-        <article className="rounded-3xl border border-kcs-gold-200 bg-kcs-gold-50 p-8 dark:border-kcs-gold-800/40 dark:bg-kcs-gold-900/10"><p className="text-sm font-bold uppercase tracking-wider text-kcs-gold-700">Vision</p><p data-site-text="school.vision" className="mt-4 whitespace-pre-line break-words text-2xl font-bold leading-relaxed text-kcs-blue-950 before:content-['“'] after:content-['”'] dark:text-white">{c.vision}</p></article>
-        <article className="rounded-3xl border border-kcs-blue-100 bg-kcs-blue-50 p-8 dark:border-kcs-blue-800 dark:bg-kcs-blue-900/40"><p className="text-sm font-bold uppercase tracking-wider text-kcs-blue-700 dark:text-kcs-blue-300">Mission</p><p data-site-text="about.mission" className="mt-4 whitespace-pre-line break-words text-2xl font-bold leading-relaxed text-kcs-blue-950 before:content-['“'] after:content-['”'] dark:text-white">{c.mission}</p></article>
-      </div></section>
+      <section id="mission" className="section-padding scroll-mt-24 bg-white dark:bg-kcs-blue-950">
+        <div className="container-custom grid items-start gap-6 lg:grid-cols-3">
+          <article className="rounded-3xl border border-kcs-gold-200 bg-kcs-gold-50 p-6 dark:border-kcs-gold-800/40 dark:bg-kcs-gold-900/10 lg:sticky lg:top-28 lg:p-8">
+            <p className="text-sm font-bold uppercase tracking-wider text-kcs-gold-700 dark:text-kcs-gold-300">Vision</p>
+            <p data-site-text="school.vision" className="mt-4 whitespace-pre-line break-words text-2xl font-bold leading-relaxed text-kcs-blue-950 before:content-['“'] after:content-['”'] dark:text-white">{c.vision}</p>
+          </article>
+          <article className="min-w-0 rounded-3xl border border-kcs-blue-100 bg-kcs-blue-50 p-5 dark:border-kcs-blue-800 dark:bg-kcs-blue-900/40 sm:p-8 lg:col-span-2">
+            <h2 className="mb-2 font-display text-3xl font-bold text-kcs-blue-950 dark:text-white">{language === 'fr' ? 'Notre mission' : 'Our Mission'}</h2>
+            <MissionList language={language} page="about"/>
+          </article>
+        </div>
+      </section>
 
       <section className="section-padding bg-gray-50 dark:bg-kcs-blue-950/50"><div className="container-custom"><AnimSection>
         <motion.div variants={fadeUp} className="mb-12 text-center"><span className="badge-blue mb-4 text-sm">{c.method}</span><h2 className="text-4xl font-bold font-display text-kcs-blue-900 dark:text-white">{c.methodTitle}</h2></motion.div>
