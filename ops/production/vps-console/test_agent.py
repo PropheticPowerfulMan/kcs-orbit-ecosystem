@@ -85,5 +85,45 @@ class Safety(unittest.TestCase):
         self.assertRaises(ValueError,self.service.handle,'backup')
 
 
+
+class PortableSafety(unittest.TestCase):
+    def test_refuse_unusable_exports_before_start(self):
+        import agent, base64, time
+        from unittest.mock import patch
+        from types import SimpleNamespace
+        with patch.object(agent,'read',return_value={'state':'idle'}) as read, \
+             patch.object(agent.shutil,'disk_usage') as usage, \
+             patch.object(agent.threading,'Thread') as thread, \
+             patch.object(agent,'persist') as persist:
+            export=agent.Portable()
+            for state,phrase,age,space in [
+                ('running',b'x'*32,1,40), ('ready',b'x'*32,1,40),
+                ('idle',b'x'*19,1,40), ('idle',b'x'*101,1,40),
+                ('idle',b'x'*32,9*3600,40), ('idle',b'x'*32,5,9),
+            ]:
+                with self.subTest(state=state, length=len(phrase), age=age, space=space):
+                    with patch.object(export,'status',return_value={'state':state}), \
+                         patch.object(agent,'stamp',return_value=time.time()-age):
+                        read.return_value={'completed':'mock'}
+                        usage.return_value=SimpleNamespace(free=space*agent.GIB)
+                        self.assertRaises(ValueError,export.start,base64.b64encode(phrase).decode())
+            thread.assert_not_called()
+            persist.assert_not_called()
+
+    def test_busy_or_expired_metrics_prevent_an_operation(self):
+        import agent, time
+        from unittest.mock import patch
+        with patch.object(agent,'read',side_effect=lambda path,default:default), \
+             patch.object(agent,'backups') as backup,patch.object(agent,'run') as run:
+            service=agent.Control()
+            for age,state in [(181,'idle'),(-120,'idle'),(0,'running')]:
+                with self.subTest(age=age,state=state):
+                    service.info={'at':time.time()-age}
+                    service.portable.state={'state':state}
+                    self.assertRaises(ValueError,service.handle,'backup')
+            backup.assert_not_called()
+            run.assert_not_called()
+
+
 if __name__=='__main__':
     unittest.main()

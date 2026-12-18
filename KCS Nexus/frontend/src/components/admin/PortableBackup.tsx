@@ -1,4 +1,4 @@
-import {useState} from 'react'
+import {useEffect,useRef,useState} from 'react'
 import {Download} from 'lucide-react'
 import {api,API_BASE} from '@/services/api'
 import {useAuthStore} from '@/store/authStore'
@@ -6,21 +6,26 @@ import SchoolFormDialog from '@/components/shared/SchoolFormDialog'
 
 export type Portable={state:'idle'|'running'|'failed'|'ready';size?:number;sha256?:string;at?:number;snapshot?:number}
 
-export default function PortableBackup({info,disabled,fr,refresh}:{info?:Portable;disabled:boolean;fr:boolean;refresh:()=>void}){
+export default function PortableBackup({info,disabled,fr,refresh}:{info?:Portable;disabled:boolean;fr:boolean;refresh:(submitted:boolean)=>void}){
+ const submitting=useRef(false)
  const [open,setOpen]=useState(false),[pass,setPass]=useState(''),[again,setAgain]=useState(''),[busy,setBusy]=useState(false)
  const [status,setStatus]=useState('')
  const tr=(a:string,b:string)=>fr?a:b
  const close=()=>{setPass('');setAgain('');setOpen(false)}
  const ready=info?.state==='ready'
+ useEffect(()=>{if(ready||info?.state==='running'){setOpen(false);setPass('');setAgain('')}},[info?.state,ready])
  const valid=pass===again&&pass.trim()===pass&&pass.length>=20&&pass.length<=100&&!/[\r\n\x00]/.test(pass)
  const prepare=async()=>{
-  if(!valid||disabled||busy)return
+  if(!valid||disabled||busy||submitting.current||ready||info?.state==='running')return
+  submitting.current=true
+  let submitted=false
   setBusy(true)
   try{
    await api.post('/server-console/portable',{password:pass,confirmation:'EXPORT'},{headers:{'x-silent-feedback':'true'}})
+   submitted=true
    setStatus(tr('Préparation demandée. Le bouton de téléchargement apparaîtra après vérification.','Preparation requested. Download becomes available after verification.'))
   }catch{setStatus(tr('Préparation non confirmée. Actualisez la page.','Preparation unconfirmed. Refresh this page.'))}
-  finally{close();refresh();setBusy(false)}
+  finally{submitting.current=false;close();refresh(submitted);setBusy(false)}
  }
  const download=async()=>{
   if(!ready||busy)return
@@ -60,7 +65,7 @@ export default function PortableBackup({info,disabled,fr,refresh}:{info?:Portabl
    <pre className="whitespace-pre-wrap break-words text-xs">{'restic -r ./KCS-Restic check --read-data\nrestic -r ./KCS-Restic snapshots\nrestic -r ./KCS-Restic restore latest --target ./KCS-Recovery'}</pre>
    <p>{tr('Confiez la réimportation des bases et volumes à l’équipe technique après contrôle du manifeste. Aucun fichier en production n’est remplacé ici.','Have the technical team reimport the databases and volumes after checking the manifest. This page cannot overwrite production files.')}</p>
   </details>
-  {open&&<SchoolFormDialog open title={tr('Protéger la copie','Protect this copy')} busy={busy} onClose={close} footer={<>
+  {open&&!ready&&info?.state!=='running'&&<SchoolFormDialog open title={tr('Protéger la copie','Protect this copy')} busy={busy} onClose={close} footer={<>
    <button type="button" className="btn-secondary" disabled={busy} onClick={close}>{tr('Annuler','Cancel')}</button>
    <button type="button" className="btn-primary" disabled={!valid||busy||disabled} onClick={prepare}>{tr('Chiffrer la copie','Encrypt copy')}</button>
   </>}>

@@ -1,5 +1,5 @@
 import PortableBackup,{type Portable} from './PortableBackup'
-import {useEffect,useState} from 'react'
+import {useEffect,useRef,useState} from 'react'
 import {Activity, Archive, HardDrive, RefreshCw, ShieldCheck, DatabaseBackup, Cloud, Server, Trash2} from 'lucide-react'
 import {api} from '@/services/api'
 import {useUIStore} from '@/store/uiStore'
@@ -17,7 +17,7 @@ type Snapshot=Point&{
  points:number[];events:{at:number;action:Action;result:string;bytes?:number}[]
  alerts:string[];verified:number;portable?:Portable
 }
-type Preview={nonce:string;count:number;bytes:number}
+type Preview={nonce:string;count:number;bytes:number;expires:number}
 const config={headers:{'x-silent-feedback':'true'},timeout:30000}
 const healthy=(s:Snapshot['services'][number])=>s.state==='running'&&['healthy',''].includes(s.health)
 
@@ -27,6 +27,22 @@ export default function ServerConsole(){
  const [page,setPage]=useState<'health'|'backups'|'cache'>('health'),[metric,setMetric]=useState<Metric>('disk')
  const [step,setStep]=useState<Action>(),[word,setWord]=useState(''),[preview,setPreview]=useState<Preview>()
  const [message,setMessage]=useState(''),[tick,setTick]=useState(0),[issues,setIssues]=useState(false)
+ const locked=useRef(false)
+ const [cooling,setCooling]=useState(false)
+ useEffect(()=>{
+  if(!cooling)return
+  const timer=setTimeout(()=>setCooling(false),60000)
+  return()=>clearTimeout(timer)
+ },[cooling])
+ useEffect(()=>{
+  if(!preview?.count)return
+  const timer=setTimeout(()=>{
+   setPreview(undefined)
+   setStep(current=>current==='clean'?undefined:current)
+   setMessage(tr('Analyse expirée. Relancez une analyse avant le nettoyage.','Preview expired. Analyze again before cleanup.'))
+  },Math.max(0,preview.expires-Date.now()))
+  return()=>clearTimeout(timer)
+ },[preview,fr])
  const locale=fr?'fr-FR':'en-GB'
  const time=(v:number,short=false)=>v?new Intl.DateTimeFormat(locale,{timeZone:'Africa/Kinshasa',day:short?undefined:'numeric',month:short?undefined:'short',hour:'2-digit',minute:'2-digit'}).format(new Date(v*1000)):tr('Indisponible','Unavailable')
  const size=(n:number)=>new Intl.NumberFormat(locale,{maximumFractionDigits:2}).format(n/1024**3)+tr(' Gio',' GiB')
@@ -60,19 +76,29 @@ export default function ServerConsole(){
   document.addEventListener('visibilitychange',refresh)
   return()=>{current=false;clearInterval(timer);document.removeEventListener('visibilitychange',refresh)}
  },[tick])
- const stale=error||!data||Date.now()/1000-data.at>210
- const active=data?.portable?.state==='running'||data?.jobs.some(j=>['active','activating','deactivating'].includes(j.state))
- const blocked=busy||stale||active
+ const stale=error||!data||!Number.isFinite(data.at)||Math.abs(Date.now()/1000-data.at)>180
+ const active=data?.jobs.some(j=>['active','activating','deactivating'].includes(j.state))
+ const exporting=data?.portable?.state==='running'
+ const blocked=busy||stale||!!active||exporting||cooling
+ const last=data?.jobs.find(job=>job.id==='backup')?.completed
+ const recent=!!last&&last<=Date.now()/1000&&Date.now()/1000-last<8*3600
+ const exportBlocked=!recent||!data||data.free<10*1024**3
+ const unsafeCleanup=!recent||!data||!data.services.length||!data.services.every(healthy)||data.alerts.some(a=>['INTEGRITY','SNAPSHOT_MISSING','SERVICE_MISSING'].includes(a))
+ const disallowed=(action:Action)=>blocked||(action==='clean'?unsafeCleanup||!preview?.count||Date.now()>=preview.expires:(!data||data.free<5*1024**3||((action==='mirror'||action==='drill')&&!last)||(action==='mirror'&&!data.drive)))
  const command=async(action:Action|'preview')=>{
+  if(locked.current||blocked||!data||Math.abs(Date.now()/1000-data.at)>180)return
+  if(action!=='preview'&&(disallowed(action)||word.trim()!==required))return
+  locked.current=true
   setBusy(true);setMessage('')
   try{
    if(action==='preview'){
     setPreview(undefined)
     const res=await api.post('/server-console/preview',{},config)
-    setPreview(res.data.data)
+    setPreview({...res.data.data,expires:Date.now()+145000})
    }else{
     if(word.trim()!==required)return
     const res=await api.post('/server-console/action',{action,confirmation:word.trim(),nonce:action==='clean'?preview?.nonce:undefined},config)
+    setCooling(true)
     setMessage(action==='clean'?tr('Espace libéré selon le moteur de cache','Cache space reclaimed')+' · '+amount(res.data.data.bytes):
      tr('Demande transmise. Vérifiez le prochain relevé pour confirmer la fin du traitement.','Request submitted. Check the next reading for completion.'))
    }
@@ -80,7 +106,7 @@ export default function ServerConsole(){
    setMessage(tr('Opération non confirmée. Vérifiez le dernier relevé et l’historique avant de réessayer.','Operation unconfirmed. Check the latest reading and history before retrying.'))
   }finally{
    if(action!=='preview'){setStep(undefined);setWord('');setPreview(undefined)}
-   setTick(x=>x+1);setBusy(false)
+   locked.current=false;setTick(x=>x+1);setBusy(false)
   }
  }
  const required=fr?'CONFIRMER':'CONFIRM'
@@ -113,6 +139,9 @@ export default function ServerConsole(){
     <button type="button" aria-pressed={page==='cache'} onClick={()=>setPage('cache')}><HardDrive size={16}/>{tr('Nettoyage prudent','Safe cleanup')}</button>
    </nav>
    {message&&<p role="status">{message}</p>}
+   {cooling&&<p role="status">{tr('Patientez une minute avant une autre opération. Vous pouvez actualiser le suivi.','Wait one minute before another action. You can refresh the status.')}</p>}
+   {exporting&&<p role="status">{tr('Copie chiffrée en préparation. Autres opérations suspendues.','Encrypted copy in progress. Other operations paused.')}</p>}
+   {data.free<5*1024**3&&<p className="vc-warning">{tr('Moins de 5 Gio libres. Sauvegardes manuelles suspendues.','Less than 5 GiB free. Manual backups paused.')}</p>}
    {active&&<p role="status">{tr('Tâche de sauvegarde en cours.','A recovery task is running.')}</p>}
    {page==='health'&&<>
     <section>
@@ -141,12 +170,13 @@ export default function ServerConsole(){
      <p>{tr('Le VPS crée automatiquement une sauvegarde locale chiffrée toutes les six heures. Lancer maintenant ajoute une exécution. Vérifiez ensuite la date du dernier succès. L’historique des demandes indique le lancement et les cartes indiquent le résultat.','The VPS automatically creates an encrypted local backup every six hours. Run now adds a manual run. Check the last successful timestamp. The request log shows submissions and the cards show results.')}</p>
      <p>{tr('La copie locale partage le disque du serveur. Conservez aussi une copie hors site. Google Drive sera activé après autorisation du compte de l’école. Le test de restauration vérifie une copie isolée. Le patrimoine a aussi sa propre sauvegarde automatique.','The local copy shares the server disk. Keep a copy off-site too. Google Drive becomes available once authorized by the school. Recovery tests use an isolated copy. Assets also have a dedicated automatic backup.')}</p>
     </details></section>
-    <PortableBackup info={data.portable} disabled={!!blocked} fr={fr} refresh={()=>setTick(n=>n+1)}/>
+    {exportBlocked&&!exporting&&data.portable?.state!=='ready'&&<p className="vc-warning">{tr('Pour créer une copie, prévoyez 10 Gio libres et une sauvegarde locale de moins de 8 h.','Creating a copy requires 10 GiB free and a local backup less than 8 hours old.')}</p>}
+    <PortableBackup info={data.portable} disabled={!!blocked||exportBlocked} fr={fr} refresh={submitted=>{if(submitted)setCooling(true);setTick(n=>n+1)}}/>
     <div className="vc-jobs">{data.jobs.map(j=><section key={j.id}>
      <h3>{jobs[j.id]}</h3>
      <b data-ok={j.enabled&&j.result==='success'&&!!j.completed}>{!j.enabled?tr('Planification inactive','Schedule inactive'):j.state==='activating'?tr('En cours','Running'):j.id==='mirror'&&!data.drive?tr('Non configuré','Not configured'):j.result!=='success'?tr('Dernière tentative en échec','Last attempt failed'):j.completed?tr('Dernière exécution réussie','Last run successful'):tr('À vérifier','Check required')}</b>
      <p>{tr('Dernier succès','Last success')} · {time(j.completed)}<br/>{tr('Prochain passage','Next run')} · {time(j.next)}</p>
-     <button type="button" disabled={blocked||j.id==='mirror'&&!data.drive} onClick={()=>next(j.id)}>{tr('Lancer maintenant','Run now')}</button>
+     <button type="button" disabled={disallowed(j.id)} onClick={()=>next(j.id)}>{tr('Lancer maintenant','Run now')}</button>
     </section>)}</div>
     <section><details><summary>{tr('Points de restauration locaux','Local recovery points')} · {data.points.length}</summary>
      <p>{tr('La restauration réelle est une opération distincte pour protéger les données en service.','Live recovery is a separate procedure to protect current records.')}</p>
@@ -158,7 +188,8 @@ export default function ServerConsole(){
     <p>{tr('L’analyse ne supprime rien. Elle recherche les caches non partagés, inutilisés depuis au moins 14 jours. Les données, sauvegardes, volumes, images et versions de secours sont exclus.','Analysis deletes nothing. It checks for unshared build caches unused for 14 days or more. Data, backups, volumes, images and rollback versions are excluded.')}</p>
     <div className="vc-actions"><button type="button" disabled={blocked} onClick={()=>command('preview')}>{tr('Analyser sans supprimer','Analyze without deleting')}</button>
      {preview&&<strong>{preview.count} · {amount(preview.bytes)} {tr('récupérables au maximum','maximum recoverable')}</strong>}
-     {!!preview?.count&&<button type="button" className="vc-risk" disabled={blocked} onClick={()=>next('clean')}><Trash2 size={16}/>{tr('Examiner le nettoyage','Review cleanup')}</button>}</div>
+      {unsafeCleanup&&<p className="vc-warning">{tr('Nettoyage suspendu. Vérifiez les services et la sauvegarde de moins de 8 h.','Cleanup paused. Check service health and a backup less than 8 hours old.')}</p>}
+     {!!preview?.count&&<button type="button" className="vc-risk" disabled={disallowed('clean')} onClick={()=>next('clean')}><Trash2 size={16}/>{tr('Examiner le nettoyage','Review cleanup')}</button>}</div>
     {preview?.count===0&&<p>{tr('Aucun cache admissible. Rien à supprimer.','No eligible cache. Nothing to delete.')}</p>}
    </section>}
    <section><h3>{tr('Historique des demandes','Request history')}</h3>
@@ -167,7 +198,7 @@ export default function ServerConsole(){
    </section>
    {step&&<SchoolFormDialog open busy={busy} title={jobs[step]} onClose={()=>setStep(undefined)} footer={<>
     <button type="button" className="btn-secondary" disabled={busy} onClick={()=>setStep(undefined)}>{tr('Annuler','Cancel')}</button>
-    <button type="button" className="btn-primary" disabled={blocked||word.trim()!==required} onClick={()=>command(step)}>{tr('Confirmer','Confirm')}</button>
+    <button type="button" className="btn-primary" disabled={disallowed(step)||word.trim()!==required} onClick={()=>command(step)}>{tr('Confirmer','Confirm')}</button>
    </>}>
     <p className="mb-4 font-semibold">{help[step]} {step==='clean'&&preview&&<strong>{preview.count} · {amount(preview.bytes)}</strong>}</p>
     <label>{tr('Saisissez','Type')} <strong>{required}</strong>
