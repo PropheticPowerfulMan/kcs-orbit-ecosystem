@@ -1,9 +1,16 @@
 [Unit]
+OnFailure=kcs-continuity-rescue.service
 Description=KCS encrypted copy to school Google Drive
 After=docker.service network-online.target
 Wants=network-online.target
 
 [Service]
+Environment=RCLONE_DRIVE_CHUNK_SIZE=32Mi
+Environment=RCLONE_DRIVE_UPLOAD_CUTOFF=32Mi
+Environment=RCLONE_DRIVE_PACER_BURST=1
+Environment=RCLONE_TPSLIMIT=1
+Environment=RCLONE_TPSLIMIT_BURST=1
+Environment=RCLONE_LOW_LEVEL_RETRIES=40
 Type=oneshot
 UMask=0077
 User=root

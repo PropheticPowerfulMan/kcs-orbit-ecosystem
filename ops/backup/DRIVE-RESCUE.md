@@ -16,4 +16,4 @@ Download the named archive to a separate trusted machine. Compare its SHA-256 ag
 
 ## Installation
 
-Install the rescue service and the mirror drop-in from the systemd directory. The rescue unit has no independent timer. Reload systemd and verify the mirror's OnFailure property. The trigger does not restart any application.
+Install the rescue service and the updated mirror unit from the systemd directory. The rescue unit has no independent timer. Reload systemd and verify the mirror's OnFailure property. The trigger does not restart any application.
