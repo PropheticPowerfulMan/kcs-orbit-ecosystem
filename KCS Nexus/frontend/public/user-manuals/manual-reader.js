@@ -1,7 +1,7 @@
 let active=null;
 const runtimeCache=new Map(),catalogueCache=new Map();
 function library(base){const key=new URL(base,location.href).href;if(!runtimeCache.has(key)){const p=import(new URL('pdf.js?v=5.6.205',key).href).then(lib=>{lib.GlobalWorkerOptions.workerSrc=new URL('pdf.worker.js?v=5.6.205',key).href;return lib}).catch(error=>{runtimeCache.delete(key);throw error});runtimeCache.set(key,p)}return runtimeCache.get(key)}
-function catalogue(base){const key=new URL('catalogue.json?v=20261211.2',base).href;if(!catalogueCache.has(key)){const p=fetch(key,{cache:'force-cache',signal:AbortSignal.timeout(20000)}).then(response=>{if(!response.ok)throw Error('Catalogue unavailable');return response.json()}).catch(error=>{catalogueCache.delete(key);throw error});catalogueCache.set(key,p)}return catalogueCache.get(key)}
+function catalogue(base){const edition=new URL(import.meta.url).searchParams.get('v')==='20261218.1'?'20261218.1':'20261211.2';const key=new URL('catalogue.json?v='+edition,base).href;if(!catalogueCache.has(key)){const p=fetch(key,{cache:'force-cache',signal:AbortSignal.timeout(20000)}).then(response=>{if(!response.ok)throw Error('Catalogue unavailable');return response.json()}).catch(error=>{catalogueCache.delete(key);throw error});catalogueCache.set(key,p)}return catalogueCache.get(key)}
 export function preloadManual({base}){void catalogue(base).catch(()=>{});void library(base).catch(()=>{})}
 
 export function openManual({app,role,language='en',base}){

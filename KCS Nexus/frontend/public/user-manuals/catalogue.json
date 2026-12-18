@@ -196,24 +196,24 @@
     "role": "admin",
     "language": "en",
     "roleLabel": "SuperAdministrator",
-    "edition": "2026.12 / 10-12-2026",
-    "file": "documents/nexus-admin-en-3a63cdd35f51.pdf",
+    "edition": "2026.12 / 18-12-2026",
+    "file": "documents/nexus-admin-en-41bfb60859a1.pdf",
     "downloadName": "KCS-Nexus-AI-admin-Manual-EN.pdf",
-    "sha256": "3a63cdd35f51ceabb1fce9c4c1429ecde268da3864843499368789a252783bfa",
-    "pages": 94,
-    "cover": "covers/3a63cdd35f51ceab.webp"
+    "sha256": "41bfb60859a174252e868ba02f147233a65049d8ce56c92883661d022101a617",
+    "pages": 106,
+    "cover": "covers/f1c82d9c4b7ad143.webp"
   },
   {
     "app": "nexus",
     "role": "admin",
     "language": "fr",
     "roleLabel": "Superadministrateur",
-    "edition": "2026.12 / 10-12-2026",
-    "file": "documents/nexus-admin-fr-ee10cb8ca322.pdf",
+    "edition": "2026.12 / 18-12-2026",
+    "file": "documents/nexus-admin-fr-61d809e6b991.pdf",
     "downloadName": "KCS-Nexus-AI-admin-Manual-FR.pdf",
-    "sha256": "ee10cb8ca3224d020abe4974fbf331735a51435ca578e484e5fd63c51ab827d4",
-    "pages": 94,
-    "cover": "covers/ee10cb8ca3224d02.webp"
+    "sha256": "61d809e6b991d52ab5da4532ce91fb9f81ff5eb6cc94b606282cbf86516193d7",
+    "pages": 106,
+    "cover": "covers/32c4c08736438763.webp"
   },
   {
     "app": "ecosystem",
