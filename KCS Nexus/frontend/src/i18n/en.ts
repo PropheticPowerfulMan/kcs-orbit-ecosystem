@@ -1,3 +1,4 @@
+import { schoolMission } from '../utils/schoolMission'
 import { schoolVision } from '../utils/schoolVision'
 const en = {
   // Navigation
@@ -39,7 +40,7 @@ const en = {
     subtitle: 'A Legacy of Excellence Since 1967',
     mission: {
       title: 'Our Mission',
-      text: 'To provide an exceptional American education rooted in Christian values, empowering students in Kinshasa and across the Congo to become servant leaders who transform their communities and the world.',
+      text: schoolMission.en.join('\n'),
     },
     vision: {
       title: 'Our Vision',

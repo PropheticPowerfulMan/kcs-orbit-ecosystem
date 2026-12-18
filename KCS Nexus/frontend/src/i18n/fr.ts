@@ -1,3 +1,4 @@
+import { schoolMission } from '../utils/schoolMission'
 import { schoolVision } from '../utils/schoolVision'
 const fr = {
   nav: {
@@ -37,7 +38,7 @@ const fr = {
     subtitle: "Un héritage d'excellence depuis 1967",
     mission: {
       title: 'Notre mission',
-      text: "Offrir une éducation américaine exceptionnelle, ancrée dans les valeurs chrétiennes, afin de permettre aux élèves de Kinshasa et du Congo de devenir des leaders serviteurs qui transforment leurs communautés et le monde.",
+      text: schoolMission.fr.join('\n'),
     },
     vision: {
       title: 'Notre vision',

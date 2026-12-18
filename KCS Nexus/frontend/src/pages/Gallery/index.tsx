@@ -1,3 +1,4 @@
+import ViewerPhoto from '@/components/shared/ViewerPhoto'
 import './publicGallery.css'
 import {createPortal} from 'react-dom'
 import {useUIStore} from '@/store/uiStore'
@@ -40,6 +41,7 @@ type GalleryItem = {
   category: Exclude<Category, 'All'>
   type: 'image' | 'video'
   image: string
+  fullImage?: string
   subtitle: string
   videoUrl?:string
   album?: {id:string;title:string;description:string;position:number;count:number}|null
@@ -180,6 +182,7 @@ const GalleryPage = () => {
           subtitle: item.description || 'A moment from life at Kinshasa Christian School.',
           category: (item.tags || []).map((tag: string) => categories.find((category) => category.toLowerCase() === String(tag).toLowerCase())).find(Boolean) || 'Campus Life',
           type: String(item.type).toUpperCase() === 'VIDEO' ? 'video' : 'image',
+          fullImage: String(item.type).toUpperCase() === 'VIDEO' ? undefined : item.url,
           image: item.thumbnailUrl || (String(item.type).toUpperCase()==='VIDEO'?kcsPublicImages.campusGlory:item.url),
           videoUrl:String(item.type).toUpperCase()==='VIDEO'?item.url:undefined,
           featured: (item.tags || []).some((tag: string) => String(tag).toLowerCase() === 'featured'),
@@ -429,7 +432,7 @@ const GalleryPage = () => {
                 <div className="gallery-viewer-photo relative min-h-[220px] bg-black" onTouchStart={event=>{touchStart.current=event.changedTouches[0]?.clientX??null}} onTouchEnd={event=>{const start=touchStart.current;touchStart.current=null;const x=event.changedTouches[0]?.clientX;if(start===null||x===undefined||selectedItem.type!=='image')return;const delta=x-start;if(Math.abs(delta)>50)navigatePhoto(delta<0?1:-1)}}>
                   {selectedItem.type === 'video'
                     ? <SchoolVideoPlayer url={selectedItem.videoUrl||selectedItem.image} title={selectedItem.title} poster={selectedItem.image}/>
-                    : <img src={selectedItem.image} alt={selectedItem.title} className="gallery-viewer-full-photo" />}
+                    : <ViewerPhoto key={selectedItem.fullImage || selectedItem.image} src={selectedItem.fullImage || selectedItem.image} alt={selectedItem.title} className="gallery-viewer-full-photo" />}
                   {selectedItem.type==='image'&&<nav className="gallery-viewer-navigation" aria-label={tr('Parcourir les photos','Browse photographs')}><button type="button" disabled={viewerPhotos.length<2} aria-label={tr('Photo précédente','Previous photograph')} onClick={()=>navigatePhoto(-1)}><ChevronLeft size={21}/></button><span>{viewerIndex+1}/{viewerPhotos.length}{selectedItem.album&&<small>{selectedItem.album.title}</small>}</span><button type="button" disabled={viewerPhotos.length<2} aria-label={tr('Photo suivante','Next photograph')} onClick={()=>navigatePhoto(1)}><ChevronRight size={21}/></button></nav>}
                 </div>
                 <div className="flex flex-col justify-between p-8 text-white">

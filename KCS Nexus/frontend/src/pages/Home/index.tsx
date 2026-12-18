@@ -1,3 +1,5 @@
+import MissionList from '@/components/shared/MissionList'
+import { missionSummary, schoolMission } from '@/utils/schoolMission'
 import { schoolVision } from '@/utils/schoolVision'
 import { useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
@@ -105,10 +107,10 @@ const testimonials = [
     initials: 'JM',
   },
   {
-    quote: "Our mission is to prepare children for a competitive world while helping them show compassion and mercy.",
+    quote: schoolMission.en[0],
     name: 'Our Mission',
-    role: 'Raising the next generation of leaders',
-    initials: 'AD',
+    role: 'Kinshasa Christian School',
+    initials: 'KCS',
   },
 ]
 
@@ -140,6 +142,7 @@ const latestNews = [
 // ─── HOME PAGE ────────────────────────────────────────────────────────────────
 const HomePage = () => {
   const { t, i18n } = useTranslation()
+  const language = i18n.resolvedLanguage?.startsWith('fr') ? 'fr' : 'en'
 
   return (
     <div className="overflow-x-hidden">
@@ -373,16 +376,21 @@ const HomePage = () => {
                   grow academically, socially, and spiritually. The school empowers young minds
                   through faith-based education, critical thinking, creativity, and Christian values.
                 </p>
-                <div className="grid grid-cols-2 gap-4 mb-8">
-                  {[
-                    { label: 'Mission', text: 'Raise the next generation of leaders with compassion and mercy' },
-                    { label: 'Vision', text: schoolVision[i18n.resolvedLanguage?.startsWith('fr') ? 'fr' : 'en'] },
-                  ].map(({ label, text }) => (
-                    <div key={label} className="github-glass dark:github-glass-dark p-4 rounded-2xl">
-                      <p className="text-xs font-bold text-kcs-gold-600 dark:text-kcs-gold-400 uppercase tracking-wider mb-1">{label}</p>
-                      <p data-site-text={label === 'Vision' ? 'school.vision' : undefined} className="whitespace-pre-line break-words text-sm text-gray-600 dark:text-gray-300">{text}</p>
-                    </div>
-                  ))}
+                <div className="mb-8 grid gap-4">
+                  <div className="github-glass dark:github-glass-dark rounded-2xl p-5">
+                    <h3 className="mb-2 text-sm font-bold uppercase tracking-wider text-kcs-blue-800 dark:text-kcs-gold-400">{language === 'fr' ? 'Notre mission' : 'Our Mission'}</h3>
+                    <p data-site-text="home.mission.summary" className="whitespace-pre-line break-words text-sm leading-6 text-slate-700 dark:text-slate-100">{missionSummary[language]}</p>
+                    <details className="mt-3" data-home-mission="">
+                      <summary className="cursor-pointer rounded-lg py-2 text-sm font-bold text-kcs-blue-800 underline-offset-4 hover:underline dark:text-kcs-gold-300">
+                        {language === 'fr' ? 'Nos sept engagements' : 'Our seven commitments'}
+                      </summary>
+                      <MissionList language={language} page="home"/>
+                    </details>
+                  </div>
+                  <div className="github-glass dark:github-glass-dark rounded-2xl p-5">
+                    <h3 className="mb-2 text-sm font-bold uppercase tracking-wider text-kcs-blue-800 dark:text-kcs-gold-400">Vision</h3>
+                    <p data-site-text="school.vision" className="whitespace-pre-line break-words text-sm leading-6 text-slate-700 dark:text-slate-100">{schoolVision[language]}</p>
+                  </div>
                 </div>
                 <Link to="/about" className="btn-primary inline-flex items-center gap-2">
                   Learn More About KCS <ArrowRight size={18} />
@@ -592,7 +600,7 @@ const HomePage = () => {
                     ))}
                   </div>
                   <p className="text-gray-600 dark:text-gray-300 text-sm leading-relaxed mb-5 italic">
-                    "{item.quote}"
+                    {item.name === 'Our Mission' ? schoolMission[language][0] : item.quote}
                   </p>
                   <div className="flex items-center gap-3">
                     <div className="w-10 h-10 rounded-xl kcs-gradient flex items-center justify-center text-white font-bold text-sm">
