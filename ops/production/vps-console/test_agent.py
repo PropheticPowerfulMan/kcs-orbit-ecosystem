@@ -6,6 +6,14 @@ from unittest.mock import patch
 import agent
 
 
+class Monitoring(unittest.TestCase):
+    @patch.object(agent,'run')
+    def test_service_observations_do_not_invent_probes(self, mock_run):
+        mock_run.side_effect=['web|running|healthy\nproxy|running|none','db|running|unhealthy']
+        observed={row['name']:row['health'] for row in agent.services()}
+        self.assertEqual(observed,{'web':'healthy','proxy':'','db':'unhealthy'})
+
+
 class Safety(unittest.TestCase):
     def setUp(self):
         folder=tempfile.TemporaryDirectory()

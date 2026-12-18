@@ -109,7 +109,7 @@ def services():
                      '--format','{{.Names}}|{{.State}}|{{.HealthStatus}}')
         for line in result.splitlines():
             name,state,health = line.split('|')
-            rows.append(dict(name=name.removeprefix(project+'-').removesuffix('-1'), state=state, health=health))
+            rows.append(dict(name=name.removeprefix(project+'-').removesuffix('-1'), state=state, health='' if health=='none' else health))
     check(rows)
     return sorted(rows,key=lambda r:r['name'])
 
