@@ -120,7 +120,7 @@ services:
       NEXUS_UPLOADS_DIR: /app/uploads
       SAVANEX_API_URL: http://savanex-api:8000
       REPORT_PDF_RENDERER_SOCKET: /run/kcs-report/renderer.sock
-    volumes: [nexus_uploads:/app/uploads, nexus_report_socket:/run/kcs-report:ro, jury_private_files:/jury-private]
+    volumes: [nexus_uploads:/app/uploads, nexus_report_socket:/run/kcs-report:ro, jury_private_files:/jury-private, /var/lib/kcs-vps-console/bridge:/run/kcs-console:ro]
     depends_on: { nexus_db: { condition: service_healthy }, orbit_api: { condition: service_started }, nexus_report_renderer: { condition: service_healthy } }
     healthcheck: { test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5000/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"], interval: 15s, timeout: 5s, retries: 10, start_period: 30s }
 

@@ -72,12 +72,19 @@ const scheduleEntrySchema = z.object({
   teacherName: z.string().trim().max(180).nullable().optional(),
   room: z.string().trim().max(80).nullable().optional(),
 })
-const semesterScheduleSchema = z.object({
-  academicYear: z.string().regex(/^\d{4}-\d{4}$/),
+const timetableSheet = z.object({
   semester: z.coerce.number().int().min(1).max(2),
   revision:z.string().length(64).optional(),
   entries: z.array(scheduleEntrySchema).max(1500),
 })
+const schoolYear = z.string().regex(/^\d{4}-\d{4}$/)
+const semesterScheduleSchema = z.union([
+  timetableSheet.extend({academicYear:schoolYear}).strict(),
+  z.object({
+    academicYear:schoolYear,
+    semesters:z.tuple([timetableSheet, timetableSheet]).refine(([first,second])=>first.semester!==second.semester),
+  }).strict(),
+])
 academicCalendarRouter.get('/', asyncHandler(async (_req, res) => {
   const query = `?organizationId=${encodeURIComponent(calendarOrganizationId!)}`
   const response = await fetch(orbitUrl('/calendar' + query), { headers: headers() })
@@ -210,33 +217,41 @@ academicCalendarRouter.get('/schedule', requireCalendarManager, asyncHandler(asy
 }))
 
 academicCalendarRouter.put('/schedule', requireCalendarManager, asyncHandler(async (req: AuthenticatedRequest, res) => {
-  const {academicYear,semester,entries,revision}=semesterScheduleSchema.parse(req.body)
-  validateSemester(academicYear,semester,entries)
+  const input=semesterScheduleSchema.parse(req.body)
+  const {academicYear}=input
+  const sheets='semesters' in input?input.semesters:[input]
+  for(const sheet of sheets)validateSemester(academicYear,sheet.semester,sheet.entries)
   const actorId=await databaseActorId(req.user!.sub)
   const saved=await prisma.$transaction(async tx=>{
-    await tx.$queryRawUnsafe('SELECT 1 FROM pg_advisory_xact_lock(hashtext($1))','semester:'+academicYear+':'+semester)
-    const where={academicYear,semester,active:true}
-    const previous=await tx.academicScheduleEntry.findMany({where})
-    if(revision!==scheduleRevision(previous))throw new ApiError(409,'Horaire modifié. Rechargez avant de publier. / Timetable changed. Reload before publishing.')
-    const matches=new Map(previous.map(row=>[semesterKey(academicYear,semester,{...row,sharedId:sessionId(row)}),row]))
-    const kept=new Set<string>()
-    for(const {sharedId,...entry} of entries){
-      const sourceKey=semesterKey(academicYear,semester,{...entry,sharedId})
-      const prev=matches.get(sourceKey)
-      const data={...entry,academicYear,semester,classGroup:entry.classGroup||null,teacherName:entry.teacherName||null,room:entry.room||null,active:true}
-      if(prev&&Object.entries(data).every(([k,v])=>prev[k as keyof typeof prev]===v)){
-        kept.add(prev.id)
-        continue
-      }
-      const sourceDocument=sharedId?sharedDocument(sharedId):'Principal semester timetable · '+academicYear+' · S'+semester
-      const row=await tx.academicScheduleEntry.upsert({where:{sourceKey},create:{...data,sourceKey,sourceDocument},update:{...data,sourceDocument}})
-      kept.add(row.id)
+    // Lock in the same order for transfers in either direction. A stale revision rolls back both writes.
+    for(const semester of sheets.map(sheet=>sheet.semester).sort()){
+      await tx.$queryRawUnsafe('SELECT 1 FROM pg_advisory_xact_lock(hashtext($1))','semester:'+academicYear+':'+semester)
     }
-    if(kept.size!==entries.length)throw new ApiError(409,'Créneaux en conflit / Conflicting schedule slots')
-    const retired=previous.filter(row=>!kept.has(row.id)).map(row=>row.id)
-    if(retired.length)await tx.academicScheduleEntry.updateMany({where:{id:{in:retired}},data:{active:false}})
-    await tx.auditLog.create({data:{actorId,action:'SEMESTER_TIMETABLE_PUBLISHED',targetType:'AcademicSchedule',targetId:academicYear+'-S'+semester,metadata:{entries:entries.length,previousRevision:revision,sharedSessions:new Set(entries.map(row=>row.sharedId).filter(Boolean)).size}}})
-    return tx.academicScheduleEntry.findMany({where,orderBy:[{grade:'asc'},{day:'asc'},{startTime:'asc'}]})
+    const saveSheet=async({semester,entries,revision}:z.infer<typeof timetableSheet>)=>{
+      const where={academicYear,semester,active:true}
+      const previous=await tx.academicScheduleEntry.findMany({where})
+      if(revision!==scheduleRevision(previous))throw new ApiError(409,'Horaire modifié. Rechargez avant de publier. / Timetable changed. Reload before publishing.')
+      const matches=new Map(previous.map(row=>[semesterKey(academicYear,semester,{...row,sharedId:sessionId(row)}),row]))
+      const kept=new Set<string>()
+      for(const {sharedId,...entry} of entries){
+        const sourceKey=semesterKey(academicYear,semester,{...entry,sharedId})
+        const prev=matches.get(sourceKey)
+        const data={...entry,academicYear,semester,classGroup:entry.classGroup||null,teacherName:entry.teacherName||null,room:entry.room||null,active:true}
+        if(prev&&Object.entries(data).every(([k,v])=>prev[k as keyof typeof prev]===v)){
+          kept.add(prev.id)
+          continue
+        }
+        const sourceDocument=sharedId?sharedDocument(sharedId):'Principal semester timetable · '+academicYear+' · S'+semester
+        const row=await tx.academicScheduleEntry.upsert({where:{sourceKey},create:{...data,sourceKey,sourceDocument},update:{...data,sourceDocument}})
+        kept.add(row.id)
+      }
+      if(kept.size!==entries.length)throw new ApiError(409,'Créneaux en conflit / Conflicting schedule slots')
+      const retired=previous.filter(row=>!kept.has(row.id)).map(row=>row.id)
+      if(retired.length)await tx.academicScheduleEntry.updateMany({where:{id:{in:retired}},data:{active:false}})
+      await tx.auditLog.create({data:{actorId,action:'SEMESTER_TIMETABLE_PUBLISHED',targetType:'AcademicSchedule',targetId:academicYear+'-S'+semester,metadata:{entries:entries.length,previousRevision:revision,sharedSessions:new Set(entries.map(row=>row.sharedId).filter(Boolean)).size}}})
+    }
+    for(const sheet of sheets)await saveSheet(sheet)
+    return tx.academicScheduleEntry.findMany({where:{academicYear,semester:sheets[0].semester,active:true},orderBy:[{grade:'asc'},{day:'asc'},{startTime:'asc'}]})
   },{maxWait:10000,timeout:45000})
   res.json({...timetableRows(saved),message:'Semester timetable published to teacher and student dashboards.'})
 }))

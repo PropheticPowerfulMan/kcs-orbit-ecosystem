@@ -46,6 +46,7 @@ import { messagesRouter } from './messages.routes.js'
 import { suggestionsRouter } from './suggestions.routes.js'
 import { incidentReportsRouter } from './incident-reports.routes.js'
 import { dataMigrationRouter } from './data-migration.routes.js'
+import { serverConsoleRouter } from './serverConsole.routes.js'
 import { academicCalendarRouter } from './academic-calendar.routes.js'
 import { employeesRouter } from './employees.routes.js'
 import { diagnosticRouter } from './diagnostic.routes.js'
@@ -105,6 +106,7 @@ router.use('/incident-reports', incidentReportsRouter)
 router.use('/data-migration', dataMigrationRouter)
 
 router.use('/school-history',schoolHistoryRouter)
+router.use('/server-console', serverConsoleRouter)
 router.use('/academic-calendar', academicCalendarRouter)
 router.use('/school-awards',schoolAwardsRouter)
 router.use('/academic-records', academicRecordsRouter)

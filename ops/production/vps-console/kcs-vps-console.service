@@ -1,0 +1,36 @@
+[Unit]
+Description=KCS readouts and restricted maintenance requests
+After=docker.service
+Wants=docker.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 -IB /opt/kcs-orbit/app/ops/production/vps-console/agent.py
+Restart=on-failure
+RestartSec=10
+StateDirectory=kcs-vps-console
+StateDirectoryMode=0700
+UMask=0077
+Environment=LC_ALL=C DOCKER_CONFIG=/var/lib/kcs-vps-console/docker HOME=/var/lib/kcs-vps-console GOMAXPROCS=2
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectControlGroups=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_UNIX
+IPAddressDeny=any
+LockPersonality=yes
+MemoryMax=880M
+ReadWritePaths=/opt/kcs-orbit/backups/restic-v1/locks
+Environment=GOMEMLIMIT=450MiB
+CPUQuota=50%
+TasksMax=48
+Nice=10
+
+[Install]
+WantedBy=multi-user.target

@@ -128,6 +128,28 @@ test('Archive retries, shared school vision and semester publishing on isolated 
   assert.equal((await academicScheduleForGrade('Grade 9','A')).length,8)
   assert.equal((await academicScheduleForGrade('Grade 9','B')).length,0)
   assert.equal((await academicScheduleForGrade('Grade 12')).length,7)
+  // A cross-semester edit must never leave the class in neither or both timetables.
+  const schedule='/calendar/schedule'
+  const readSemester=semester=>call(schedule+'?academicYear='+calendar.name+'&semester='+semester)
+  const first=await readSemester(1),second=await readSemester(2)
+  const moved={...ordinary,day:'Tuesday',subject:'Transferred math',period:6,startTime:'13:00',endTime:'13:45'}
+  const source={semester:1,revision:first.revision,entries:first.data.filter(row=>row.subject!=='Math')}
+  const destination={semester:2,revision:second.revision,entries:[...second.data,moved]}
+  const paired={academicYear:calendar.name,semesters:[destination,source]}
+  await call(schedule,{...paired,semesters:[destination,destination]},400)
+  await call(schedule,{...paired,semesters:[destination,{...source,semester:3}]},400)
+  await call(schedule,{...paired,semesters:[destination,{...source,revision:'0'.repeat(64)}]},409)
+  assert.equal((await readSemester(1)).revision,first.revision)
+  assert.equal((await readSemester(2)).revision,second.revision)
+  const transferred=await call(schedule,paired)
+  assert.equal(transferred.data.length,16)
+  assert.equal(transferred.data.filter(r=>r.subject===moved.subject&&r.semester===2).length,1)
+  assert.equal((await readSemester(1)).data.length,14)
+  await call(schedule,paired,409)
+  const withoutSharedSession=transferred.data.filter(row=>row.day!=='Thursday')
+  await call(schedule,{academicYear:calendar.name,semester:2,revision:transferred.revision,entries:withoutSharedSession})
+  assert.equal((await readSemester(2)).data.length,14)
+  assert.equal((await readSemester(1)).data.filter(row=>row.day==='Thursday').length,2)
   console.log('Both semesters, seven days, parallel classes, edits, student and teacher projections OK')
  }finally{global.fetch=original;server.close();await db.$disconnect()}
 })
