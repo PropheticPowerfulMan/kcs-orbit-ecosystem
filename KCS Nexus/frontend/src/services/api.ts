@@ -182,7 +182,6 @@ api.interceptors.response.use(
 
         useAuthStore.getState().login(user, token, refreshToken)
         originalRequest.headers.Authorization = `Bearer ${token}`
-        return await api(originalRequest)
       } catch (refreshError) {
         if(!useAuthStore.getState().refreshToken||isSessionRejection(refreshError as AxiosError)){
           useAuthStore.getState().logout()
@@ -190,6 +189,8 @@ api.interceptors.response.use(
         }else dispatchConnectionDegraded()
         return Promise.reject(refreshError)
       }
+      // Only a refused token refresh ends a session. A retried operation can fail independently.
+      return await api(originalRequest)
     }
     const delay=originalRequest&&originalRequest.headers?.['x-no-network-retry']!=='true'?readRetryDelay({
       method:originalRequest.method,attempt:originalRequest._networkRetryCount||0,
@@ -624,7 +625,7 @@ export const academicCalendarAPI = {
   list: () => api.get('/academic-calendar'),
   save: (data: object) => api.put('/academic-calendar', data, { headers: { 'x-silent-feedback': 'true', 'x-ui-language': useUIStore.getState().language } }),
   schedule: (academicYear: string, semester: number) => api.get('/academic-calendar/schedule', { params: { academicYear, semester } }),
-  publishSchedule: (data: object) => api.put('/academic-calendar/schedule', data),
+  publishSchedule: (data: object) => api.put('/academic-calendar/schedule', data, {timeout:90000}),
   previewPromotion: (data: object) => api.post('/academic-calendar/rollover/preview', data),
   runPromotion: (data: object) => api.post('/academic-calendar/rollover/run', data),
 }

@@ -1,3 +1,4 @@
+import {scheduleRevision, sessionId, sharedDocument, semesterKey, validateSemester} from '../utils/semesterSession.js'
 import {reopeningMetadata,resolvePeriodReopenings} from '../utils/periodReopenings.js';
 import {freezeAnnualPlacements} from '../services/annualPlacementSnapshot.service.js'
 import {invalidateOrbitSharedDirectory} from '../services/orbitSharedDirectory.js'
@@ -60,9 +61,10 @@ function headers(json = false) {
 }
 
 const scheduleEntrySchema = z.object({
+  sharedId:z.string().uuid().optional(),
   grade: z.string().trim().min(2).max(40),
   classGroup: z.string().trim().max(30).nullable().optional(),
-  day: z.enum(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday']),
+  day: z.enum(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']),
   period: z.coerce.number().int().min(1).max(20),
   startTime: z.string().regex(/^\d{2}:\d{2}$/),
   endTime: z.string().regex(/^\d{2}:\d{2}$/),
@@ -73,12 +75,9 @@ const scheduleEntrySchema = z.object({
 const semesterScheduleSchema = z.object({
   academicYear: z.string().regex(/^\d{4}-\d{4}$/),
   semester: z.coerce.number().int().min(1).max(2),
+  revision:z.string().length(64).optional(),
   entries: z.array(scheduleEntrySchema).max(1500),
 })
-const scheduleKey = (academicYear: string, semester: number, entry: z.infer<typeof scheduleEntrySchema>) =>
-  [academicYear, `S${semester}`, entry.grade, entry.classGroup || 'ALL', entry.day, `P${entry.period}`]
-    .join('-').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9-]+/g, '-').toUpperCase()
-
 academicCalendarRouter.get('/', asyncHandler(async (_req, res) => {
   const query = `?organizationId=${encodeURIComponent(calendarOrganizationId!)}`
   const response = await fetch(orbitUrl('/calendar' + query), { headers: headers() })
@@ -190,6 +189,11 @@ academicCalendarRouter.put('/', requireCalendarManager, asyncHandler(async (req:
   res.json(result)
 }))
 
+const timetableRows=(entries:Array<{id:string;updatedAt:Date;sourceDocument:string}>)=>({
+  data:entries.map(entry=>({...entry,sharedId:sessionId(entry)})),
+  revision:scheduleRevision(entries),
+})
+
 academicCalendarRouter.get('/schedule', requireCalendarManager, asyncHandler(async (req, res) => {
   const academicYear = String(req.query.academicYear || '')
   const semester = Number(req.query.semester || 0)
@@ -201,46 +205,40 @@ academicCalendarRouter.get('/schedule', requireCalendarManager, asyncHandler(asy
     },
     orderBy: [{ grade: 'asc' }, { day: 'asc' }, { period: 'asc' }],
   })
-  res.json({ data: entries })
+  res.setHeader('Cache-Control','private, no-store')
+  res.json(timetableRows(entries))
 }))
 
 academicCalendarRouter.put('/schedule', requireCalendarManager, asyncHandler(async (req: AuthenticatedRequest, res) => {
-  const payload = semesterScheduleSchema.parse(req.body)
-  const entries = await prisma.$transaction(async (tx) => {
-    await tx.academicScheduleEntry.updateMany({
-      where: { academicYear: payload.academicYear, semester: payload.semester, active: true },
-      data: { active: false },
-    })
-    const saved = []
-    for (const entry of payload.entries) {
-      if (entry.endTime <= entry.startTime) throw new ApiError(422, `Invalid time range for ${entry.subject}.`)
-      saved.push(await tx.academicScheduleEntry.upsert({
-        where: { sourceKey: scheduleKey(payload.academicYear, payload.semester, entry) },
-        create: {
-          ...entry,
-          classGroup: entry.classGroup || null,
-          teacherName: entry.teacherName || null,
-          room: entry.room || null,
-          academicYear: payload.academicYear,
-          semester: payload.semester,
-          sourceKey: scheduleKey(payload.academicYear, payload.semester, entry),
-          sourceDocument: `Principal semester timetable · ${payload.academicYear} · S${payload.semester}`,
-          active: true,
-        },
-        update: {
-          ...entry,
-          classGroup: entry.classGroup || null,
-          teacherName: entry.teacherName || null,
-          room: entry.room || null,
-          sourceDocument: `Principal semester timetable · ${payload.academicYear} · S${payload.semester}`,
-          active: true,
-        },
-      }))
+  const {academicYear,semester,entries,revision}=semesterScheduleSchema.parse(req.body)
+  validateSemester(academicYear,semester,entries)
+  const actorId=await databaseActorId(req.user!.sub)
+  const saved=await prisma.$transaction(async tx=>{
+    await tx.$queryRawUnsafe('SELECT 1 FROM pg_advisory_xact_lock(hashtext($1))','semester:'+academicYear+':'+semester)
+    const where={academicYear,semester,active:true}
+    const previous=await tx.academicScheduleEntry.findMany({where})
+    if(revision!==scheduleRevision(previous))throw new ApiError(409,'Horaire modifié. Rechargez avant de publier. / Timetable changed. Reload before publishing.')
+    const matches=new Map(previous.map(row=>[semesterKey(academicYear,semester,{...row,sharedId:sessionId(row)}),row]))
+    const kept=new Set<string>()
+    for(const {sharedId,...entry} of entries){
+      const sourceKey=semesterKey(academicYear,semester,{...entry,sharedId})
+      const prev=matches.get(sourceKey)
+      const data={...entry,academicYear,semester,classGroup:entry.classGroup||null,teacherName:entry.teacherName||null,room:entry.room||null,active:true}
+      if(prev&&Object.entries(data).every(([k,v])=>prev[k as keyof typeof prev]===v)){
+        kept.add(prev.id)
+        continue
+      }
+      const sourceDocument=sharedId?sharedDocument(sharedId):'Principal semester timetable · '+academicYear+' · S'+semester
+      const row=await tx.academicScheduleEntry.upsert({where:{sourceKey},create:{...data,sourceKey,sourceDocument},update:{...data,sourceDocument}})
+      kept.add(row.id)
     }
-    await tx.auditLog.create({ data: { actorId: req.user!.sub === 'configured-superadmin' ? null : req.user!.sub, action: 'SEMESTER_TIMETABLE_PUBLISHED', targetType: 'AcademicSchedule', targetId: `${payload.academicYear}-S${payload.semester}`, metadata: { entries: saved.length } } })
-    return saved
-  })
-  res.json({ data: entries, message: 'Semester timetable published to teacher and student dashboards.' })
+    if(kept.size!==entries.length)throw new ApiError(409,'Créneaux en conflit / Conflicting schedule slots')
+    const retired=previous.filter(row=>!kept.has(row.id)).map(row=>row.id)
+    if(retired.length)await tx.academicScheduleEntry.updateMany({where:{id:{in:retired}},data:{active:false}})
+    await tx.auditLog.create({data:{actorId,action:'SEMESTER_TIMETABLE_PUBLISHED',targetType:'AcademicSchedule',targetId:academicYear+'-S'+semester,metadata:{entries:entries.length,previousRevision:revision,sharedSessions:new Set(entries.map(row=>row.sharedId).filter(Boolean)).size}}})
+    return tx.academicScheduleEntry.findMany({where,orderBy:[{grade:'asc'},{day:'asc'},{startTime:'asc'}]})
+  },{maxWait:10000,timeout:45000})
+  res.json({...timetableRows(saved),message:'Semester timetable published to teacher and student dashboards.'})
 }))
 
 async function graduationAuthorization(input: Record<string, unknown>, requireClosed: boolean) {

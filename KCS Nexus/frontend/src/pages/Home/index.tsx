@@ -1,3 +1,4 @@
+import { schoolVision } from '@/utils/schoolVision'
 import { useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { motion, useInView, useAnimation } from 'framer-motion'
@@ -138,7 +139,7 @@ const latestNews = [
 
 // ─── HOME PAGE ────────────────────────────────────────────────────────────────
 const HomePage = () => {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
 
   return (
     <div className="overflow-x-hidden">
@@ -375,11 +376,11 @@ const HomePage = () => {
                 <div className="grid grid-cols-2 gap-4 mb-8">
                   {[
                     { label: 'Mission', text: 'Raise the next generation of leaders with compassion and mercy' },
-                    { label: 'Vision', text: 'Equip passionate, independent, life-long learners with a biblical worldview' },
+                    { label: 'Vision', text: schoolVision[i18n.resolvedLanguage?.startsWith('fr') ? 'fr' : 'en'] },
                   ].map(({ label, text }) => (
                     <div key={label} className="github-glass dark:github-glass-dark p-4 rounded-2xl">
                       <p className="text-xs font-bold text-kcs-gold-600 dark:text-kcs-gold-400 uppercase tracking-wider mb-1">{label}</p>
-                      <p className="text-sm text-gray-600 dark:text-gray-300">{text}</p>
+                      <p data-site-text={label === 'Vision' ? 'school.vision' : undefined} className="whitespace-pre-line break-words text-sm text-gray-600 dark:text-gray-300">{text}</p>
                     </div>
                   ))}
                 </div>

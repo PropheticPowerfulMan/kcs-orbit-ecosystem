@@ -37,5 +37,23 @@ siteContentRouter.get('/manage',authenticate,requireWebsiteManager(),asyncHandle
 }))
 siteContentRouter.put('/:page',authenticate,requireWebsiteManager(),asyncHandler(async(req:AuthenticatedRequest,res)=>{
  const page=pageSchema.parse(req.params.page),input=z.object({revision:z.number().int().min(0),language:languageSchema,action:z.enum(['draft','publish','restore']),fields:fieldsSchema}).strict().parse(req.body),actorId=await databaseActorId(req.user!.sub)
- const state=await prisma.$transaction(async tx=>{await tx.$queryRawUnsafe('SELECT 1 FROM pg_advisory_xact_lock(hashtext($1))',key(page));const previous=await tx.auditLog.findUnique({where:{id:key(page)},select:{metadata:true}}),old={...empty(),...(previous?.metadata as object||{})} as any;if(old.revision!==input.revision)throw new ApiError(409,'This page changed in another session. Reload before saving.');const draft={...old.draft,[input.language]:input.action==='restore'?publishedFields(old,input.language,old.lastPublishedLanguage||'en'):input.fields};const next={...old,revision:old.revision+1,draft,published:input.action==='publish'?{...old.published,[input.language]:input.fields}:old.published,publishedAt:input.action==='publish'?new Date().toISOString():old.publishedAt,...(input.action==='publish'?{visuals:visualFields(input.fields),lastPublishedLanguage:input.language}:{})};await tx.auditLog.upsert({where:{id:key(page)},create:{id:key(page),actorId,action:'PUBLIC_SITE_CONTENT',targetType:'SitePage',targetId:page,metadata:next},update:{actorId,metadata:next}});await tx.auditLog.create({data:{actorId,action:'PUBLIC_SITE_'+input.action.toUpperCase(),targetType:'SitePage',targetId:page,metadata:{language:input.language,previous:old,next}}});return next});return success(res,{page,...state},'Site content saved and audited')
+ const companion=page==='about'?'home':page==='home'?'about':null
+ const vision=input.fields['school.vision']
+ if(companion&&vision&&(vision.kind!=='text'||!vision.value.trim()))throw new ApiError(400,'Enter a vision statement.')
+ const state=await prisma.$transaction(async tx=>{
+  // Both pages share the same vision. Serialize changes in either direction.
+  await tx.$queryRawUnsafe('SELECT 1 FROM pg_advisory_xact_lock(hashtext($1))',companion?'school.vision':key(page))
+  const previous=await tx.auditLog.findUnique({where:{id:key(page)},select:{metadata:true}}),old={...empty(),...(previous?.metadata as object||{})} as any;if(old.revision!==input.revision)throw new ApiError(409,'This page changed in another session. Reload before saving.');const draft={...old.draft,[input.language]:input.action==='restore'?publishedFields(old,input.language,old.lastPublishedLanguage||'en'):input.fields};const next={...old,revision:old.revision+1,draft,published:input.action==='publish'?{...old.published,[input.language]:input.fields}:old.published,publishedAt:input.action==='publish'?new Date().toISOString():old.publishedAt,...(input.action==='publish'?{visuals:visualFields(input.fields),lastPublishedLanguage:input.language}:{})};
+  if(companion&&input.action==='publish'&&vision&&old.published?.[input.language]?.['school.vision']?.value!==vision.value){
+   const sibling=await tx.auditLog.findUnique({where:{id:key(companion)},select:{metadata:true}})
+   const before={...empty(),...(sibling?.metadata as object||{})} as any
+   const lang=input.language
+   const draftVision=before.draft?.[lang]?.['school.vision']
+   const preserveDraft=draftVision&&draftVision.value!==before.published?.[lang]?.['school.vision']?.value
+   const sync=(map:any)=>({...map,[lang]:{...map?.[lang],'school.vision':vision}})
+   const after={...before,revision:before.revision+1,published:sync(before.published),draft:preserveDraft?before.draft:sync(before.draft),publishedAt:next.publishedAt}
+   await tx.auditLog.upsert({where:{id:key(companion)},create:{id:key(companion),actorId,action:'PUBLIC_SITE_CONTENT',targetType:'SitePage',targetId:companion,metadata:after},update:{actorId,metadata:after}})
+   await tx.auditLog.create({data:{actorId,action:'PUBLIC_SITE_VISION_SYNC',targetType:'SitePage',targetId:companion,metadata:{language:lang,previous:before,next:after}}})
+  }
+  await tx.auditLog.upsert({where:{id:key(page)},create:{id:key(page),actorId,action:'PUBLIC_SITE_CONTENT',targetType:'SitePage',targetId:page,metadata:next},update:{actorId,metadata:next}});await tx.auditLog.create({data:{actorId,action:'PUBLIC_SITE_'+input.action.toUpperCase(),targetType:'SitePage',targetId:page,metadata:{language:input.language,previous:old,next}}});return next});return success(res,{page,...state},'Site content saved and audited')
 }))

@@ -1,3 +1,4 @@
+import { schoolVision } from '../utils/schoolVision'
 const fr = {
   nav: {
     home: 'Accueil',
@@ -40,7 +41,7 @@ const fr = {
     },
     vision: {
       title: 'Notre vision',
-      text: "Être l'école internationale de référence en Afrique centrale, reconnue pour son excellence académique, sa profondeur spirituelle et le développement de leaders ouverts sur le monde.",
+      text: schoolVision.fr,
     },
     values: {
       title: 'Valeurs fondamentales',
