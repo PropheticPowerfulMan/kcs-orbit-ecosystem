@@ -690,8 +690,8 @@ export const syllabiAPI = {
   list: () => api.get('/syllabi'),
   teacherCourses: () => api.get('/syllabi/teacher-courses'),
   recipientDirectory: () => api.get('/syllabi/recipient-directory'),
-  publish: (courseId: string, data: FormData) => api.post('/syllabi/' + courseId, data, { headers: { 'Content-Type': 'multipart/form-data' } }),
-  download: (courseId: string, version?: string) => api.get('/syllabi/' + courseId + '/download', { params: version ? { version } : undefined, responseType: 'blob' }),
+  publish: (courseId: string, data: FormData) => api.post('/syllabi/' + courseId, data, { timeout: 300_000, headers: { 'Content-Type': 'multipart/form-data' } }),
+  download: (courseId: string, version?: string, attachment = 0) => api.get('/syllabi/' + courseId + '/download', { params: { version, attachment }, responseType: 'blob' }),
   remove: (courseId: string) => api.delete('/syllabi/' + courseId),
 }
 
