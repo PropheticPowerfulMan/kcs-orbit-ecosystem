@@ -61,20 +61,20 @@ async function test(browser,width,lang,theme,role,fault='') {
       } else if(fault==='archived') {
         await cards.first().waitFor()
         assert.equal(await cards.count(),1)
-        assert.match(await cards.first().innerText(),/Archived version/)
+        assert.match(await cards.first().innerText(),/Archived version/i)
         assert.doesNotMatch(await history.innerText(),/Examen|Test.pdf|Support.pdf/)
         const download=page.waitForEvent('download')
         await cards.first().getByRole('button',{name:/Download/}).click()
         assert.equal((await download).suggestedFilename(),old.fileName)
         assert.deepEqual(downloads,[[old.publishedAt,'0']])
       } else {
-        const retry=page.getByRole('button',{name:'Retry',exact:true})
+        const retry=page.locator('p[role=alert]').getByRole('button',{name:'Retry',exact:true})
         await retry.waitFor()
         if(role==='teacher') {
           await cards.last().waitFor()
           assert.equal(await cards.count(),2)
           assert.match(await history.innerText(),/Début.pdf/)
-          if(fault==='courses') assert.equal(await page.locator('fieldset').first().isDisabled(),true)
+          if(fault==='courses') assert.equal(await page.locator('fieldset select').first().isDisabled(),true)
         } else assert.equal(await cards.count(),0)
         assert.doesNotMatch(await history.innerText(),/No document has been published yet/)
         issue=''
