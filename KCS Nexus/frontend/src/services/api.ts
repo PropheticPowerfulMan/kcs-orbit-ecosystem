@@ -687,7 +687,8 @@ export const academicRecordsAPI = {
 
 
 export const syllabiAPI = {
-  list: () => api.get('/syllabi'),
+  // Address the collection directly. Older clients may have cached a redirect for /syllabi.
+  list: () => api.get('/syllabi/', { headers: { 'Cache-Control': 'no-cache' } }),
   teacherCourses: () => api.get('/syllabi/teacher-courses'),
   recipientDirectory: () => api.get('/syllabi/recipient-directory'),
   publish: (courseId: string, data: FormData) => api.post('/syllabi/' + courseId, data, { timeout: 300_000, headers: { 'Content-Type': 'multipart/form-data' } }),

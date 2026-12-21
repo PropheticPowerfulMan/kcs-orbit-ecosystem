@@ -8,7 +8,8 @@ const old = {title:'Leçon de révision',fileName:'Début.pdf',fileSize:32,acade
 const item = {id:course.id,course,title:'Examen',fileName:'Test.pdf',fileSize:350,academicYear:'2026-2027',publishedAt:'2026-10-21T10:00:00Z',
   attachments:[{fileName:'Électricité.docx',fileSize:530},{fileName:'Support.pdf',fileSize:33}],
   targetUserIds:['alice'],audienceMode:'SELECTED',history:[old]}
-async function test(browser,width,lang,theme,role) {
+async function test(browser,width,lang,theme,role,fault='') {
+  let issue=fault, collection=0, legacy=0, roster=0
   const user={id:role==='teacher'?'qa-teacher':'alice',role,firstName:'Example',lastName:'QA',permissions:[],accessRoles:[role]}
   const context=await browser.newContext({viewport:{width,height:900},serviceWorkers:'block',acceptDownloads:true})
   const page=await context.newPage()
@@ -26,8 +27,21 @@ async function test(browser,width,lang,theme,role) {
     let data=[]
     if(path==='/api/auth/me') data=user
     else if(path.includes('/calendar')) data={calendars:[],closedPeriods:[]}
-    else if(path==='/api/syllabi') data=[role==='teacher'?item:{...item,audienceMode:undefined,targetUserIds:undefined}]
-    else if(path==='/api/syllabi/teacher-courses') data=[{...course,syllabus:item,enrollments:[{student}]}]
+    else if(path==='/api/syllabi') {
+      legacy++
+      return r.abort('failed')
+    }
+    else if(path==='/api/syllabi/') {
+      collection++
+      if(issue==='history') return r.fulfill({contentType:'text/html',body:'Unavailable'})
+      if(issue==='archived') data=[{...old,id:course.id,course,documentVersion:old.publishedAt,history:[]}]
+      else if(issue!=='empty') data=[role==='teacher'?item:{...item,audienceMode:undefined,targetUserIds:undefined}]
+    }
+    else if(path==='/api/syllabi/teacher-courses') {
+      roster++
+      if(issue==='courses') return r.fulfill({status:400,json:{success:false}})
+      data=[{...course,syllabus:item,enrollments:[{student}]}]
+    }
     else if(path==='/api/syllabi/history-1/download'){
       downloads.push([u.searchParams.get('version'),u.searchParams.get('attachment')])
       return r.fulfill({contentType:'application/octet-stream',body:'sample'})
@@ -40,7 +54,44 @@ async function test(browser,width,lang,theme,role) {
   try {
     await page.goto(url+(role==='teacher'?'/portal/teacher/course-syllabi':'/course-syllabi'),{waitUntil:'domcontentloaded'})
     const history=page.locator('#document-history'),cards=history.locator('article')
+    if(fault) {
+      if(fault==='empty') {
+        await history.getByText('No document has been published yet.').waitFor()
+        assert.equal(await cards.count(),0)
+      } else if(fault==='archived') {
+        await cards.first().waitFor()
+        assert.equal(await cards.count(),1)
+        assert.match(await cards.first().innerText(),/Archived version/i)
+        assert.doesNotMatch(await history.innerText(),/Examen|Test.pdf|Support.pdf/)
+        const download=page.waitForEvent('download')
+        await cards.first().getByRole('button',{name:/Download/}).click()
+        assert.equal((await download).suggestedFilename(),old.fileName)
+        assert.deepEqual(downloads,[[old.publishedAt,'0']])
+      } else {
+        const retry=page.locator('p[role=alert]').getByRole('button',{name:'Retry',exact:true})
+        await retry.waitFor()
+        if(role==='teacher') {
+          await cards.last().waitFor()
+          assert.equal(await cards.count(),2)
+          assert.match(await history.innerText(),/Début.pdf/)
+          if(fault==='courses') assert.equal(await page.locator('fieldset select').first().isDisabled(),true)
+        } else assert.equal(await cards.count(),0)
+        assert.doesNotMatch(await history.innerText(),/No document has been published yet/)
+        issue=''
+        await retry.click()
+        await retry.waitFor({state:'hidden'})
+        await cards.first().waitFor()
+        assert.equal(await cards.count(),2)
+        assert.ok(collection >= 2)
+      }
+      assert.equal(legacy,0)
+      if(role==='student') assert.equal(roster,0)
+      assert.deepEqual(errors,[])
+      console.log('PASS',role,width,fault)
+      return
+    }
     await cards.first().waitFor()
+    assert.equal(legacy,0)
     assert.equal(await cards.count(),2)
     assert.equal(await cards.last().locator('li').count(),1)
     assert.equal(await cards.first().locator('li').count(),3)
@@ -119,5 +170,10 @@ async function test(browser,width,lang,theme,role) {
     await test(browser,1440,'en','dark','teacher')
     await test(browser,390,'fr','light','teacher')
     await test(browser,768,'fr','dark','student')
+    await test(browser,1280,'en','light','teacher','courses')
+    await test(browser,390,'en','dark','teacher','history')
+    await test(browser,768,'en','light','student','history')
+    await test(browser,1280,'en','dark','student','archived')
+    await test(browser,390,'en','light','student','empty')
   } finally {await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})
