@@ -1,7 +1,7 @@
 import {confirmPortalAction} from '@/utils/portalActionDialogs'
 import SyllabusAudiencePicker,{type SyllabusTargetMode,syllabusLearnerName} from '@/components/teacher/SyllabusAudiencePicker'
 import SyllabusDocumentPreview,{warmSyllabusReader} from '@/components/shared/SyllabusDocumentPreview'
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, BookOpen, CheckCircle2, Download, Eye, FileText, Loader2, Pencil, RefreshCw, Trash2, Upload, X } from 'lucide-react';
 import PublishedCalendarStrip from '@/components/shared/PublishedCalendarStrip';
 import { usePublishedAcademicCalendar } from '@/hooks/usePublishedAcademicCalendar';
@@ -41,14 +41,21 @@ const card = 'nexus-workspace-card rounded-2xl border border-slate-200 bg-white 
 const field = 'w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm dark:border-kcs-blue-700 dark:bg-kcs-blue-950 dark:text-white';
 
 export default function CourseSyllabi() {
+  const account = useAuthStore(s => s.user);
+  return account ? <DocumentsWorkspace key={account.id + ':' + account.role}/> : null;
+}
+
+function DocumentsWorkspace() {
   const user = useAuthStore((s) => s.user);
   const language = useUIStore((s) => s.language);
   const fr = language === 'fr';
   const teacher = user?.role === 'teacher';
   const { calendar: publishedCalendar } = usePublishedAcademicCalendar();
-  const [items, setItems] = useState<Item[]>([]),
+  const request = useRef(0);
+  const [published, setPublished] = useState<Item[] | null>(null),
     [courses, setCourses] = useState<Course[]>([]),
-    [loading, setLoading] = useState(true),
+    [listState, setListState] = useState<'pending' | 'ok' | 'failed'>('pending'),
+    [courseState, setCourseState] = useState<'pending' | 'ok' | 'failed'>(teacher ? 'pending' : 'ok'),
     [busy, setBusy] = useState(false),
     [error, setError] = useState('');
   const [courseId, setCourseId] = useState(''),
@@ -75,22 +82,54 @@ export default function CourseSyllabi() {
     [editFiles, setEditFiles] = useState<File[]>([]);
   const tr = (a: string, b: string) => (fr ? a : b);
   useEffect(() => { if (publishedCalendar?.name) setYear(current => current || publishedCalendar.name) }, [publishedCalendar?.name]);
+  const loading = listState === 'pending' || courseState === 'pending';
   const load = async () => {
-    setLoading(true);
+    const current = ++request.current;
     setError('');
-    try {
-      const [list, owned] = await Promise.all([syllabiAPI.list(), teacher ? syllabiAPI.teacherCourses() : Promise.resolve(null)]);
-      setItems(list.data.data || []);
-      if (owned) setCourses(owned.data.data || []);
-    } catch (e: any) {
-      setError(e.response?.data?.message || tr('Impossible de charger les documents.', 'Unable to load documents.'));
-    } finally {
-      setLoading(false);
-    }
+    setListState('pending');
+    if (teacher) setCourseState('pending');
+
+    // Render each successful response immediately, even when the other endpoint is slow.
+    const historyRequest = syllabiAPI.list().then(({data}) => {
+      if (current !== request.current) return;
+      if (!Array.isArray(data?.data)) throw new Error('Invalid document list');
+      setPublished(data.data);
+      setListState('ok');
+    }).catch((e) => {
+      if (current !== request.current) return;
+      if ([401, 403].includes(e?.response?.status)) setPublished(null);
+      setListState('failed');
+    });
+    const courseRequest = teacher && syllabiAPI.teacherCourses().then(({data}) => {
+      if (current !== request.current) return;
+      if (!Array.isArray(data?.data)) throw new Error('Invalid course list');
+      setCourses(data.data);
+      setCourseState('ok');
+    }).catch(() => {
+      if (current !== request.current) return;
+      setCourseState('failed');
+    });
+    await Promise.allSettled([historyRequest, courseRequest]);
   };
   useEffect(() => {
     void load();
+    return () => { request.current++; };
   }, []);
+
+  // Only the teacher's own authenticated course response contains this backup view.
+  // Students always see exactly the versions returned by the access-filtered list.
+  const items = useMemo(() => {
+    if (listState === 'ok' || !teacher || courseState !== 'ok') return published ?? [];
+    return courses.flatMap(({id, name, code, grade, syllabus}) => syllabus?.fileName
+      ? [{...syllabus, id, course: {name, code, grade}}]
+      : []);
+  }, [published, listState, courseState, teacher, courses]);
+  const retry = (
+    <button type="button" disabled={loading || busy} onClick={() => void load()}
+      className="ml-2 rounded-lg border border-current px-3 py-1 font-bold disabled:opacity-60">
+      {tr('Réessayer', 'Retry')}
+    </button>
+  );
   useEffect(() => {
     if (teacher)
       void syllabiAPI
@@ -116,7 +155,7 @@ export default function CourseSyllabi() {
     return indexHistory(items, contacts)
   }, [items, courses, ecosystemRecipients])
   const searchableItems = useMemo(() => searchHistory(history, filters), [history, filters])
-  const isOwner = (i: DisplayItem) => teacher && i.isCurrent && courses.some(c => c.id === i.id)
+  const isOwner = (i: DisplayItem) => teacher && courseState === 'ok' && listState === 'ok' && i.isCurrent && courses.some(c => c.id === i.id)
   const updateFilters = (next: typeof filters) => {setFilters(next);setShown(12)}
   const jumpToHistory = () => document.getElementById('document-history')?.scrollIntoView({block:'start'})
   useEffect(() => {
@@ -266,7 +305,7 @@ export default function CourseSyllabi() {
             <h1 className="mt-2 text-3xl font-bold text-kcs-blue-950 dark:text-white">{tr('Documents des cours', 'Course documents')}</h1>
             <p className="mt-2 max-w-3xl text-sm text-slate-600 dark:text-slate-300">{tr('Documents officiels publiés par chaque enseignant pour les élèves réellement inscrits à son cours.', 'Official documents published by each teacher for learners actually enrolled in the course.')}</p>
             {teacher && <button type="button" onClick={jumpToHistory} className="mt-3 inline-flex items-center gap-2 rounded-xl border border-current px-4 py-2 text-sm font-bold">
-              <BookOpen size={16}/>{tr('Historique des envois','Submission history')} · {history.length}
+              <BookOpen size={16}/>{tr('Historique des envois','Submission history')} · {history.length || listState === 'ok' ? history.length : '…'}
             </button>}
           </header>
           {error && <p className="mb-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-700">{error}</p>}
@@ -283,7 +322,12 @@ export default function CourseSyllabi() {
                 {tr('Publier des documents', 'Publish documents')}
               </h2>
               <p className="mt-2 text-sm text-slate-600 dark:text-slate-200">{tr('Les fichiers d’un envoi partagent le même titre, la même note et les mêmes destinataires. Chaque compte reçoit une seule notification.', 'All files in a submission share a title, note and audience. Each account receives one notification.')}</p>
-              <fieldset disabled={busy} className="mt-5 grid min-w-0 items-start gap-4 md:grid-cols-2">
+              {courseState === 'failed' && (
+                <p role="alert" className="mt-3 text-sm text-amber-900 dark:text-amber-200">
+                  {tr('Cours indisponibles. Réessayez avant de publier.', 'Courses unavailable. Retry before publishing.')} {retry}
+                </p>
+              )}
+              <fieldset disabled={busy || courseState !== 'ok'} className="mt-5 grid min-w-0 items-start gap-4 md:grid-cols-2">
                 <label className="grid gap-1 text-sm font-semibold text-kcs-blue-950 dark:text-white">
                   {tr('Cours concerné', 'Course')}
                   <select className={`${field} h-11 py-2`} value={courseId} onChange={(e) => setCourseId(e.target.value)}>
@@ -357,8 +401,17 @@ export default function CourseSyllabi() {
           )}
           <section className="mt-6 scroll-mt-40" id="document-history">
             <h2 className="mb-3 text-xl font-bold text-kcs-blue-950 dark:text-white">{tr('Historique des envois', 'Submission history')}</h2>
-            <SubmissionFilters items={items} filters={filters} onChange={updateFilters} teacher={teacher} fr={fr} matches={searchableItems.length} total={history.length}/>
-            {loading ? (
+            {listState === 'failed' && (
+              <p role="alert" className={card + ' mb-3 text-sm text-amber-900 dark:text-amber-200'}>
+                {teacher && courseState === 'ok' && items.length
+                  ? tr('Seuls les envois de vos cours sont affichés. Réessayez pour les autres documents.', 'Showing your own course submissions. Retry to load other documents.')
+                  : items.length
+                    ? tr('Actualisation impossible. La dernière liste chargée reste affichée.', 'Refresh failed. Showing the last loaded list.')
+                    : tr('Impossible de charger l’historique. Vérifiez votre connexion et réessayez.', 'History unavailable. Check your connection and retry.')} {retry}
+              </p>
+            )}
+            {(items.length > 0 || listState === 'ok') && <SubmissionFilters items={items} filters={filters} onChange={updateFilters} teacher={teacher} fr={fr} matches={searchableItems.length} total={history.length}/>}
+            {!items.length && listState === 'failed' ? null : !items.length && listState === 'pending' ? (
               <div className={card}>{tr('Chargement…', 'Loading…')}</div>
             ) : searchableItems.length === 0 ? (
               <div className={card}>
